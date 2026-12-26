@@ -138,6 +138,29 @@ private func creatorFallbackName(in trimmed: String) -> String? {
     ])
 }
 
+/// Several credited creators as one display string,
+/// in credit order and without repeats. Separators
+/// vary by source, so names are split on the usual
+/// ones and rejoined the same way every time.
+private func mergedComposerCredit(_ existing: String?,
+                                  _ addition: String?) -> String? {
+    var names: [String] = []
+    var seen: Set<String> = []
+    for value in [existing, addition].compactMap({ $0 }) {
+        for part in value.split(whereSeparator: {
+            "、・，,／/＆&".contains($0)
+        }) {
+            let name = part.trimmingCharacters(in: .whitespaces)
+            let key = LyricsClient.normalizedForMatch(name)
+            guard !name.isEmpty, !key.isEmpty,
+                  !seen.contains(key) else { continue }
+            seen.insert(key)
+            names.append(name)
+        }
+    }
+    return names.isEmpty ? nil : names.joined(separator: " & ")
+}
+
 /// Title and artist spellings differ between the
 /// stored track and each credit source: a featuring
 /// credit moves between title and artist, version
@@ -526,9 +549,8 @@ final class LyricsClient {
         var extractedComposer: String? = nil
         var extractedCreatorFallback: String? = nil
         func noteComposer(_ text: String) {
-            if extractedComposer == nil {
-                extractedComposer = composerName(in: text)
-            }
+            extractedComposer = mergedComposerCredit(
+                extractedComposer, composerName(in: text))
             if extractedCreatorFallback == nil {
                 extractedCreatorFallback = creatorFallbackName(in: text)
             }
@@ -608,7 +630,7 @@ final class LyricsClient {
     /// different catalogues, so each covers the other's
     /// gaps. Costs one extra lookup, only when the
     /// credit is missing.
-    /// A composer credit is a person's name (or a few
+    /// A composer credit is a person's name (or several
     /// names joined by 、 or ・) — never markup. One
     /// J-Lyric page's fallback scrape swallowed the
     /// page's HTML after the name (the credit rendered
@@ -627,16 +649,12 @@ final class LyricsClient {
         if value.hasSuffix("です") {
             value = String(value.dropLast(2)).trimmingCharacters(in: .whitespaces)
         }
-        guard !value.isEmpty, value.count <= 40,
+        guard !value.isEmpty, value.count <= 160,
               !value.contains(">"), !value.contains("\n"),
               !value.contains("："), !value.contains(":") else { return nil }
-        // One composer only: when a source lists several
-        // names, keep just the first.
-        let first = value
-            .split(whereSeparator: { "、・，,／/＆&".contains($0) })
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-            .first { !$0.isEmpty }
-        return first
+        // Every credited composer stays, in credit
+        // order, joined one consistent way.
+        return mergedComposerCredit(nil, value)
     }
 
     private func fillComposer(_ result: LyricsResult, track: Track, tried: Set<String>) async -> LyricsResult {
@@ -863,7 +881,7 @@ final class LyricsClient {
         lines.removeAll { line in
             let trimmed = line.text.trimmingCharacters(in: .whitespaces)
             guard isCreditLine(trimmed) else { return false }
-            if composer == nil { composer = composerName(in: trimmed) }
+            composer = mergedComposerCredit(composer, composerName(in: trimmed))
             if creatorFallback == nil { creatorFallback = creatorFallbackName(in: trimmed) }
             return true
         }
@@ -874,7 +892,9 @@ final class LyricsClient {
         if composer == nil,
            let metadata = json["metadata"] as? [String: Any],
            let writers = metadata["songWriters"] as? [String] {
-            composer = writers.first { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+            composer = writers.reduce(nil as String?) {
+                mergedComposerCredit($0, $1)
+            }
         }
         guard !lines.isEmpty else { return nil }
         lines.sort { $0.time < $1.time }
@@ -1529,7 +1549,7 @@ enum QQMusic {
             // composer lines), like the aggregated providers do;
             // keep the composer's name for the credits line.
             if isCreditLine(trimmed) {
-                if composer == nil { composer = composerName(in: trimmed) }
+                composer = mergedComposerCredit(composer, composerName(in: trimmed))
                 if creatorFallback == nil { creatorFallback = creatorFallbackName(in: trimmed) }
                 continue
             }
@@ -2147,7 +2167,7 @@ private enum GeniusComposer {
 /// another lacks.
 private enum AppleMusicComposer {
     static func lookup(track: Track) async -> String? {
-        let key = "amComposer2:" + track.title + "|" + track.artist
+        let key = "amComposer3:" + track.title + "|" + track.artist
         if let cached = UserDefaults.standard.string(forKey: key) {
             return cached.isEmpty ? nil : cached
         }
@@ -2248,8 +2268,13 @@ private enum AppleMusicComposer {
                 else { continue }
                 sawPage = true
                 let entries = creditEntries(in: html)
-                for entry in entries where isCreatorRole(entry.roles) {
-                    return .some(entry.name)
+                let creators = entries
+                    .filter { isCreatorRole($0.roles) }
+                    .reduce(nil as String?) {
+                        mergedComposerCredit($0, $1.name)
+                    }
+                if let creators {
+                    return .some(creators)
                 }
                 if fallback == nil {
                     fallback = entries.first { isLyricistRole($0.roles) }?.name
@@ -2591,19 +2616,19 @@ extension LyricsClient {
                     return value
                 }
                 if let values = dict[key] as? [String],
-                   let first = values.first(where: {
-                       !$0.trimmingCharacters(in: .whitespaces).isEmpty
+                   let names = values.reduce(nil as String?, {
+                       mergedComposerCredit($0, $1)
                    }) {
-                    return first
+                    return names
                 }
                 if let values = dict[key] as? [[String: Any]] {
-                    for entry in values {
-                        if let name = (entry["name"] as? String)
-                            ?? (entry["artist_name"] as? String),
-                           !name.isEmpty {
-                            return name
-                        }
+                    let names = values.reduce(nil as String?) { credit, entry in
+                        mergedComposerCredit(
+                            credit,
+                            (entry["name"] as? String)
+                                ?? (entry["artist_name"] as? String))
                     }
+                    if let names { return names }
                 }
             }
             return nil
@@ -2865,7 +2890,7 @@ extension LyricsClient {
             case "lyricsId": song.lyricsId = value
             case "title": song.title = value
             case "artist": song.artist = value
-            case "composer": song.composer = value
+            case "composer": song.composer = mergedComposerCredit(song.composer, value) ?? ""
             case "writer", "lyricist", "songwriter", "songWriter":
                 song.writer = value
             case "duration": song.durationMS = Int(value) ?? 0

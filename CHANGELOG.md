@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.28.5
+
+- 作曲者が複数いる曲では、作成者の表示に全員の名前が出るようになった。今までは、取得したクレジットに複数の名前があっても最初の1人だけが残っていた。Apple Musicのクレジット、歌詞に付いてくる作曲の行、作成者の一覧を返す取得元など、どの経路でも名前を全部拾い、重なりを取り除いて「 & 」でつないで表示する。作詞者・編曲者など他の役割の扱いと、作成者の表示位置・大きさは変えていない。クレジットがない曲で名前を推測することもない。
+
+- When a song has several composers, the creator credit now lists every one of them. A credit carrying multiple names used to keep only the first; now every route — Apple Music credits, composer lines carried with the lyrics, and sources returning a list of writers — keeps all the names, removes repeats, and joins them with " & ". Other roles such as lyricist and arranger, and where and how large the creator credit appears, are unchanged, and no name is guessed for a song with no credit.
+
 ## v17.28.4
 
 - 小さいハモリ・合いの手・コーラスの行は、本体の行のすぐ下に小さい文字でくっついて表示されるようになった。本体の行がスクロールで出てくるときに小さい歌詞も一緒に付いてきて、独立した行としてフォーカスの位置までスクロールすることはなくなった。ハイライトは本体より薄く、小さい行の時刻に合わせて進む。行の中にあるハモリの部分も、今までより小さく薄く表示される。左右分け、改行のルール、浮き、太さ、スクロールとカスケード、3点ドットの動きは変えていない。
