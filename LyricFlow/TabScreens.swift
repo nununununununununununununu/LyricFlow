@@ -2500,10 +2500,513 @@ struct UserPlaylistArtworkView: View {
     }
 }
 
+private struct PlaylistActionRowTopKey: PreferenceKey {
+    static var defaultValue: CGFloat = .greatestFiniteMagnitude
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = min(value, nextValue())
+    }
+}
+
+/// The album page's visual form, shared by the
+/// playlist pages: artwork-tinted flat background,
+/// centred header, translucent shuffle and download
+/// circles flanking the knocked-out play pill, a
+/// compact copy of that row pinned once it scrolls
+/// away, and a numbered track list with hairline
+/// separators. A playlist row also carries the
+/// artist under the title, since its tracks do not
+/// share one artist.
+private struct PlaylistAlbumStylePage<Artwork: View, ToolbarMenu: View, RowMenu: View>: View {
+    var title: String
+    var subtitle: String
+    var meta: String
+    var artworkURL: URL?
+    var tracks: [Track]
+    var statusText: String?
+    var showsProgress: Bool
+    var shareText: String
+    var showsToolbarMenu: Bool
+    @ViewBuilder var artwork: () -> Artwork
+    @ViewBuilder var toolbarMenu: () -> ToolbarMenu
+    @ViewBuilder var rowMenu: (Track) -> RowMenu
+
+    @EnvironmentObject private var library: LibraryStore
+    @EnvironmentObject private var player: PlayerController
+    @State private var tint: UIColor
+    @State private var isLight: Bool
+    @State private var actionRowTop: CGFloat = .greatestFiniteMagnitude
+
+    init(title: String,
+         subtitle: String,
+         meta: String,
+         artworkURL: URL?,
+         fixedTint: UIColor? = nil,
+         fixedIsLight: Bool = false,
+         tracks: [Track],
+         statusText: String?,
+         showsProgress: Bool,
+         shareText: String,
+         showsToolbarMenu: Bool = true,
+         @ViewBuilder artwork: @escaping () -> Artwork,
+         @ViewBuilder toolbarMenu: @escaping () -> ToolbarMenu,
+         @ViewBuilder rowMenu: @escaping (Track) -> RowMenu) {
+        self.title = title
+        self.subtitle = subtitle
+        self.meta = meta
+        self.artworkURL = artworkURL
+        self.tracks = tracks
+        self.statusText = statusText
+        self.showsProgress = showsProgress
+        self.shareText = shareText
+        self.showsToolbarMenu = showsToolbarMenu
+        self.artwork = artwork
+        self.toolbarMenu = toolbarMenu
+        self.rowMenu = rowMenu
+        _tint = State(initialValue: fixedTint ?? UIColor(white: 0.13, alpha: 1))
+        _isLight = State(initialValue: fixedIsLight)
+    }
+
+    private var tintColor: Color { Color(tint) }
+
+    private var solidTintColor: Color {
+        if isLight { return tintColor }
+        var h: CGFloat = 0, sat: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        if tint.getHue(&h, saturation: &sat, brightness: &b, alpha: &a) {
+            return Color(UIColor(
+                hue: h,
+                saturation: min(sat, 0.82),
+                brightness: min(0.55, max(b * 1.45, b + 0.08)),
+                alpha: 1
+            ))
+        }
+        return tintColor
+    }
+
+    private var primaryText: Color { isLight ? Color.black.opacity(0.88) : .white }
+    private var topChromeColor: Color { isLight ? .black : .white }
+    private var secondaryText: Color { isLight ? Color.black.opacity(0.55) : Color.white.opacity(0.6) }
+    private var faintText: Color { isLight ? Color.black.opacity(0.45) : Color.white.opacity(0.5) }
+    private var separatorColor: Color { isLight ? Color.black.opacity(0.12) : Color.white.opacity(0.15) }
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            ScrollView {
+                VStack(spacing: 22) {
+                    header
+                    if !tracks.isEmpty {
+                        actionRow
+                            .background {
+                                GeometryReader { geo in
+                                    Color.clear.preference(
+                                        key: PlaylistActionRowTopKey.self,
+                                        value: geo.frame(in: .named("playlistScroll")).minY)
+                                }
+                            }
+                    }
+                    if showsProgress {
+                        HStack {
+                            Spacer()
+                            ProgressView()
+                                .tint(isLight ? .black : .white)
+                            Spacer()
+                        }
+                    } else if let statusText, tracks.isEmpty {
+                        Text(statusText)
+                            .foregroundStyle(secondaryText)
+                            .frame(maxWidth: .infinity, alignment: .center)
+                    } else {
+                        trackList
+                        footer
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 22)
+                .frame(maxWidth: .infinity)
+            }
+            .coordinateSpace(name: "playlistScroll")
+            .onPreferenceChange(PlaylistActionRowTopKey.self) { actionRowTop = $0 }
+            if !tracks.isEmpty, actionRowTop < 56 {
+                pinnedActionBar
+                    .transition(.opacity)
+                    .zIndex(1)
+            }
+        }
+        .animation(.easeInOut(duration: 0.25), value: actionRowTop < 56)
+        .background {
+            solidTintColor
+                .ignoresSafeArea()
+        }
+        .preferredColorScheme(isLight ? .light : .dark)
+        .tint(topChromeColor)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(.hidden, for: .navigationBar)
+        .toolbarColorScheme(isLight ? .light : .dark, for: .navigationBar, .tabBar)
+        .toolbar {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                ShareLink(item: shareText) {
+                    Image(systemName: "square.and.arrow.up")
+                        .foregroundStyle(topChromeColor)
+                }
+                if showsToolbarMenu {
+                    Menu {
+                        toolbarMenu()
+                    } label: {
+                        Image(systemName: "ellipsis")
+                            .foregroundStyle(topChromeColor)
+                    }
+                }
+            }
+        }
+        .floatingChromeInset(player: player)
+        .task(id: artworkURL) {
+            if let artworkURL {
+                await loadTint(from: artworkURL)
+            }
+        }
+    }
+
+    private var header: some View {
+        VStack(spacing: 0) {
+            artwork()
+                .frame(width: 258, height: 258)
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 12)
+                        .stroke(isLight ? Color.black.opacity(0.12) : Color.white.opacity(0.1), lineWidth: 1)
+                }
+                .shadow(color: .black.opacity(isLight ? 0.18 : 0.3), radius: 18, x: 0, y: 9)
+            Text(title)
+                .padding(.top, 20)
+                .font(.system(size: 21, weight: .bold))
+                .foregroundStyle(isLight ? Color.black : Color.white)
+                .multilineTextAlignment(.center)
+                .lineLimit(3)
+            if !subtitle.isEmpty {
+                Text(subtitle)
+                    .padding(.top, 7)
+                    .font(.system(size: 16))
+                    .foregroundStyle(isLight ? Color.black : Color.white)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(3)
+            }
+            if !meta.isEmpty {
+                Text(meta)
+                    .padding(.top, 4)
+                    .padding(.bottom, tracks.isEmpty ? 0 : -10)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(isLight ? Color.black.opacity(0.8) : Color.white.opacity(0.8))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func whiteKnockout<ShapeType: Shape, Content: View>(
+        shape: ShapeType,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        ZStack {
+            shape
+                .fill(isLight ? Color.black : Color.white)
+            content()
+                .foregroundStyle(Color.black)
+                .blendMode(.destinationOut)
+        }
+        .compositingGroup()
+        .overlay {
+            shape.stroke(Color.black.opacity(0),
+                         lineWidth: 1)
+        }
+        .contentShape(shape)
+    }
+
+    private func translucentCircle<Content: View>(
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        ZStack {
+            Circle()
+                .fill(Color.white.opacity(0.24))
+            content()
+                .foregroundStyle(Color.white)
+        }
+        .overlay {
+            Circle().stroke(Color.white.opacity(0.10),
+                            lineWidth: 1)
+        }
+        .contentShape(Circle())
+    }
+
+    private func play(shuffle: Bool) {
+        let queue = shuffle ? tracks.shuffled() : tracks
+        if let first = queue.first {
+            player.select(first, library: library, queue: queue)
+        }
+    }
+
+    private var actionRow: some View {
+        HStack(spacing: 16) {
+            Button {
+                play(shuffle: true)
+            } label: {
+                translucentCircle() {
+                    Image(systemName: "shuffle")
+                        .font(.system(size: 16, weight: .semibold))
+                }
+                .frame(width: 44, height: 44)
+            }
+            .buttonStyle(.plain)
+            Button {
+                play(shuffle: false)
+            } label: {
+                whiteKnockout(shape: Capsule()) {
+                    HStack(spacing: 7) {
+                        Image(systemName: "play.fill")
+                            .font(.system(size: 14, weight: .semibold))
+                        Text("再生")
+                            .font(.system(size: 15, weight: .semibold))
+                    }
+                }
+                .frame(width: 156, height: 44)
+            }
+            .buttonStyle(.plain)
+            PlaylistDownloadCircle(tracks: tracks) { content in
+                translucentCircle { content }
+            }
+            .frame(width: 44, height: 44)
+        }
+    }
+
+    private var pinnedActionBar: some View {
+        HStack(spacing: 16) {
+            Button {
+                play(shuffle: true)
+            } label: {
+                translucentCircle() {
+                    Image(systemName: "shuffle")
+                        .font(.system(size: 15, weight: .semibold))
+                }
+                .frame(width: 44, height: 44)
+            }
+            .buttonStyle(.plain)
+            Button {
+                play(shuffle: false)
+            } label: {
+                whiteKnockout(shape: Capsule()) {
+                    HStack(spacing: 7) {
+                        Image(systemName: "play.fill")
+                            .font(.system(size: 13, weight: .semibold))
+                        Text("再生")
+                            .font(.system(size: 15, weight: .semibold))
+                    }
+                }
+                .frame(maxWidth: 200)
+                .frame(height: 44)
+            }
+            .buttonStyle(.plain)
+            PlaylistDownloadCircle(tracks: tracks) { content in
+                translucentCircle { content }
+            }
+            .frame(width: 44, height: 44)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .background {
+            ZStack {
+                Rectangle().fill(.ultraThinMaterial)
+                Rectangle().fill(tintColor.opacity(isLight ? 0.5 : 0.4))
+            }
+        }
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(separatorColor).frame(height: 0.5)
+        }
+    }
+
+    private var trackList: some View {
+        VStack(spacing: 0) {
+            if !tracks.isEmpty {
+                Rectangle()
+                    .fill(separatorColor)
+                    .frame(height: 0.5)
+            }
+            ForEach(Array(tracks.enumerated()), id: \.offset) { index, track in
+                HStack(spacing: 0) {
+                    Button {
+                        player.select(track, library: library, queue: tracks)
+                    } label: {
+                        HStack(spacing: 8) {
+                            Text("\(index + 1)")
+                                .font(.system(size: 14))
+                                .foregroundStyle(secondaryText)
+                                .frame(width: 16, alignment: .leading)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(track.title)
+                                    .font(.system(size: 14))
+                                    .foregroundStyle(primaryText)
+                                    .lineLimit(1)
+                                    .frame(height: 20)
+                                if !track.shownArtist.isEmpty {
+                                    Text(track.shownArtist)
+                                        .font(.system(size: 12))
+                                        .foregroundStyle(secondaryText)
+                                        .lineLimit(1)
+                                        .frame(height: 16)
+                                }
+                            }
+                            Spacer()
+                            if !track.durationText.isEmpty {
+                                Text(track.durationText)
+                                    .font(.caption)
+                                    .foregroundStyle(faintText)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    Menu {
+                        Button {
+                            player.playNextAfterCurrent(track, library: library)
+                        } label: {
+                            Label("次に再生", systemImage: "text.line.first.and.arrowtriangle.forward")
+                        }
+                        Button {
+                            player.addToQueue(track, library: library)
+                        } label: {
+                            Label("キューに追加", systemImage: "text.line.last.and.arrowtriangle.forward")
+                        }
+                        GoToAlbumMenuButton(track: track)
+                        DownloadMenuButton(track: track)
+                        Button {
+                            library.toggleFavorite(track)
+                        } label: {
+                            Label(library.isFavorite(track) ? "お気に入りから削除" : "お気に入りに追加",
+                                  systemImage: library.isFavorite(track) ? "star.slash" : "star")
+                        }
+                        ShareLink(item: "\(track.title) — \(track.shownArtist)") {
+                            Label("曲を共有", systemImage: "square.and.arrow.up")
+                        }
+                        rowMenu(track)
+                    } label: {
+                        Image(systemName: "ellipsis")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(faintText)
+                            .frame(width: 30, height: 30)
+                    }
+                }
+                .overlay(alignment: .leading) {
+                    if library.isFavorite(track) {
+                        Image(systemName: "star.fill")
+                            .font(.system(size: 8))
+                            .foregroundStyle(isLight ? Color.black.opacity(0.6) : Color.white.opacity(0.75))
+                            .frame(width: 10)
+                            .offset(x: -13)
+                    }
+                }
+                .padding(.vertical, 9)
+                .opacity(track.unavailable ? 0.4 : 1)
+                if index < tracks.count - 1 {
+                    Rectangle()
+                        .fill(separatorColor)
+                        .frame(height: 0.5)
+                        .padding(.leading, 24)
+                }
+            }
+            if !tracks.isEmpty {
+                Rectangle()
+                    .fill(separatorColor)
+                    .frame(height: 0.5)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var footer: some View {
+        let totalSeconds = tracks.reduce(0) { $0 + $1.durationSeconds }
+        let durationText: String = {
+            if totalSeconds >= 3600 {
+                return "\(totalSeconds / 3600)時間\((totalSeconds % 3600) / 60)分"
+            }
+            return "\(totalSeconds / 60)分"
+        }()
+        let countText = totalSeconds > 0 ? "\(tracks.count)曲、\(durationText)" : "\(tracks.count)曲"
+        return Text(countText)
+            .font(.caption)
+            .foregroundStyle(faintText)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.bottom, 24)
+    }
+
+    private func loadTint(from url: URL) async {
+        let image: UIImage?
+        if url.isFileURL {
+            image = UIImage(contentsOfFile: url.path)
+        } else if let (data, _) = try? await URLSession.shared.data(from: url) {
+            image = UIImage(data: data)
+        } else {
+            image = nil
+        }
+        guard let image,
+              let raw = ArtistPageView.rawAverageColor(of: image) else { return }
+        var h: CGFloat = 0, sat: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        let light = raw.getHue(&h, saturation: &sat, brightness: &b, alpha: &a) && b > 0.74
+        let target: UIColor
+        if light {
+            var r: CGFloat = 0, g: CGFloat = 0, bl: CGFloat = 0
+            raw.getRed(&r, green: &g, blue: &bl, alpha: &a)
+            target = UIColor(
+                red: r + (1 - r) * 0.45,
+                green: g + (1 - g) * 0.45,
+                blue: bl + (1 - bl) * 0.45,
+                alpha: 1
+            )
+        } else {
+            target = ArtistPageView.averageArtworkColor(of: image) ?? tint
+        }
+        withAnimation(.easeInOut(duration: 0.6)) {
+            tint = target
+            isLight = light
+        }
+    }
+}
+
+/// The action row's right-hand circle on a playlist
+/// page: the bulk download, in the place the album
+/// page's add-to-library circle sits. The glyph
+/// turns into a checkmark once every track is kept,
+/// and the menu carries the remaining count while
+/// the download runs.
+private struct PlaylistDownloadCircle<CircleView: View>: View {
+    var tracks: [Track]
+    @ViewBuilder var circle: (AnyView) -> CircleView
+    @ObservedObject private var downloads = DownloadManager.shared
+
+    private var downloadable: [Track] {
+        tracks.filter { !$0.isLocal }
+    }
+
+    var body: some View {
+        let pending = downloads.pendingCount(in: downloadable)
+        let kept = downloads.downloadedCount(in: downloadable)
+        let allKept = !downloadable.isEmpty && kept == downloadable.count
+        Menu {
+            DownloadAllMenuButton(tracks: tracks)
+        } label: {
+            circle(AnyView(
+                Image(systemName: allKept ? "checkmark" : "arrow.down")
+                    .font(.system(size: 17, weight: .semibold))
+                    .opacity(pending > 0 ? 0.45 : 1)
+            ))
+        }
+        .buttonStyle(.plain)
+        .disabled(downloadable.isEmpty)
+        .opacity(downloadable.isEmpty ? 0.45 : 1)
+    }
+}
+
 /// A local playlist page: the favourites playlist
-/// (live from the library) or one user playlist, with
-/// the same header and play/shuffle controls as the
-/// remote playlist page.
+/// (live from the library), one user playlist, or
+/// this month's Replay, in the album page's form.
 struct LocalPlaylistPageView: View {
     enum Source: Hashable {
         case favorites
@@ -2515,7 +3018,6 @@ struct LocalPlaylistPageView: View {
 
     var source: Source
     @EnvironmentObject private var library: LibraryStore
-    @EnvironmentObject private var player: PlayerController
     @Environment(\.dismiss) private var dismiss
 
     private var userPlaylist: UserPlaylist? {
@@ -2547,101 +3049,78 @@ struct LocalPlaylistPageView: View {
         }
     }
 
-    var body: some View {
-        List {
-            Section {
-                VStack(spacing: 10) {
-                    headerArtwork
-                        .frame(width: 200, height: 200)
-                        .shadow(color: .black.opacity(0.25), radius: 16, x: 0, y: 8)
-                    Text(title)
-                        .font(.title3.weight(.bold))
-                        .multilineTextAlignment(.center)
-                        .lineLimit(3)
-                    Text("\(tracks.count)曲")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                    if !tracks.isEmpty {
-                        HStack(spacing: 12) {
-                            playButton(shuffle: false)
-                            playButton(shuffle: true)
-                        }
-                        .padding(.top, 6)
-                    }
-                }
-                .frame(maxWidth: .infinity)
-                .listRowInsets(EdgeInsets(top: 16, leading: 16, bottom: 16, trailing: 16))
-                .listRowSeparator(.hidden)
-            }
-            Section {
-                if tracks.isEmpty {
-                    Text(source == .favorites ? "お気に入りの曲はまだありません"
-                         : source == .monthlyReplay ? "今月の記録はまだありません。曲を30秒以上聴くと記録されます"
-                         : "曲はまだありません。プレイヤーのメニューから追加できます")
-                        .foregroundStyle(.secondary)
-                }
-                ForEach(tracks) { track in
-                    SongRow(track: track, queue: tracks)
-                }
-                .onDelete(perform: source == .monthlyReplay ? nil : { offsets in
-                    switch source {
-                    case .favorites:
-                        library.removeFavorites(at: offsets)
-                    case .user(let id):
-                        library.removeFromPlaylist(at: offsets, playlistId: id)
-                    case .monthlyReplay:
-                        break
-                    }
-                })
-            }
+    private var emptyText: String {
+        switch source {
+        case .favorites: return "お気に入りの曲はまだありません"
+        case .monthlyReplay: return "今月の記録はまだありません。曲を30秒以上聴くと記録されます"
+        case .user: return "曲はまだありません。プレイヤーのメニューから追加できます"
         }
-        .listStyle(.plain)
-        .navigationTitle(title)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Menu {
-                    DownloadAllMenuButton(tracks: tracks)
-                    if case .user(let id) = source {
-                        Button("プレイリストを削除", role: .destructive) {
-                            library.deletePlaylist(id: id)
-                            dismiss()
-                        }
+    }
+
+    var body: some View {
+        PlaylistAlbumStylePage(
+            title: title,
+            subtitle: "",
+            meta: tracks.isEmpty ? "" : "\(tracks.count)曲",
+            artworkURL: source == .favorites ? nil : tracks.first?.thumbnailURL,
+            fixedTint: source == .favorites
+                ? UIColor(red: 1, green: 0.92, blue: 0.93, alpha: 1)
+                : nil,
+            fixedIsLight: source == .favorites,
+            tracks: tracks,
+            statusText: emptyText,
+            showsProgress: false,
+            shareText: title,
+            showsToolbarMenu: !tracks.isEmpty || userPlaylist != nil
+        ) {
+            headerArtwork
+        } toolbarMenu: {
+            if !tracks.isEmpty {
+                DownloadAllMenuButton(tracks: tracks)
+            }
+            if case .user(let id) = source {
+                Button("プレイリストを削除", role: .destructive) {
+                    library.deletePlaylist(id: id)
+                    dismiss()
+                }
+            }
+        } rowMenu: { track in
+            if case .user(let id) = source {
+                Button(role: .destructive) {
+                    if let index = tracks.firstIndex(of: track) {
+                        library.removeFromPlaylist(at: IndexSet(integer: index), playlistId: id)
                     }
                 } label: {
-                    Image(systemName: "ellipsis.circle")
-                        .foregroundStyle(.primary)
+                    Label("プレイリストから削除", systemImage: "minus.circle")
                 }
             }
         }
-        .floatingChromeInset(player: player)
     }
 
     @ViewBuilder
     private var headerArtwork: some View {
         switch source {
         case .favorites:
-            FavouritesArtworkView()
-        case .user, .monthlyReplay:
-            UserPlaylistArtworkView(track: tracks.first)
-        }
-    }
-
-    private func playButton(shuffle: Bool) -> some View {
-        Button {
-            let queue = shuffle ? tracks.shuffled() : tracks
-            if let first = queue.first {
-                player.select(first, library: library, queue: queue)
+            ZStack {
+                Color.white
+                Image(systemName: "star.fill")
+                    .font(.system(size: 110))
+                    .foregroundStyle(.red)
             }
-        } label: {
-            Label(shuffle ? "シャッフル" : "再生", systemImage: shuffle ? "shuffle" : "play.fill")
-                .font(.body.weight(.semibold))
-                .foregroundStyle(.primary)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 12)
-                .background(Color.secondary.opacity(0.15), in: Capsule())
+        case .user, .monthlyReplay:
+            ZStack {
+                Color.secondary.opacity(0.15)
+                if let track = tracks.first {
+                    TrackArtworkImage(track: track) {
+                        Color.clear
+                    }
+                } else {
+                    Image(systemName: "music.note")
+                        .font(.system(size: 80))
+                        .foregroundStyle(.secondary)
+                }
+            }
         }
-        .buttonStyle(.plain)
     }
 }
 
@@ -2927,30 +3406,6 @@ struct DownloadedTracksView: View {
     }
 }
 
-/// The playlist page's bulk-download label,
-/// carrying the remaining count while it runs.
-struct DownloadAllLabel: View {
-    var tracks: [Track]
-    @ObservedObject private var downloads = DownloadManager.shared
-
-    var body: some View {
-        let downloadable = tracks.filter { !$0.isLocal }
-        let pending = downloads.pendingCount(in: downloadable)
-        let kept = downloads.downloadedCount(in: downloadable)
-        Label(pending > 0
-              ? "ダウンロード中… 残り\(pending)曲"
-              : kept == downloadable.count && !downloadable.isEmpty
-                  ? "ダウンロード済みです"
-                  : "すべてダウンロード",
-              systemImage: kept == downloadable.count && !downloadable.isEmpty
-                  ? "checkmark.circle" : "arrow.down.circle")
-            .font(.body.weight(.semibold))
-            .foregroundStyle(.primary)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 12)
-            .background(Color.secondary.opacity(0.15), in: Capsule())
-    }
-}
 
 /// Tracks added from audio files on the device.
 /// The add button opens the file picker; picked
@@ -5163,105 +5618,48 @@ struct GenrePageView: View {
     }
 }
 
-/// A playlist's page: big artwork, title and byline,
-/// play / shuffle, then the track list — the album
-/// page's shape, for the genre page's playlists.
+/// A remote playlist's page, in the album page's
+/// form.
 struct PlaylistPageView: View {
     var item: ReleaseItem
-    @EnvironmentObject private var library: LibraryStore
-    @EnvironmentObject private var player: PlayerController
     @State private var tracks: [Track] = []
     @State private var failed = false
+    @State private var loaded = false
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                VStack(spacing: 10) {
-                    artwork(item.thumbnailURL, size: 200, radius: 12)
-                        .shadow(color: .black.opacity(0.25), radius: 16, x: 0, y: 8)
-                    Text(item.title)
-                        .font(.title3.weight(.bold))
-                        .multilineTextAlignment(.center)
-                        .lineLimit(3)
-                    Text(item.subtitle)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                }
-                .frame(maxWidth: .infinity)
-                if !tracks.isEmpty {
-                    HStack(spacing: 12) {
-                        playButton(shuffle: false)
-                        playButton(shuffle: true)
-                    }
-                    Menu {
-                        DownloadAllMenuButton(tracks: tracks)
-                    } label: {
-                        DownloadAllLabel(tracks: tracks)
-                    }
-                    VStack(spacing: 0) {
-                        ForEach(tracks) { track in
-                            SongRow(track: track, queue: tracks)
-                                .padding(.vertical, 6)
-                        }
-                    }
-                    Text("\(tracks.count) 曲")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                } else if failed {
-                    Text("読み込めませんでした")
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, alignment: .center)
-                } else {
-                    HStack {
-                        Spacer()
-                        ProgressView()
-                        Spacer()
-                    }
-                }
-            }
-            .padding(16)
-        }
-        .navigationBarTitleDisplayMode(.inline)
-        .tint(.primary)
-        .task {
-            do {
-                tracks = try await InnertubeClient.shared.fetchPlaylistTracks(item)
-            } catch {
-                failed = true
-            }
-        }
-    }
-
-    private func playButton(shuffle: Bool) -> some View {
-        Button {
-            let queue = shuffle ? tracks.shuffled() : tracks
-            if let first = queue.first {
-                player.select(first, library: library, queue: queue)
-            }
-        } label: {
-            Label(shuffle ? "シャッフル" : "再生", systemImage: shuffle ? "shuffle" : "play.fill")
-                .font(.body.weight(.semibold))
-                .foregroundStyle(.primary)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 12)
-                .background(Color.secondary.opacity(0.15), in: Capsule())
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func artwork(_ url: URL?, size: CGFloat, radius: CGFloat) -> some View {
-        Group {
-            if let url {
+        PlaylistAlbumStylePage(
+            title: item.title,
+            subtitle: item.subtitle,
+            meta: tracks.isEmpty ? "" : "\(tracks.count)曲",
+            artworkURL: item.thumbnailURL,
+            tracks: tracks,
+            statusText: failed ? "読み込めませんでした" : (loaded ? "曲が見つかりませんでした" : nil),
+            showsProgress: !loaded && !failed,
+            shareText: item.subtitle.isEmpty ? item.title : "\(item.title) — \(item.subtitle)",
+            showsToolbarMenu: !tracks.isEmpty
+        ) {
+            if let url = item.thumbnailURL {
                 ArtworkImage(url: url) {
-                        Color.secondary.opacity(0.15)
+                    Color.secondary.opacity(0.15)
                 }
             } else {
                 Color.secondary.opacity(0.15)
             }
+        } toolbarMenu: {
+            if !tracks.isEmpty {
+                DownloadAllMenuButton(tracks: tracks)
+            }
+        } rowMenu: { _ in
+            EmptyView()
         }
-        .frame(width: size, height: size)
-        .clipShape(RoundedRectangle(cornerRadius: radius))
+        .task {
+            do {
+                tracks = try await InnertubeClient.shared.fetchPlaylistTracks(item)
+                loaded = true
+            } catch {
+                failed = true
+            }
+        }
     }
 }
 

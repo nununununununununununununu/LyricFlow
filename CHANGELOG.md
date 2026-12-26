@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.27.4
+
+- プレイリストページ（YouTube Music側とライブラリ内のお気に入り・自作プレイリスト・月間リプレイ）の見た目をアルバムページと同じスタイルにそろえた。ジャケ写の色の背景、258ptのジャケ写と21ptのタイトル、半透明のシャッフル円と一括ダウンロード円に挟まれた再生ピル、スクロールで上に張り付く縮小版のボタン列、番号と14ptの曲名と区切り線の曲一覧、曲数と合計時間のフッターまで、アルバムページと同じ形にした。プレイリストの曲はアーティストが曲ごとに違うので、曲名の下にアーティスト名だけ残している。再生・シャッフル、一括ダウンロード、プレイリストの削除、曲の削除（行のメニューから）の仕組みは変えていない。アルバムページ自体も変えていない。
+
+- Playlist pages — the remote ones and the library's favourites, user playlists and monthly Replay — now wear the album page's style: the artwork-tinted background, the 258pt artwork and 21pt title, the play pill flanked by translucent shuffle and bulk-download circles, the compact copy of that row pinned once it scrolls away, the numbered track list with 14pt titles and hairline separators, and the count-and-length footer. A playlist row keeps the artist under the title, since its tracks do not share one artist. Play and shuffle, bulk download, deleting a playlist, and removing a track (from its row menu) work as before. The album page itself is unchanged.
+
 ## v17.27.3
 
 - ライブラリ上部のピン留めグリッドの曲名を小さくした（13ptから11ptへ）。太さは今のまま。ジャケ写、3列グリッド、最大9個、タップで再生、長押しで解除は変えていない。
