@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.29.6
+
+- 歌詞カードの背景を歌詞モードと同じ色にし、カード自体は透けて見える形にした。今まではカードの素材が保存・共有される画像では不透明に描かれて、後ろの背景が透けていなかった。今は薄い白の重ねだけにして、歌詞モードの色がカード越しに見える。プレビューのシートの背景も薄い灰色から歌詞モードの色に変えた。単色のジャケ写では、カードの背景も歌詞モードと同じグラデーションになる。カード下部の「LyricFlow」の文字も消した。曲名・アーティスト名・ジャケ写、選択の仕組み、保存・共有の流れは変えていない。
+
+- The lyric card now sits on the lyrics-mode colours with the card itself translucent. Its material used to render opaque in the saved and shared image, hiding the background behind it; a light wash alone now lets the lyrics-mode colours show through the card. The preview sheet's background changed from pale grey to the same lyrics-mode colours, and a single-colour jacket gives the card background the same gradient as lyrics mode. The "LyricFlow" wordmark at the bottom of the card is gone. The title, artist and jacket, selection, and the save and share flow are unchanged.
+
 ## v17.29.5
 
 - 歌詞の長押しシートの表示を小さくした。選択する歌詞行の文字を25ptから18ptにし、カードの余白と行間も縮めたので、もっと多くの行が一度に見える。上のジャケ写と選択数、閉じるボタン、下の「歌詞カードを共有」と「曲を共有」「問題を報告」のボタンも合わせて小さくした。選択の仕組み、最大12行、文字数表示、プレビュー・保存・共有の流れ、シートの形は変えていない。

@@ -2002,7 +2002,23 @@ struct SyncedLyricsScroller: View, Equatable {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .background(Color(red: 0.97, green: 0.97, blue: 0.97))
+        .background {
+            // The preview sits on the lyrics-mode
+            // colours, so the card image and the
+            // sheet around it read as one surface.
+            ZStack {
+                LinearGradient(
+                    colors: [
+                        Color(player.dominantColor.darkened(by: 0.08)),
+                        Color(player.dominantColor),
+                        Color(player.dominantColor.darkened(by: 0.45))
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom)
+                Color.black.opacity(0.24)
+            }
+            .ignoresSafeArea()
+        }
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(32)
@@ -2471,16 +2487,16 @@ struct SyncedLyricsScroller: View, Equatable {
     private func flashTapCard(at lineIndex: Int) {
         tapFlashTask?.cancel()
         tapFlashIndex = lineIndex
-        withAnimation(.easeOut(duration: 0.12)) {
+        withAnimation(.easeOut(duration: 0.06)) {
             tapFlashActive = true
         }
         tapFlashTask = Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 350_000_000)
+            try? await Task.sleep(nanoseconds: 140_000_000)
             guard !Task.isCancelled else { return }
-            withAnimation(.easeInOut(duration: 0.25)) {
+            withAnimation(.easeInOut(duration: 0.12)) {
                 tapFlashActive = false
             }
-            try? await Task.sleep(nanoseconds: 300_000_000)
+            try? await Task.sleep(nanoseconds: 150_000_000)
             guard !Task.isCancelled else { return }
             tapFlashIndex = nil
         }
@@ -6126,9 +6142,20 @@ private struct LyricCardExportView: View {
     var body: some View {
         let base = player.dominantColor
         let palette = player.backgroundPalette
+        // A single-colour jacket carries its
+        // colour through lyrics mode as one
+        // gradient; the card background follows
+        // the same stops.
+        let single = palette.singleHueColor
         ZStack {
             LinearGradient(
-                colors: [
+                colors: single.map { color in
+                    [
+                        Color(color.darkened(by: 0.18)),
+                        Color(color.darkened(by: 0.32)),
+                        Color(color.darkened(by: 0.50))
+                    ]
+                } ?? [
                     Color(base.darkened(by: 0.08)),
                     Color(base),
                     Color(base.darkened(by: 0.45))
@@ -6170,15 +6197,19 @@ private struct LyricCardExportView: View {
                 }
             }
             LinearGradient(
-                colors: [
+                colors: single == nil ? [
                     Color.black.opacity(0.10),
                     Color.black.opacity(0.18),
                     Color.black.opacity(0.36)
+                ] : [
+                    Color.black.opacity(0.06),
+                    Color.black.opacity(0.10),
+                    Color.black.opacity(0.18)
                 ],
                 startPoint: .top,
                 endPoint: .bottom
             )
-            Color.black.opacity(0.24)
+            Color.black.opacity(single == nil ? 0.24 : 0.10)
             LyricCardView(texts: texts, title: title,
                           artist: artist, artwork: artwork)
                 .frame(width: 440)
@@ -6234,22 +6265,23 @@ private struct LyricCardView: View {
                         .font(.system(size: 15))
                         .foregroundStyle(.white.opacity(0.85))
                         .lineLimit(1)
-                    Text("LyricFlow")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.55))
                 }
                 Spacer(minLength: 0)
             }
             .padding(18)
         }
         // Translucent, so the lyrics-mode
-        // background shows through the card; the
-        // thin material and the light wash keep
-        // the white text readable over bright
-        // pools, and the hairline edge keeps the
-        // card's shape over dark ones.
-        .background(Color.black.opacity(0.16))
-        .background(.ultraThinMaterial)
+        // background shows through the card: a
+        // light wash over a slight darkening
+        // keeps the white text readable over
+        // bright pools, and the hairline edge
+        // keeps the card's shape over dark ones.
+        .background(LinearGradient(
+            colors: [Color.white.opacity(0.20),
+                     Color.white.opacity(0.10)],
+            startPoint: .top,
+            endPoint: .bottom))
+        .background(Color.black.opacity(0.08))
         .clipShape(RoundedRectangle(cornerRadius: 24))
         .overlay(RoundedRectangle(cornerRadius: 24)
             .stroke(Color.white.opacity(0.20)))
