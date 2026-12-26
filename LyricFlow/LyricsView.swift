@@ -247,6 +247,8 @@ struct LyricsView: View {
         return SyncedLyricsScroller(
             lines: applied.lines,
             hiddenDotsBefore: applied.hiddenDotsBefore,
+            forcedDotsBefore: applied.forcedDotsBefore,
+            outroDotsStart: applied.outroDotsStart,
             provider: provider,
             composer: composer,
             hasLrcRedParts: hasLrcRedParts,
@@ -1452,6 +1454,11 @@ struct SyncedLyricsScroller: View, Equatable {
     /// Positions (in `lines`) before which the user
     /// has suppressed the interlude dots by hand.
     var hiddenDotsBefore: Set<Int> = []
+    /// Hand-set interlude dots: the position of
+    /// the line they precede, and when they begin.
+    var forcedDotsBefore: [Int: Double] = [:]
+    /// When hand-set outro dots begin, if any.
+    var outroDotsStart: Double? = nil
     var provider: String
     var composer: String? = nil
     /// Part data came from lrc.red: its credit
@@ -1494,6 +1501,8 @@ struct SyncedLyricsScroller: View, Equatable {
             && lhs.lines.map { $0.syllables?.last.map { $0.time + $0.duration } }
                 == rhs.lines.map { $0.syllables?.last.map { $0.time + $0.duration } }
             && lhs.hiddenDotsBefore == rhs.hiddenDotsBefore
+            && lhs.forcedDotsBefore == rhs.forcedDotsBefore
+            && lhs.outroDotsStart == rhs.outroDotsStart
             && lhs.durationSeconds == rhs.durationSeconds
             && lhs.timingOffset == rhs.timingOffset
             && lhs.trackId == rhs.trackId
@@ -2107,8 +2116,11 @@ struct SyncedLyricsScroller: View, Equatable {
         var result: [FlowItem] = []
         var nextId = 0
         if showDots, !hiddenDotsBefore.contains(0),
-           let first = lines.first, first.time >= 5 {
-            result.append(FlowItem(id: nextId, lineIndex: nil, start: 0, dotsEnd: first.time))
+           let first = lines.first,
+           first.time >= 5 || forcedDotsBefore[0] != nil {
+            result.append(FlowItem(id: nextId, lineIndex: nil,
+                                   start: forcedDotsBefore[0] ?? 0,
+                                   dotsEnd: first.time))
             nextId += 1
         }
         // Address lines by position, never by the
@@ -2124,6 +2136,17 @@ struct SyncedLyricsScroller: View, Equatable {
                 result.append(FlowItem(id: nextId, lineIndex: nil, start: dotsStart, dotsEnd: next.time))
                 nextId += 1
             }
+        }
+        // Hand-set outro dots after the last line,
+        // running to the end of the track.
+        if showDots, let outroStart = outroDotsStart,
+           !lines.isEmpty {
+            let outroEnd = durationSeconds > outroStart
+                ? durationSeconds : outroStart + 5
+            result.append(FlowItem(id: nextId, lineIndex: nil,
+                                   start: outroStart,
+                                   dotsEnd: outroEnd))
+            nextId += 1
         }
         // Credits line: after the last line's sung end, the small
         // "作成：composer" row sits under the last line. It never
@@ -2145,7 +2168,13 @@ struct SyncedLyricsScroller: View, Equatable {
     /// slot) and the last line recedes.
     private var creditsStart: Double {
         guard !lines.isEmpty else { return 0 }
-        return lineEnd(at: lines.count - 1) + 0.5
+        var start = lineEnd(at: lines.count - 1) + 0.5
+        if let outroStart = outroDotsStart {
+            let outroEnd = durationSeconds > outroStart
+                ? durationSeconds : outroStart + 5
+            start = max(start, outroEnd)
+        }
+        return start
     }
 
     /// The item focused at the given playback time: the last item
@@ -2888,6 +2917,12 @@ struct SyncedLyricsScroller: View, Equatable {
         // line's start through lineEnd) until the
         // next line takes over.
         guard !hiddenDotsBefore.contains(index + 1) else { return nil }
+        // Hand-set interlude dots begin where they
+        // were stamped, however short the gap to
+        // the next line.
+        if let forced = forcedDotsBefore[index + 1] {
+            return forced
+        }
         let line = lines[index]
         let next = lines[index + 1]
         // A hand-set end is the sung end for this
@@ -5261,6 +5296,14 @@ struct CustomLyricEdit: Codable, Equatable {
     /// fetched lyrics. Optional, so older records
     /// and backups decode unchanged.
     var handmadeSet: Bool?
+    /// True for an interlude row in a hand-timed
+    /// set: it carries no words, only the moment
+    /// the interlude begins, and the display puts
+    /// the interlude dots there until the next
+    /// line. Optional, so older records and
+    /// backups decode unchanged, and an older
+    /// build simply skips the wordless row.
+    var interlude: Bool?
 
     var isEmpty: Bool {
         added != true
@@ -5270,6 +5313,7 @@ struct CustomLyricEdit: Codable, Equatable {
             && startTime == nil
             && endTime == nil
             && partSide == nil
+            && interlude != true
     }
 }
 
@@ -5291,6 +5335,15 @@ struct AppliedCustomLyrics {
     /// entry is -1 for added lines). The editor
     /// maps its added rows through this.
     var addedKeys: [String?]
+    /// Positions in `lines` before which hand-set
+    /// interlude dots begin, with the moment they
+    /// begin: the dots run from there to that
+    /// line's start, however short the gap.
+    var forcedDotsBefore: [Int: Double] = [:]
+    /// The moment hand-set outro dots begin after
+    /// the last line, when the set ends with an
+    /// interlude row.
+    var outroDotsStart: Double? = nil
 }
 
 /// Hand-made corrections to synced lyrics, stored
@@ -5413,9 +5466,10 @@ final class CustomLyricsStore: ObservableObject {
         -> [(key: String, edit: CustomLyricEdit)] {
         addedLines(videoId: videoId).filter {
             $0.edit.handmadeSet == true
-                && !($0.edit.text ?? "")
-                    .trimmingCharacters(in: .whitespacesAndNewlines)
-                    .isEmpty
+                && ($0.edit.interlude == true
+                    || !($0.edit.text ?? "")
+                        .trimmingCharacters(in: .whitespacesAndNewlines)
+                        .isEmpty)
         }
     }
 
@@ -5432,7 +5486,7 @@ final class CustomLyricsStore: ObservableObject {
     func replaceHandmadeLines(
         videoId: String,
         lines: [(text: String, start: Double, end: Double,
-                 partSide: String?)]
+                 partSide: String?, interlude: Bool)]
     ) {
         guard !videoId.isEmpty else { return }
         var trackEntries = entries[videoId] ?? [:]
@@ -5444,15 +5498,18 @@ final class CustomLyricsStore: ObservableObject {
         for line in lines {
             let text = line.text
                 .trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !text.isEmpty else { continue }
+            guard line.interlude || !text.isEmpty else { continue }
             let key = "added\u{1}" + UUID().uuidString
             let start = max(0, (line.start * 10).rounded() / 10)
             trackEntries[key] = CustomLyricEdit(
-                text: text, startTime: start,
+                text: line.interlude ? "" : text,
+                startTime: start,
                 endTime: max(start + 0.1,
                              (line.end * 10).rounded() / 10),
                 added: true, insertAfter: previousKey,
-                partSide: line.partSide, handmadeSet: true)
+                partSide: line.interlude ? nil : line.partSide,
+                handmadeSet: true,
+                interlude: line.interlude ? true : nil)
             previousKey = key
         }
         if trackEntries.isEmpty {
@@ -5627,7 +5684,15 @@ final class CustomLyricsStore: ObservableObject {
                 let b = $1.value.startTime ?? 0
                 return a != b ? a < b : $0.key < $1.key
             }
+        var interludes: [Double] = []
         for (addedIndex, pair) in added.enumerated() {
+            // An interlude row has no words: it never
+            // becomes a lyric line, it marks where
+            // the dots begin instead.
+            if pair.value.interlude == true {
+                interludes.append(max(0, pair.value.startTime ?? 0))
+                continue
+            }
             let text = (pair.value.text ?? "")
                 .trimmingCharacters(in: .whitespacesAndNewlines)
             guard !text.isEmpty else { continue }
@@ -5669,10 +5734,50 @@ final class CustomLyricsStore: ObservableObject {
             timingEdits.append(row.edit)
         }
         applyTiming(&result, originals: originals, edits: timingEdits)
+        // Each hand-set interlude puts its dots
+        // before the first line that starts after
+        // it, beginning at the stamped moment; one
+        // past the last line is the outro. The line
+        // before the dots ends its sweep where the
+        // dots begin.
+        var forcedDots: [Int: Double] = [:]
+        var outroStart: Double? = nil
+        for start in interludes.sorted() {
+            if let position = result.firstIndex(
+                where: { $0.time > start }) {
+                var dotsStart = start
+                if position > 0 {
+                    dotsStart = max(dotsStart,
+                                    result[position - 1].time + 0.1)
+                }
+                guard dotsStart < result[position].time else {
+                    continue
+                }
+                if let existing = forcedDots[position] {
+                    dotsStart = min(existing, dotsStart)
+                }
+                forcedDots[position] = dotsStart
+                if position > 0,
+                   result[position - 1].endTime == nil
+                    || result[position - 1].endTime! > dotsStart {
+                    result[position - 1].endTime = dotsStart
+                }
+            } else if let last = result.last {
+                let dotsStart = max(start, last.time + 0.1)
+                outroStart = outroStart.map { min($0, dotsStart) }
+                    ?? dotsStart
+                if result[result.count - 1].endTime == nil
+                    || result[result.count - 1].endTime! > dotsStart {
+                    result[result.count - 1].endTime = dotsStart
+                }
+            }
+        }
         return AppliedCustomLyrics(lines: result,
                                    hiddenDotsBefore: hidden,
                                    sourceOffsets: sourceOffsets,
-                                   addedKeys: addedKeys)
+                                   addedKeys: addedKeys,
+                                   forcedDotsBefore: forcedDots,
+                                   outroDotsStart: outroStart)
     }
 
     /// Start/end overrides, clamped so the flow can

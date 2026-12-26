@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.27.9
+
+- ローカル曲の同期歌詞設定に間奏を入れられるようになった。再生しながら間奏のところで「間奏を入れる」を押すと、その時刻の間奏の行が入る。行の一覧から時刻の付いていない間奏の行を追加して、あとから時刻を付けることもできる。間奏の行は付け直し、0.1秒単位の微調整、スワイプ削除が通常の行と同じようにできる。保存した間奏は歌詞モードで通常の間奏と同じ3点ドットで表示され、押した時刻から次の行が始まるまで続く。曲の最後に入れた間奏は曲の終わりまで、最初に入れた間奏は最初の行まで表示される。通常の行の貼り付け・時刻付け・保存と、取得した歌詞がある曲の編集は変えていない。
+
+- Hand-timed synced lyrics for local tracks can now carry interludes. Pressing "間奏を入れる" during playback drops an interlude row stamped at that moment, and an untimed interlude row can also be added from the line list and stamped later. Interlude rows re-stamp, nudge by 0.1 seconds, and swipe-delete like ordinary rows. A saved interlude shows as the usual three interlude dots in lyrics mode, from the stamped moment until the next line begins; one at the end runs to the end of the track, and one at the start runs to the first line. Pasting, timing, and saving ordinary lines, and editing fetched lyrics, are unchanged.
+
 ## v17.27.8
 
 - 歌詞カードの共有にプレビューを入れた。選択画面で「歌詞カードを共有」を押すと、9:16のカードそのものがプレビューとして出る。右下の「保存」を押すと写真（カメラロール）に追加され、保存できたらその旨が表示される。保存ボタンの隣の「共有」を押すと、今まで通り純正の共有画面が開く。選択画面の中身と選択の仕組み、カードの背景・比率・中身は変えていない。

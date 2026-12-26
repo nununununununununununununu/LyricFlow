@@ -3962,6 +3962,7 @@ struct LocalLyricsSetupView: View {
         var text: String
         var start: Double?
         var partSide: String?
+        var isInterlude: Bool = false
     }
 
     @State private var rows: [Row]
@@ -3976,7 +3977,8 @@ struct LocalLyricsSetupView: View {
                 .handmadeLines(videoId: track.videoId)
                 .map { Row(text: $0.edit.text ?? "",
                            start: $0.edit.startTime,
-                           partSide: $0.edit.partSide) })
+                           partSide: $0.edit.partSide,
+                           isInterlude: $0.edit.interlude == true) })
     }
 
     private var isCurrent: Bool {
@@ -3988,20 +3990,24 @@ struct LocalLyricsSetupView: View {
         return Double(track.durationSeconds)
     }
 
+    private func isSavable(_ row: Row) -> Bool {
+        row.isInterlude
+            || !row.text.trimmingCharacters(
+                in: .whitespacesAndNewlines).isEmpty
+    }
+
     private var timedCount: Int {
+        rows.filter { $0.start != nil && isSavable($0) }.count
+    }
+
+    private var timedLyricCount: Int {
         rows.filter {
-            $0.start != nil
-                && !$0.text.trimmingCharacters(
-                    in: .whitespacesAndNewlines).isEmpty
+            $0.start != nil && !$0.isInterlude && isSavable($0)
         }.count
     }
 
     private var untimedCount: Int {
-        rows.filter {
-            $0.start == nil
-                && !$0.text.trimmingCharacters(
-                    in: .whitespacesAndNewlines).isEmpty
-        }.count
+        rows.filter { $0.start == nil && isSavable($0) }.count
     }
 
     var body: some View {
@@ -4064,6 +4070,12 @@ struct LocalLyricsSetupView: View {
                             stampNext()
                         }
                         .disabled(untimedCount == 0)
+                        Button {
+                            insertInterlude(stamped: true)
+                        } label: {
+                            Label("間奏を入れる",
+                                  systemImage: "ellipsis")
+                        }
                     } else {
                         Button("この曲を再生する") {
                             player.select(track, library: library,
@@ -4073,7 +4085,7 @@ struct LocalLyricsSetupView: View {
                 } header: {
                     Text("再生しながら時刻を付ける")
                 } footer: {
-                    Text("曲を再生しながら、歌い始める瞬間に行の時刻をタップしてください。付け直しも同じタップでできます。")
+                    Text("曲を再生しながら、歌い始める瞬間に行の時刻をタップしてください。付け直しも同じタップでできます。間奏のところでは「間奏を入れる」を押してください。間奏は3点ドットで表示されます。")
                 }
                 Section {
                     if rows.isEmpty {
@@ -4097,7 +4109,17 @@ struct LocalLyricsSetupView: View {
                             }
                             .buttonStyle(.plain)
                             .disabled(!isCurrent)
-                            TextField("歌詞", text: $row.text)
+                            if row.isInterlude {
+                                HStack(spacing: 6) {
+                                    Image(systemName: "ellipsis")
+                                    Text("間奏")
+                                }
+                                .foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity,
+                                       alignment: .leading)
+                            } else {
+                                TextField("歌詞", text: $row.text)
+                            }
                             Button {
                                 nudge(row.id, by: -0.1)
                             } label: {
@@ -4120,6 +4142,12 @@ struct LocalLyricsSetupView: View {
                                         partSide: nil))
                     } label: {
                         Label("行を追加する", systemImage: "plus")
+                    }
+                    Button {
+                        insertInterlude(stamped: false)
+                    } label: {
+                        Label("間奏の行を追加する",
+                              systemImage: "ellipsis")
                     }
                 } header: {
                     Text("行と開始時刻")
@@ -4145,7 +4173,7 @@ struct LocalLyricsSetupView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("保存") { save() }
-                        .disabled(timedCount == 0)
+                        .disabled(timedLyricCount == 0)
                 }
             }
             .confirmationDialog(
@@ -4184,11 +4212,38 @@ struct LocalLyricsSetupView: View {
     private func stampNext() {
         guard isCurrent,
               let index = rows.firstIndex(where: {
-                  $0.start == nil
-                      && !$0.text.trimmingCharacters(
-                          in: .whitespacesAndNewlines).isEmpty
+                  $0.start == nil && isSavable($0)
               }) else { return }
         rows[index].start = player.livePlaybackTime()
+    }
+
+    /// Puts an interlude row in: stamped with the
+    /// current moment when pressed during playback
+    /// (landing after the lines already timed, and
+    /// before the next untimed one), or appended
+    /// untimed to stamp later like any other row.
+    private func insertInterlude(stamped: Bool) {
+        guard stamped, isCurrent else {
+            rows.append(Row(text: "", start: nil,
+                            partSide: nil, isInterlude: true))
+            return
+        }
+        let now = player.livePlaybackTime()
+        var index = rows.count
+        for i in rows.indices {
+            if let start = rows[i].start, start > now {
+                index = i
+                break
+            }
+            if rows[i].start == nil,
+               rows[..<i].allSatisfy({ $0.start != nil }) {
+                index = i
+                break
+            }
+        }
+        rows.insert(Row(text: "", start: now,
+                        partSide: nil, isInterlude: true),
+                    at: index)
     }
 
     private func nudge(_ id: UUID, by delta: Double) {
@@ -4199,26 +4254,32 @@ struct LocalLyricsSetupView: View {
 
     private func save() {
         let timed = rows
-            .filter {
-                $0.start != nil
-                    && !$0.text.trimmingCharacters(
-                        in: .whitespacesAndNewlines).isEmpty
-            }
+            .filter { $0.start != nil && isSavable($0) }
             .sorted { ($0.start ?? 0) < ($1.start ?? 0) }
         var lines: [(text: String, start: Double, end: Double,
-                     partSide: String?)] = []
+                     partSide: String?, interlude: Bool)] = []
         for (index, row) in timed.enumerated() {
+            // Consecutive interlude rows are one
+            // interlude; the earliest stamp stands.
+            if row.isInterlude, lines.last?.interlude == true {
+                continue
+            }
             let start = row.start ?? 0
             var end = start + 5
             if index + 1 < timed.count,
                let next = timed[index + 1].start, next > start {
                 end = next
+            } else if row.isInterlude, duration > start {
+                // An outro interlude runs to the end
+                // of the track.
+                end = duration
             } else if duration > start {
                 end = min(end, duration)
             }
             lines.append((text: row.text, start: start,
                           end: max(end, start + 0.1),
-                          partSide: row.partSide))
+                          partSide: row.partSide,
+                          interlude: row.isInterlude))
         }
         store.replaceHandmadeLines(videoId: track.videoId,
                                    lines: lines)
