@@ -342,7 +342,17 @@ struct PlayerView: View {
                                     endPoint: .bottom
                                 )
                             } else {
-                                Rectangle().fill(Color.black)
+                                // Expanded past the region
+                                // like the clip above: in
+                                // lyrics mode the lyrics
+                                // grow below the region
+                                // once the controls hide,
+                                // and a region-sized mask
+                                // cut them off at the old
+                                // boundary, leaving the
+                                // lower half empty.
+                                Rectangle().inset(by: -1000)
+                                    .fill(Color.black)
                             }
                         }
                         .padding(.bottom, showHistory ? (isShortScreen(geo: geo) ? -6.5 : -28.5) : 0)

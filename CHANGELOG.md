@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.29.4
+
+- 歌詞モードで操作部分が自動で消えた時、下半分が空っぽにならなくなった。キューの境界のグラデーション用マスクが、キュー以外でも表示領域の大きさのまま残っていて、操作部分が消えたあと下へ伸びる歌詞を古い境界で切り落としていた。キュー以外ではマスクを領域の外まで広げ、歌詞が画面の下まで続く形に戻した。キューの境界とグラデーション、操作部分の自動非表示、プレイヤーの配置は変えていない。
+
+- The lower half of lyrics mode no longer sits empty once the controls auto-hide. The gradient mask added for the queue boundary stayed region-sized outside the queue as well, cutting the lyrics off at the old boundary when they grew into the freed space below. Outside the queue the mask now extends past the region, so the lyrics run to the bottom of the screen again. The queue boundary and its gradient, the controls auto-hide, and the player layout are unchanged.
+
 ## v17.29.3
 
 - ローカル曲の作成者名を自分で設定できるようになった。ローカル曲一覧の長押し、アルバムページのDisc 2のメニュー、プレイヤーの歌詞設定にある「作成者名を設定」から、同期歌詞の設定画面の作成者欄で入力・変更できる。設定した名前は通常の曲と同じく歌詞の最後とクレジットに表示され、空欄で保存すると表示されなくなる。作成者名だけの保存もでき、そのとき設定済みの同期歌詞は消えない。名前は手動歌詞と同じ記録に保存され、バックアップにも含まれる。前に保存した歌詞とバックアップはそのまま読める。
