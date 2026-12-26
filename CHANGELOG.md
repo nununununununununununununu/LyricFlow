@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.28.3
+
+- 英語の歌詞で、浮いている文字の周りの文字も強く釣られて浮くようにした。英語の文字は幅が狭いため、同じ傾斜でも1文字ずつ浮いて見えやすかった。今は英語の文字だけ傾斜の途中が高くなり、ハイライトの周りの文字が一緒に持ち上がる。浮き始める位置、浮き切る位置、最大の1.3ptは今のままで、日本語の行の浮きは変えていない。太さ、ハイライトの進み、スクロールとカスケード、改行のルール、3点ドットの動きも変えていない。
+
+- In English lyrics, the letters around the rising one now lift with it more strongly. Latin letters are narrower, so the same slope read as each letter rising on its own; the middle of the slope is now higher for Latin glyphs, pulling the neighbours up with the highlight front. Where the rise starts, where it finishes, and the full 1.3pt are unchanged, and Japanese lines lift exactly as before. The weight, the highlight's progress, the scroll and cascade, the line-break rules and the interlude dots are unchanged.
+
 ## v17.28.2
 
 - ローカル曲の同期歌詞設定でも、行ごとに左右分けを選べるようになった。取得した歌詞の編集と同じ「自動／左／右」の選択で、間奏の行には出ない。「左」にした行は左側、「右」にした行は右側に表示され、「自動」の行は通常の左側に表示される。真ん中の配置はない。左右分けは設定した歌詞と一緒に保存され、前に設定した歌詞はそのまま読める。歌詞の貼り付け、時刻付け、間奏、保存の仕組みは変えていない。

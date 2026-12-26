@@ -4319,7 +4319,16 @@ private struct ActiveSweepLine: View {
                 // glyph.
                 let travel = min(4.0, max(total - Double(index) - 0.25, 2.0))
                 let u = min(max((sung - Double(index) - 0.25) / travel, 0), 1)
-                return CGFloat(-liftAmount * u * u * (3 - 2 * u))
+                let slope = u * u * (3 - 2 * u)
+                // Latin glyphs are narrower, so the same
+                // four-character slope reads as each letter
+                // rising on its own. Raising the middle of
+                // the slope for Latin glyphs pulls the
+                // neighbouring letters up with the front;
+                // the start, the end and the full amount
+                // stay where they were.
+                let fraction = item.isLatin ? pow(slope, 0.55) : slope
+                return CGFloat(-liftAmount * fraction)
             } ?? 0
             let rect = CGRect(x: item.glyph.x - 3,
                               y: yOffset + item.topPadding + lift - 3,
