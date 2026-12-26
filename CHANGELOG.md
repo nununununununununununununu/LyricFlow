@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.29.1
+
+- キューモードにした時、上のジャケ写の行（曲名・アーティスト名・星・三点リーダーの行）の位置が歌詞モードの時と変わらなくなった。キューのヘッダーの定位置はパネルの上端ちょうどで、歌詞モードのヘッダーと同じ場所にそろえた。ジャケ写の大きさと曲名・アーティスト名の大きさ、引っかかり、シークバー上端の境界とグラデーションは変えていない。
+
+- Switching to the queue no longer moves the artwork row at the top (title, artist, star and ellipsis): the queue header now rests exactly at the panel's top, level with the lyrics-mode header. The artwork size, the title and artist sizes, the catch, and the boundary at the seek bar's top edge with its gradient are unchanged.
+
 ## v17.29.0
 
 - キューの下の境界を、シークバーの上端ちょうどにした。今までは境界がシークバーの少し上にあり、行がその少し上まで見えていた。今は行がシークバーの上端から出てくる形で、境界は背景色のグラデーションで溶けるので、行はシークバーの上端の少し上から薄く現れて濃くなる。短い画面でも境界はシークバーの上端に合わせた。引っかかり、キューの行の大きさ、ヘッダー、再生中の曲の表示、コントロールの位置は変えていない。

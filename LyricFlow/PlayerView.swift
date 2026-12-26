@@ -2417,6 +2417,12 @@ struct PlayerView: View {
                     .padding(.horizontal, artworkInset)
                 }
                 .coordinateSpace(name: "historyPanel")
+                // No top content margin: the header row's
+                // resting place is the panel's very top,
+                // the same place the lyrics header sits,
+                // so switching between the two modes does
+                // not move the artwork row.
+                .contentMargins(.top, 0, for: .scrollContent)
                 .scrollTargetBehavior(PanelSnapBehavior(headerOffset: panelHeaderContentY + 4))
                 .onPreferenceChange(PanelHeaderTopKey.self) { top in
                     if panelHeaderTracking {
@@ -2431,9 +2437,29 @@ struct PlayerView: View {
                 .onAppear {
                     proxy.scrollTo("panelHeader", anchor: .top)
                     DispatchQueue.main.async {
+                        // Align once more after layout, so
+                        // the header row rests exactly at
+                        // the panel's top — the lyrics
+                        // header's place — rather than
+                        // wherever the first alignment,
+                        // made before the content had its
+                        // final height, left it.
+                        proxy.scrollTo("panelHeader", anchor: .top)
                         panelHeaderTracking = true
                     }
                     loadRecommendations()
+                }
+                .onChange(of: panelHeaderSettled) { _, settled in
+                    // The hand-over to the in-scroll header
+                    // keeps the row where the morph left
+                    // it: at the panel's top, level with
+                    // the lyrics header. Only when the
+                    // panel is still resting there — a
+                    // scroll already under way is left
+                    // alone.
+                    if settled, abs(panelHeaderTop) < 44 {
+                        proxy.scrollTo("panelHeader", anchor: .top)
+                    }
                 }
                 .onChange(of: player.currentTrack?.videoId) { _, _ in
                     loadRecommendations()
