@@ -4,6 +4,7 @@ import Combine
 import NaturalLanguage
 import Translation
 import LinkPresentation
+import Photos
 
 enum LyricsLoadState {
     case loading
@@ -1708,6 +1709,10 @@ struct SyncedLyricsScroller: View, Equatable {
     @State private var selectionPopupPresented: Bool = false
     @State private var cardSharePresented: Bool = false
     @State private var cardShareItem: LyricCardShareItem? = nil
+    @State private var cardPreviewPresented: Bool = false
+    @State private var cardPreviewImage: UIImage? = nil
+    @State private var cardSaved: Bool = false
+    @State private var cardSaveFailed: Bool = false
     @State private var cardArtwork: UIImage? = nil
     @State private var cardArtworkLoadedURL: URL? = nil
     @State private var trackSharePresented: Bool = false
@@ -1897,6 +1902,89 @@ struct SyncedLyricsScroller: View, Equatable {
                 }
             }
         }
+        .sheet(isPresented: $cardPreviewPresented) {
+            cardPreview
+        }
+    }
+
+    /// The rendered card at its full 9:16
+    /// shape before it goes anywhere: saving
+    /// to Photos and the system share sheet
+    /// sit side by side at the bottom right.
+    @ViewBuilder
+    private var cardPreview: some View {
+        GeometryReader { geo in
+            let width = min(geo.size.width - 40,
+                            (geo.size.height - 96) * 9 / 16)
+            VStack(spacing: 0) {
+                Spacer(minLength: 0)
+                if let cardPreviewImage {
+                    Image(uiImage: cardPreviewImage)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: width, height: width * 16 / 9)
+                        .clipShape(RoundedRectangle(cornerRadius: 20))
+                        .shadow(color: .black.opacity(0.25),
+                                radius: 18, y: 8)
+                        .overlay(alignment: .bottomTrailing) {
+                            VStack(alignment: .trailing, spacing: 10) {
+                                if cardSaved {
+                                    Label("保存しました",
+                                          systemImage: "checkmark.circle.fill")
+                                        .font(.system(size: 14, weight: .semibold))
+                                        .foregroundStyle(.white)
+                                        .padding(.horizontal, 14)
+                                        .frame(height: 40)
+                                        .background(Color.black.opacity(0.55),
+                                                    in: Capsule())
+                                } else if cardSaveFailed {
+                                    Text("保存できませんでした")
+                                        .font(.system(size: 14, weight: .semibold))
+                                        .foregroundStyle(.white)
+                                        .padding(.horizontal, 14)
+                                        .frame(height: 40)
+                                        .background(Color.black.opacity(0.55),
+                                                    in: Capsule())
+                                }
+                                HStack(spacing: 10) {
+                                    Button {
+                                        saveLyricCard()
+                                    } label: {
+                                        Label("保存",
+                                              systemImage: "square.and.arrow.down")
+                                            .font(.system(size: 15, weight: .semibold))
+                                            .foregroundStyle(.black)
+                                            .padding(.horizontal, 16)
+                                            .frame(height: 44)
+                                            .background(Color.white, in: Capsule())
+                                    }
+                                    .accessibilityLabel("写真に保存します")
+                                    Button {
+                                        cardSharePresented = true
+                                    } label: {
+                                        Label("共有",
+                                              systemImage: "square.and.arrow.up")
+                                            .font(.system(size: 15, weight: .semibold))
+                                            .foregroundStyle(.white)
+                                            .padding(.horizontal, 16)
+                                            .frame(height: 44)
+                                            .background(Color(red: 0.05, green: 0.45, blue: 1.0),
+                                                        in: Capsule())
+                                    }
+                                    .accessibilityLabel("共有します")
+                                }
+                            }
+                            .padding(14)
+                        }
+                }
+                Spacer(minLength: 0)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .background(Color(red: 0.97, green: 0.97, blue: 0.97))
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
+        .presentationCornerRadius(32)
         .sheet(isPresented: $cardSharePresented) {
             if let cardShareItem {
                 LyricCardActivityView(items: [cardShareItem])
@@ -1904,11 +1992,38 @@ struct SyncedLyricsScroller: View, Equatable {
         }
     }
 
+    /// Adds the previewed card to Photos,
+    /// asking for add-only access the usual
+    /// way, and says so on the preview.
+    private func saveLyricCard() {
+        guard let cardPreviewImage else { return }
+        PHPhotoLibrary.requestAuthorization(for: .addOnly) { status in
+            guard status == .authorized || status == .limited else {
+                DispatchQueue.main.async { cardSaveFailed = true }
+                return
+            }
+            PHPhotoLibrary.shared().performChanges {
+                PHAssetChangeRequest.creationRequestForAsset(
+                    from: cardPreviewImage)
+            } completionHandler: { success, _ in
+                DispatchQueue.main.async {
+                    cardSaved = success
+                    cardSaveFailed = !success
+                    if success {
+                        UINotificationFeedbackGenerator()
+                            .notificationOccurred(.success)
+                    }
+                }
+            }
+        }
+    }
+
     /// Renders the chosen lines as the lyric
-    /// card image and opens the system share
-    /// sheet with it, so the destinations,
-    /// preview header and actions are the
-    /// stock ones.
+    /// card image and shows it as a preview;
+    /// saving to Photos and the system share
+    /// sheet both start from there, and the
+    /// share sheet keeps its stock preview
+    /// header and destinations.
     @MainActor
     private func shareLyricCard() {
         guard !selectedTexts.isEmpty else { return }
@@ -1919,11 +2034,14 @@ struct SyncedLyricsScroller: View, Equatable {
                 .frame(width: 540, height: 960))
         renderer.scale = 2
         guard let image = renderer.uiImage else { return }
+        cardPreviewImage = image
+        cardSaved = false
+        cardSaveFailed = false
         cardShareItem = LyricCardShareItem(image: image,
                                            title: cardTitle,
                                            artist: cardArtist,
                                            artwork: cardArtwork)
-        cardSharePresented = true
+        cardPreviewPresented = true
     }
 
     /// One round action under the share

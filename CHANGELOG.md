@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.27.8
+
+- 歌詞カードの共有にプレビューを入れた。選択画面で「歌詞カードを共有」を押すと、9:16のカードそのものがプレビューとして出る。右下の「保存」を押すと写真（カメラロール）に追加され、保存できたらその旨が表示される。保存ボタンの隣の「共有」を押すと、今まで通り純正の共有画面が開く。選択画面の中身と選択の仕組み、カードの背景・比率・中身は変えていない。
+
+- The lyric card now previews before it goes anywhere. Tapping "歌詞カードを共有" on the selection screen shows the 9:16 card itself; "保存" at the bottom right adds it to Photos and says so once it is saved, and "共有" beside it opens the stock share sheet as before. The selection screen, the way lines are chosen, and the card's background, ratio and contents are unchanged.
+
 ## v17.27.7
 
 - 歌詞を長押ししたときのシートを直した。今までは歌詞の範囲の中だけに重ねて出ていたので、後ろに黒い四角が出て、シートの下から再生バーが見え、選んだ行の一覧も潰れて見えなかった。今は通常のシートとして出るので、背景はシートの暗転だけになり、行の一覧も見える。共有ボタンと丸いボタンもシートに合わせた大きさにした。中身と選択・共有の仕組みは変えていない。
