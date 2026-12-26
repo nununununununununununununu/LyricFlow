@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.27.6
+
+- 歌詞のハイライトがいきなり飛ぶことがあるのを直した。再生が一瞬止まったり再生時刻がずれたりしたとき、ハイライトの位置がそのずれの分だけ一瞬で跳んでいた。今は跳ばずに、少しだけ速く／遅く進んで本来の位置に滑らかに戻る。一時停止した瞬間や、歌詞画面が作り直されたときも同じように跳ばない。スクロールやカスケードの動き、文字の浮きと太さ、改行のルール、3点ドットの動きは変えていない。
+
+- Fixed the lyric highlight suddenly jumping. When playback stalled for a moment or the playback clock stepped, the highlight leapt by that whole offset in a single frame; it now eases back onto the real position, running a little fast or slow for under a second, with no step. Pausing, and the lyrics view being rebuilt, no longer move it either. The scroll and cascade motion, the glyph lift and weight, the line-break rules and the interlude dots are unchanged.
+
 ## v17.27.5
 
 - ローカルの曲に、自分で同期歌詞を設定できるようになった。ローカルの曲一覧の長押し、アルバムのディスク2の行のメニュー、プレイヤーの歌詞設定から「同期歌詞を設定」を開き、歌詞を貼り付けて行に分け、曲を再生しながら歌い始める瞬間に行の時刻をタップして付けられる。付け直し、0.1秒単位の微調整、行の削除もできる。保存した歌詞は取得した歌詞より優先して、通常の同期歌詞と同じ動きで表示される。設定した歌詞はまとめて削除もできる。

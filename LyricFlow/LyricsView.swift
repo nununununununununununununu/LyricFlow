@@ -1764,10 +1764,6 @@ struct SyncedLyricsScroller: View, Equatable {
     /// sheet as the rendered card image.
     @ViewBuilder
     private var selectionPopup: some View {
-        ZStack(alignment: .bottom) {
-            Color.black.opacity(0.38)
-                .ignoresSafeArea()
-                .onTapGesture { cancelSelection() }
             VStack(spacing: 0) {
                 HStack(spacing: 16) {
                     AsyncImage(url: cardArtworkURL) { image in
@@ -1795,8 +1791,8 @@ struct SyncedLyricsScroller: View, Equatable {
                     }
                     .accessibilityLabel("閉じる")
                 }
-                .padding(.horizontal, 24)
-                .padding(.top, 24)
+                .padding(.horizontal, 20)
+                .padding(.top, 18)
                 .padding(.bottom, 14)
                 ScrollViewReader { popupProxy in
                     ScrollView(.vertical, showsIndicators: false) {
@@ -1833,7 +1829,7 @@ struct SyncedLyricsScroller: View, Equatable {
                                 }
                             }
                         }
-                        .padding(.horizontal, 22)
+                        .padding(.horizontal, 20)
                         .padding(.vertical, 6)
                     }
                     .onAppear {
@@ -1848,22 +1844,22 @@ struct SyncedLyricsScroller: View, Equatable {
                     } label: {
                         HStack(spacing: 10) {
                             Image(systemName: "square.and.arrow.up")
-                                .font(.system(size: 19, weight: .semibold))
+                                .font(.system(size: 17, weight: .semibold))
                             Text("歌詞カードを共有")
-                                .font(.system(size: 19, weight: .semibold))
+                                .font(.system(size: 17, weight: .semibold))
                         }
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 56)
+                        .frame(height: 52)
                         .background(Color(red: 0.05, green: 0.45, blue: 1.0),
                                     in: RoundedRectangle(cornerRadius: 16))
                     }
                     .disabled(selectedTexts.isEmpty)
-                    .padding(.horizontal, 24)
-                    .padding(.top, 16)
+                    .padding(.horizontal, 20)
+                    .padding(.top, 14)
                     Divider()
-                        .padding(.horizontal, 24)
-                        .padding(.vertical, 16)
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 12)
                     HStack(alignment: .top, spacing: 34) {
                         circleAction(label: "曲を共有",
                                      symbol: "square.and.arrow.up") {
@@ -1875,21 +1871,15 @@ struct SyncedLyricsScroller: View, Equatable {
                         }
                         Spacer(minLength: 0)
                     }
-                    .padding(.horizontal, 24)
-                    .padding(.bottom, 30)
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 18)
                 }
                 .background(Color.white)
             }
-            .frame(maxWidth: 560, maxHeight: .infinity)
-            .background(Color(red: 0.97, green: 0.97, blue: 0.97),
-                        in: RoundedRectangle(cornerRadius: 36))
-            .clipShape(RoundedRectangle(cornerRadius: 36))
-            .padding(.horizontal, 6)
-            .padding(.top, 64)
-            .padding(.bottom, 6)
-            .shadow(color: .black.opacity(0.35), radius: 24, y: 8)
-        }
-        .transition(.opacity.combined(with: .move(edge: .bottom)))
+            .background(Color(red: 0.97, green: 0.97, blue: 0.97))
+            .presentationDetents([.large])
+            .presentationDragIndicator(.visible)
+            .presentationCornerRadius(32)
         .task(id: cardArtworkURL) {
             guard let cardArtworkURL,
                   cardArtworkLoadedURL != cardArtworkURL,
@@ -1905,6 +1895,11 @@ struct SyncedLyricsScroller: View, Equatable {
                 } else if let url = URL(string: "https://music.youtube.com/watch?v=\(track.videoId)") {
                     LyricCardActivityView(items: [url])
                 }
+            }
+        }
+        .sheet(isPresented: $cardSharePresented) {
+            if let cardShareItem {
+                LyricCardActivityView(items: [cardShareItem])
             }
         }
     }
@@ -1937,14 +1932,14 @@ struct SyncedLyricsScroller: View, Equatable {
     private func circleAction(label: String, symbol: String,
                               action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            VStack(spacing: 8) {
+            VStack(spacing: 6) {
                 Image(systemName: symbol)
-                    .font(.system(size: 28, weight: .medium))
+                    .font(.system(size: 24, weight: .medium))
                     .foregroundStyle(.black)
-                    .frame(width: 76, height: 76)
+                    .frame(width: 64, height: 64)
                     .background(Color.gray.opacity(0.14), in: Circle())
                 Text(label)
-                    .font(.system(size: 15))
+                    .font(.system(size: 13))
                     .foregroundStyle(.black)
             }
         }
@@ -2723,12 +2718,16 @@ struct SyncedLyricsScroller: View, Equatable {
             }
         }
         }
-        .overlay {
-            if selectionPopupPresented {
-                selectionPopup
+        .sheet(isPresented: $selectionPopupPresented) {
+            selectionPopup
+        }
+        .onChange(of: selectionPopupPresented) { _, presented in
+            if !presented, selectionAnchor != nil {
+                selectionAnchor = nil
+                selectionEnd = nil
+                endInteractionNow()
             }
         }
-        .animation(.easeInOut(duration: 0.2), value: selectionPopupPresented)
         .onChange(of: shareLyricsRequest) { _, _ in
             // 歌詞を共有 from the player menu: the
             // selection popup opens on the line
@@ -2740,11 +2739,6 @@ struct SyncedLyricsScroller: View, Equatable {
                 !lines[$0].text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             }) {
                 beginSelection(at: index)
-            }
-        }
-        .sheet(isPresented: $cardSharePresented) {
-            if let cardShareItem {
-                LyricCardActivityView(items: [cardShareItem])
             }
         }
     }
@@ -3417,6 +3411,19 @@ private struct ActiveSweepLine: View {
     /// evenly at display rate (see displayAdjusted).
     @State private var anchorPlayback: Double? = nil
     @State private var anchorWall: Date? = nil
+    /// How fast the anchored sweep time runs against
+    /// the wall clock. Normally 1; after a drift
+    /// correction it runs a little slow or fast for
+    /// under a second, easing the drawn time back
+    /// onto the real position instead of snapping it
+    /// there in one frame. Zero while paused, frozen
+    /// where the front was drawn.
+    @State private var anchorRate: Double = 1
+    /// The real position when the front froze on
+    /// pause, so a seek or scrub while paused can
+    /// carry the frozen front along by the same
+    /// amount instead of leaving it behind.
+    @State private var pausedLive: Double? = nil
     @Environment(\.scenePhase) private var scenePhase
 
     private var uiFont: UIFont {
@@ -3486,6 +3493,13 @@ private struct ActiveSweepLine: View {
             }
         }
         .onAppear {
+            // A remount of the same line (the scene
+            // phase branch swap, a re-wrap) must not
+            // restart the mount ramp or re-anchor:
+            // both moved the drawn front in one
+            // frame, backwards to the ramp's start
+            // or by the whole clamp offset.
+            guard mountedLine != line.index else { return }
             mountedAt = player.livePlaybackTime() + timingOffset
             mountedLine = line.index
             liftedThrough = isCurrent ? passedSungCount() : 0
@@ -3497,8 +3511,22 @@ private struct ActiveSweepLine: View {
             liftedThrough = isCurrent ? passedSungCount() : 0
             reanchorSweep()
         }
-        .onChange(of: player.isPlaying) { _, _ in
-            reanchorSweep()
+        .onChange(of: player.isPlaying) { _, playing in
+            // Freeze where the front is drawn on
+            // pause, and ease back onto the real
+            // position on play. Snapping the anchor
+            // to the raw clock here moved the drawn
+            // time by up to the whole clamp offset
+            // in one frame.
+            let live = player.livePlaybackTime() + timingOffset
+            let drawn = min(max(displayAdjusted(live: live, wall: Date()),
+                                live - 0.15), live + 0.15)
+            anchorPlayback = drawn
+            anchorWall = Date()
+            anchorRate = playing
+                ? 1 - min(max(drawn - live, -0.2), 0.2)
+                : 0
+            pausedLive = playing ? nil : live
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { reanchorSweep() }
@@ -3511,20 +3539,49 @@ private struct ActiveSweepLine: View {
         // invalidate the view; it only runs the drift
         // check.
         .onReceive(player.clock.$currentTime) { _ in
-            // A seek (or a long stall) puts the
-            // free-running sweep time far from the real
-            // position: snap the anchor back. Small
-            // drift is left alone -- correcting it
-            // would reintroduce the steps.
+            // A seek puts the free-running sweep time
+            // far from the real position: snap the
+            // anchor back, the front is meant to move
+            // with the seek. A stall or a clock step
+            // leaves a smaller drift, and there the
+            // drawn time is already clamped a fixed
+            // offset from the real position, so
+            // snapping the anchor to the raw clock
+            // moved the front by that whole offset in
+            // one frame. Instead the anchor restarts
+            // from the drawn time itself and runs a
+            // little slow or fast until it meets the
+            // real position again, with no step.
+            // Small drift is left alone.
             guard let anchorPlayback, let anchorWall else {
                 reanchorSweep()
                 return
             }
-            let predicted = player.isPlaying
-                ? anchorPlayback + Date().timeIntervalSince(anchorWall)
-                : anchorPlayback
-            if abs(predicted - (player.livePlaybackTime() + timingOffset)) > 0.3 {
+            let live = player.livePlaybackTime() + timingOffset
+            let predicted = anchorPlayback
+                + Date().timeIntervalSince(anchorWall) * anchorRate
+            let drift = predicted - live
+            if !player.isPlaying, let pausedLive, abs(live - pausedLive) > 0.02 {
+                // Seeked or scrubbed while paused:
+                // carry the frozen front along by the
+                // same amount, keeping its offset.
+                self.anchorPlayback = anchorPlayback + (live - pausedLive)
+                self.anchorWall = Date()
+                self.pausedLive = live
+            } else if abs(drift) > 1.0 {
                 reanchorSweep()
+            } else if player.isPlaying, abs(drift) > 0.3 {
+                let drawn = displayAdjusted(live: live, wall: Date())
+                self.anchorPlayback = drawn
+                self.anchorWall = Date()
+                anchorRate = drawn > live ? 0.8 : 1.2
+            } else if anchorRate != 1, player.isPlaying, abs(drift) <= 0.02 {
+                // The easing has met the real
+                // position: back to wall speed from
+                // exactly where the front is drawn.
+                self.anchorPlayback = predicted
+                self.anchorWall = Date()
+                anchorRate = 1
             }
         }
         .onChange(of: isCurrent) { _, nowCurrent in
@@ -3762,6 +3819,9 @@ private struct ActiveSweepLine: View {
     private func reanchorSweep() {
         anchorPlayback = player.livePlaybackTime() + timingOffset
         anchorWall = Date()
+        anchorRate = player.isPlaying ? 1 : 0
+        pausedLive = player.isPlaying
+            ? nil : player.livePlaybackTime() + timingOffset
     }
 
     /// The time the sweep is drawn at. The player's own
@@ -3794,13 +3854,18 @@ private struct ActiveSweepLine: View {
     /// drift in one frame, which read as the
     /// highlight jumping. Clamped, the drawn time
     /// follows the raw clock at a fixed offset until
-    /// the drift check re-anchors, with no step.
-    /// Paused, the raw clock is used exactly as
-    /// before.
+    /// the drift check eases it back, with no step.
+    /// Paused, the front stays frozen where it was
+    /// drawn (the anchor's rate is zero), unless a
+    /// seek has moved the real position away, which
+    /// the drift check snaps to.
     private func displayAdjusted(live: Double, wall: Date) -> Double {
-        guard player.isPlaying,
-              let anchorPlayback, let anchorWall else { return live }
-        let predicted = anchorPlayback + wall.timeIntervalSince(anchorWall)
+        guard let anchorPlayback, let anchorWall else { return live }
+        let predicted = anchorPlayback
+            + wall.timeIntervalSince(anchorWall) * anchorRate
+        if !player.isPlaying {
+            return predicted
+        }
         return min(max(predicted, live - 0.15), live + 0.15)
     }
 
