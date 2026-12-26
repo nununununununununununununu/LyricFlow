@@ -170,6 +170,7 @@ struct SongRow: View {
                         Label("キューに追加", systemImage: "text.line.last.and.arrowtriangle.forward")
                     }
                     GoToAlbumMenuButton(track: track)
+                    DownloadMenuButton(track: track)
                     Button {
                         library.toggleFavorite(track)
                     } label: {
@@ -233,6 +234,24 @@ struct SongRow: View {
         .onTapGesture {
             player.select(track, library: library, queue: queue)
         }
+        .contextMenu {
+            Button {
+                player.playNextAfterCurrent(track, library: library)
+            } label: {
+                Label("次に再生", systemImage: "text.line.first.and.arrowtriangle.forward")
+            }
+            Button {
+                player.addToQueue(track, library: library)
+            } label: {
+                Label("キューに追加", systemImage: "text.line.last.and.arrowtriangle.forward")
+            }
+            DownloadMenuButton(track: track)
+            Button {
+                library.toggleFavorite(track)
+            } label: {
+                Label(library.isFavorite(track) ? "お気に入りから削除" : "お気に入りに追加", systemImage: "star")
+            }
+        }
     }
 
     private var subtitle: String {
@@ -273,6 +292,86 @@ struct GoToAlbumMenuButton: View {
             }
         } label: {
             Label("アルバムへ移動", systemImage: "rectangle.stack")
+        }
+    }
+}
+
+/// The track menu's download item, shared by
+/// every track menu: download, the progress
+/// while it runs, and delete once kept. A track
+/// added from a file is already on the device
+/// and carries no item.
+struct DownloadMenuButton: View {
+    var track: Track
+    @ObservedObject private var downloads = DownloadManager.shared
+
+    var body: some View {
+        if !track.isLocal {
+            if downloads.isDownloaded(track) {
+                Button(role: .destructive) {
+                    downloads.delete(track)
+                } label: {
+                    Label("ダウンロードを削除", systemImage: "trash")
+                }
+            } else if downloads.isPending(track) {
+                Button {} label: {
+                    Label(pendingLabel, systemImage: "arrow.down.circle")
+                }
+                .disabled(true)
+            } else {
+                Button {
+                    downloads.download(track)
+                } label: {
+                    Label("ダウンロード", systemImage: "arrow.down.circle")
+                }
+            }
+        }
+    }
+
+    private var pendingLabel: String {
+        if let fraction = downloads.progress[track.videoId] {
+            return "ダウンロード中… \(Int(fraction * 100))%"
+        }
+        return "ダウンロード待ちです"
+    }
+}
+
+/// The album / playlist menu's bulk download
+/// item: every track at once, the remaining
+/// count while it runs, and delete once all
+/// are kept.
+struct DownloadAllMenuButton: View {
+    var tracks: [Track]
+    @ObservedObject private var downloads = DownloadManager.shared
+
+    private var downloadable: [Track] {
+        tracks.filter { !$0.isLocal }
+    }
+
+    var body: some View {
+        if !downloadable.isEmpty {
+            let pending = downloads.pendingCount(in: downloadable)
+            let kept = downloads.downloadedCount(in: downloadable)
+            if pending > 0 {
+                Button {} label: {
+                    Label("ダウンロード中… 残り\(pending)曲",
+                          systemImage: "arrow.down.circle")
+                }
+                .disabled(true)
+            } else if kept == downloadable.count {
+                Button(role: .destructive) {
+                    downloads.deleteAll(downloadable)
+                } label: {
+                    Label("ダウンロードをすべて削除", systemImage: "trash")
+                }
+            } else {
+                Button {
+                    downloads.downloadAll(downloadable)
+                } label: {
+                    Label(kept > 0 ? "残りをダウンロード" : "すべてダウンロード",
+                          systemImage: "arrow.down.circle")
+                }
+            }
         }
     }
 }

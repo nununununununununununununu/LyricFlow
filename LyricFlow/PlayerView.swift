@@ -2264,6 +2264,7 @@ struct PlayerView: View {
                                 } label: {
                                     Label("下に移動", systemImage: "arrow.down")
                                 }
+                                DownloadMenuButton(track: track)
                                 Button(role: .destructive) {
                                     withAnimation(.easeInOut(duration: 0.25)) {
                                         player.removeFromQueue(track)
@@ -2352,6 +2353,7 @@ struct PlayerView: View {
                                 } label: {
                                     Label("キューに追加", systemImage: "text.append")
                                 }
+                                DownloadMenuButton(track: track)
                             }
                         }
                     }

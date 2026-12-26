@@ -954,6 +954,11 @@ struct LibraryView: View {
                     }
                     Divider()
                         .padding(.leading, 56)
+                    libraryMenuRow(icon: "arrow.down.circle", title: "ダウンロード済み") {
+                        DownloadedTracksView()
+                    }
+                    Divider()
+                        .padding(.leading, 56)
 
                     // One grid for everything kept in
                     // the library: the favourites
@@ -2594,17 +2599,18 @@ struct LocalPlaylistPageView: View {
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if case .user(let id) = source {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    DownloadAllMenuButton(tracks: tracks)
+                    if case .user(let id) = source {
                         Button("プレイリストを削除", role: .destructive) {
                             library.deletePlaylist(id: id)
                             dismiss()
                         }
-                    } label: {
-                        Image(systemName: "ellipsis.circle")
-                            .foregroundStyle(.primary)
                     }
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                        .foregroundStyle(.primary)
                 }
             }
         }
@@ -2876,6 +2882,75 @@ struct LibrarySongListView: View {
     }
 }
 
+
+/// Tracks kept by downloading, newest kept
+/// last in the order they finished. Tapping
+/// plays from the kept copy, swiping deletes
+/// it. The header shows the count and the
+/// total size on the device.
+struct DownloadedTracksView: View {
+    @EnvironmentObject private var player: PlayerController
+    @ObservedObject private var downloads = DownloadManager.shared
+
+    var body: some View {
+        List {
+            if downloads.downloadedTracks.isEmpty {
+                Text("ダウンロード済みの曲はまだありません。曲のメニューからダウンロードできます。")
+                    .foregroundStyle(.secondary)
+            } else {
+                Section {
+                    Text("\(downloads.downloadedTracks.count)曲・\(AppSettings.formattedCacheBytes(downloads.totalBytes))")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .listRowSeparator(.hidden)
+                }
+                Section {
+                    ForEach(downloads.downloadedTracks) { track in
+                        SongRow(track: track, queue: downloads.downloadedTracks)
+                    }
+                    .onDelete { offsets in
+                        for index in offsets {
+                            downloads.delete(downloads.downloadedTracks[index])
+                        }
+                    }
+                }
+            }
+            if let message = downloads.lastError {
+                Text(message)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .listStyle(.plain)
+        .navigationTitle("ダウンロード済み")
+        .floatingChromeInset(player: player)
+    }
+}
+
+/// The playlist page's bulk-download label,
+/// carrying the remaining count while it runs.
+struct DownloadAllLabel: View {
+    var tracks: [Track]
+    @ObservedObject private var downloads = DownloadManager.shared
+
+    var body: some View {
+        let downloadable = tracks.filter { !$0.isLocal }
+        let pending = downloads.pendingCount(in: downloadable)
+        let kept = downloads.downloadedCount(in: downloadable)
+        Label(pending > 0
+              ? "ダウンロード中… 残り\(pending)曲"
+              : kept == downloadable.count && !downloadable.isEmpty
+                  ? "ダウンロード済みです"
+                  : "すべてダウンロード",
+              systemImage: kept == downloadable.count && !downloadable.isEmpty
+                  ? "checkmark.circle" : "arrow.down.circle")
+            .font(.body.weight(.semibold))
+            .foregroundStyle(.primary)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 12)
+            .background(Color.secondary.opacity(0.15), in: Capsule())
+    }
+}
 
 /// Tracks added from audio files on the device.
 /// The add button opens the file picker; picked
@@ -4607,6 +4682,7 @@ struct ArtistPageView: View {
                     Label("キューに追加", systemImage: "text.line.last.and.arrowtriangle.forward")
                 }
                 GoToAlbumMenuButton(track: track)
+                        DownloadMenuButton(track: track)
                 Button { library.toggleFavorite(track) } label: {
                     Label(library.isFavorite(track) ? "お気に入りから削除" : "お気に入りに追加", systemImage: "star")
                 }
@@ -4798,6 +4874,7 @@ struct TopSongsListView: View {
                     Label("キューに追加", systemImage: "text.line.last.and.arrowtriangle.forward")
                 }
                 GoToAlbumMenuButton(track: track)
+                        DownloadMenuButton(track: track)
                 Button { library.toggleFavorite(track) } label: {
                     Label(library.isFavorite(track) ? "お気に入りから削除" : "お気に入りに追加", systemImage: "star")
                 }
@@ -5116,6 +5193,11 @@ struct PlaylistPageView: View {
                     HStack(spacing: 12) {
                         playButton(shuffle: false)
                         playButton(shuffle: true)
+                    }
+                    Menu {
+                        DownloadAllMenuButton(tracks: tracks)
+                    } label: {
+                        DownloadAllLabel(tracks: tracks)
                     }
                     VStack(spacing: 0) {
                         ForEach(tracks) { track in
@@ -5789,6 +5871,9 @@ struct AlbumPageView: View {
                             Label("シャッフル再生", systemImage: "shuffle")
                         }
                     }
+                    if let page, !page.tracks.isEmpty {
+                        DownloadAllMenuButton(tracks: page.tracks)
+                    }
                     Button {
                         showAlbumLocalTrackPicker = true
                     } label: {
@@ -6273,6 +6358,7 @@ struct AlbumPageView: View {
                             Label("キューに追加", systemImage: "text.line.last.and.arrowtriangle.forward")
                         }
                         GoToAlbumMenuButton(track: track)
+                        DownloadMenuButton(track: track)
                         Button {
                             library.toggleFavorite(track)
                         } label: {

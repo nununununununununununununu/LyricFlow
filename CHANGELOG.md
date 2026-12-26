@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.27.1
+
+- ダウンロード機能を追加した。曲のメニュー（行の長押し、三点リーダー、キューの長押し）からダウンロードでき、進行中は進み具合が表示され、済んだ曲は同じメニューから削除できる。アルバムページとプレイリストページでは全曲を一括でダウンロードでき、進行中は残り曲数が表示され、済んだら一括で削除できる。ライブラリに「ダウンロード済み」の一覧を追加し、タップで再生、スワイプで削除でき、曲数と合計容量も表示する。ダウンロードした音声はキャッシュとは分けて保持するので、キャッシュ消去や容量制限では消えず、再生はダウンロード済みを優先するためオフラインでも再生できる。
+
+- Downloads are here. A track's menu (long-press on a row, the ellipsis, long-press in the queue) can download it, showing the progress while it runs and offering delete once it is kept. Album and playlist pages can download every track at once, showing how many remain while it runs and offering to delete them all once kept. The library gains a Downloaded list: tap to play, swipe to delete, with the track count and total size shown. Downloaded audio is kept apart from the cache, so clearing caches or the cache limit never removes it, and playback prefers the kept copy, so it plays offline.
+
 ## v17.27.0
 
 - キューパネルで、キュー行の一覧が切れる境界を再生バーのすぐ上まで下げた。今までは一覧が再生バーのかなり上で切れていて、その下が空いていた。今は一覧が再生バーの上から出てくる。キューの大きさ、履歴の出し方、スクロールの引っかかり、曲名群の大きさ、再生バーやコントロールの位置・大きさは変えていない。

@@ -1110,6 +1110,18 @@ final class PlayerController: ObservableObject {
             install(AVPlayerItem(url: fileURL), localURL: fileURL, videoId: track.videoId)
             return
         }
+        // A downloaded track plays from its kept
+        // copy first, so it works offline and never
+        // waits on resolution. A retry bypasses it
+        // and resolves afresh, so a damaged copy
+        // cannot loop forever.
+        if streamRetryCount == 0,
+           let downloadedURL = DownloadManager.shared.fileURL(for: track) {
+            usedDownloadFallback = true
+            AppLog.log("ダウンロード済みのため即再生")
+            install(AVPlayerItem(url: downloadedURL), localURL: downloadedURL, videoId: track.videoId)
+            return
+        }
         // Prefetched while the previous track played:
         // the file is already on disk with its length
         // and loudness, so install it directly instead
@@ -2186,7 +2198,8 @@ final class PlayerController: ObservableObject {
         guard currentTrack != nil, !isLoading, player.currentItem != nil else { return }
         // A local file needs no prefetch; start()
         // installs it directly at switch time.
-        guard let next = nextTrackForPrefetch, !next.isLocal else {
+        guard let next = nextTrackForPrefetch, !next.isLocal,
+              DownloadManager.shared.fileURL(for: next) == nil else {
             prefetchTask?.cancel()
             prefetchTask = nil
             prefetchingVideoId = nil
@@ -2299,8 +2312,10 @@ final class PlayerController: ObservableObject {
     // The audio is downloaded with URLSession (presenting as the client
     // that minted the URL) and played from the local file. Files are
     // cached per video in the temp directory.
-    private static func localPlaybackURL(remoteURL: URL, videoId: String, userAgent: String) async throws -> URL {
-        let fileURL = FileManager.default.temporaryDirectory
+    static func localPlaybackURL(remoteURL: URL, videoId: String, userAgent: String,
+                                 destination: URL? = nil,
+                                 progress: (@MainActor @Sendable (Double) -> Void)? = nil) async throws -> URL {
+        let fileURL = destination ?? FileManager.default.temporaryDirectory
             .appendingPathComponent("lyricflow-\(videoId).m4a")
         if FileManager.default.fileExists(atPath: fileURL.path) {
             // A leftover partial file (kill mid-write
@@ -2351,6 +2366,9 @@ final class PlayerController: ObservableObject {
             }
             if part.isEmpty { break }
             data.append(part)
+            if let total, total > 0 {
+                await progress?(min(Double(data.count) / Double(total), 1))
+            }
             if http.statusCode == 200 { break }
         }
         AppLog.log("ダウンロード本体: \(data.count) bytes")
@@ -2668,5 +2686,206 @@ final class PlayerController: ObservableObject {
         info[MPNowPlayingInfoPropertyPlaybackRate] = isPlaying ? 1.0 : 0.0
         if duration > 0 { info[MPMediaItemPropertyPlaybackDuration] = duration }
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+    }
+}
+
+/// Kept downloads: audio the listener asked to
+/// keep, stored apart from the disposable song
+/// cache so cache clearing and the cache limit
+/// never remove it. Files live in
+/// Documents/Downloads, named by the track's
+/// videoId; the track records live beside them
+/// in downloads.json. Downloads run one at a
+/// time in the order they were asked for, so a
+/// whole album or playlist queues up behind a
+/// single track without competing with it.
+@MainActor
+final class DownloadManager: ObservableObject {
+    static let shared = DownloadManager()
+
+    @Published private(set) var downloadedTracks: [Track] = []
+    /// Fraction received (0...1) per downloading
+    /// track, for the menu and list labels.
+    @Published private(set) var progress: [String: Double] = [:]
+    /// Waiting and active track ids, in order.
+    @Published private(set) var pendingIds: [String] = []
+    @Published private(set) var lastError: String?
+
+    private var queue: [Track] = []
+    private var worker: Task<Void, Never>?
+
+    private static var directory: URL {
+        let docs = FileManager.default.urls(
+            for: .documentDirectory, in: .userDomainMask).first
+            ?? URL(fileURLWithPath: NSTemporaryDirectory())
+        return docs.appendingPathComponent("Downloads", isDirectory: true)
+    }
+
+    private static var indexURL: URL {
+        directory.appendingPathComponent("downloads.json")
+    }
+
+    private init() {
+        load()
+    }
+
+    private static func fileSize(at url: URL) -> Int64 {
+        let attributes = try? FileManager.default
+            .attributesOfItem(atPath: url.path)
+        return (attributes?[.size] as? NSNumber)?.int64Value ?? 0
+    }
+
+    private func load() {
+        guard let data = try? Data(contentsOf: Self.indexURL),
+              let decoded = try? JSONDecoder().decode([Track].self, from: data)
+        else { return }
+        // Records whose file is gone (deleted
+        // outside the app, a partial write) do not
+        // come back as phantom downloads.
+        downloadedTracks = decoded.filter { track in
+            let url = Self.directory
+                .appendingPathComponent("\(track.videoId).m4a")
+            return Self.fileSize(at: url) >= 50_000
+        }
+    }
+
+    private func save() {
+        try? FileManager.default.createDirectory(
+            at: Self.directory, withIntermediateDirectories: true)
+        if let data = try? JSONEncoder().encode(downloadedTracks) {
+            try? data.write(to: Self.indexURL, options: [.atomic])
+        }
+    }
+
+    /// The kept file for a track, when it has one.
+    func fileURL(for track: Track) -> URL? {
+        guard downloadedTracks.contains(where: { $0.videoId == track.videoId })
+        else { return nil }
+        let url = Self.directory
+            .appendingPathComponent("\(track.videoId).m4a")
+        return Self.fileSize(at: url) >= 50_000 ? url : nil
+    }
+
+    func isDownloaded(_ track: Track) -> Bool {
+        fileURL(for: track) != nil
+    }
+
+    func isPending(_ track: Track) -> Bool {
+        pendingIds.contains(track.videoId)
+    }
+
+    /// How many of these tracks are still waiting
+    /// or downloading.
+    func pendingCount(in tracks: [Track]) -> Int {
+        let ids = Set(tracks.map(\.videoId))
+        return pendingIds.filter { ids.contains($0) }.count
+    }
+
+    func downloadedCount(in tracks: [Track]) -> Int {
+        tracks.filter { isDownloaded($0) }.count
+    }
+
+    var totalBytes: Int64 {
+        downloadedTracks.reduce(0) { sum, track in
+            let url = Self.directory
+                .appendingPathComponent("\(track.videoId).m4a")
+            return sum + Self.fileSize(at: url)
+        }
+    }
+
+    func download(_ track: Track) {
+        downloadAll([track])
+    }
+
+    func downloadAll(_ tracks: [Track]) {
+        var added = false
+        for track in tracks
+        where !track.isLocal && !isDownloaded(track)
+            && !pendingIds.contains(track.videoId) {
+            queue.append(track)
+            pendingIds.append(track.videoId)
+            added = true
+        }
+        if added { startWorker() }
+    }
+
+    func delete(_ track: Track) {
+        queue.removeAll { $0.videoId == track.videoId }
+        pendingIds.removeAll { $0 == track.videoId }
+        progress[track.videoId] = nil
+        downloadedTracks.removeAll { $0.videoId == track.videoId }
+        try? FileManager.default.removeItem(
+            at: Self.directory
+                .appendingPathComponent("\(track.videoId).m4a"))
+        save()
+    }
+
+    func deleteAll(_ tracks: [Track]) {
+        for track in tracks { delete(track) }
+    }
+
+    private func startWorker() {
+        guard worker == nil else { return }
+        worker = Task { [weak self] in
+            await self?.runQueue()
+            self?.worker = nil
+        }
+    }
+
+    private func runQueue() async {
+        while let track = queue.first {
+            do {
+                try await fetch(track)
+                if !downloadedTracks.contains(
+                    where: { $0.videoId == track.videoId }) {
+                    downloadedTracks.append(track)
+                }
+                save()
+                AppLog.log("ダウンロード完了: \(track.title)")
+            } catch {
+                lastError = "ダウンロードできませんでした。通信状態をご確認のうえ、もう一度お試しください。"
+                AppLog.log("ダウンロード失敗: \(track.title) \(error.localizedDescription)")
+            }
+            queue.removeAll { $0.videoId == track.videoId }
+            pendingIds.removeAll { $0 == track.videoId }
+            progress[track.videoId] = nil
+        }
+    }
+
+    /// The same resolution path playback uses,
+    /// album-audio substitution and Premium
+    /// substitute included, so the kept copy is
+    /// the version that plays.
+    private func fetch(_ track: Track) async throws {
+        try FileManager.default.createDirectory(
+            at: Self.directory, withIntermediateDirectories: true)
+        let destination = Self.directory
+            .appendingPathComponent("\(track.videoId).m4a")
+        var playId = await InnertubeClient.shared.playbackVideoId(for: track)
+        let resolved: ResolvedStream
+        do {
+            resolved = try await InnertubeClient.shared
+                .streamURL(videoId: playId, avoidHLS: false)
+        } catch {
+            guard error.localizedDescription.contains("Music Premium"),
+                  let substitute = await InnertubeClient.shared
+                      .premiumSubstitute(for: track),
+                  substitute != playId
+            else { throw error }
+            playId = substitute
+            resolved = try await InnertubeClient.shared
+                .streamURL(videoId: playId, avoidHLS: false)
+        }
+        if resolved.isHLS {
+            throw InnertubeError.badResponse("HLS stream has no file to keep")
+        }
+        _ = try await PlayerController.localPlaybackURL(
+            remoteURL: resolved.url, videoId: playId,
+            userAgent: InnertubeClient.mediaUserAgent(
+                forClientLabel: resolved.clientLabel),
+            destination: destination,
+            progress: { [weak self] fraction in
+                self?.progress[track.videoId] = fraction
+            })
     }
 }
