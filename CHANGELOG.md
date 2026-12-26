@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.28.4
+
+- 小さいハモリ・合いの手・コーラスの行は、本体の行のすぐ下に小さい文字でくっついて表示されるようになった。本体の行がスクロールで出てくるときに小さい歌詞も一緒に付いてきて、独立した行としてフォーカスの位置までスクロールすることはなくなった。ハイライトは本体より薄く、小さい行の時刻に合わせて進む。行の中にあるハモリの部分も、今までより小さく薄く表示される。左右分け、改行のルール、浮き、太さ、スクロールとカスケード、3点ドットの動きは変えていない。
+
+- Small harmony, call-and-response and chorus lines now sit directly under the main line in smaller type, attached to it. They travel in with the main line as it scrolls and no longer take the focus slot as a line of their own, and their highlight runs faintly on their own timing under the main line. Background-vocal spans inside a line are smaller and fainter too. The left/right split, line-break rules, lift, weight, scroll and cascade, and the interlude dots are unchanged.
+
 ## v17.28.3
 
 - 英語の歌詞で、浮いている文字の周りの文字も強く釣られて浮くようにした。英語の文字は幅が狭いため、同じ傾斜でも1文字ずつ浮いて見えやすかった。今は英語の文字だけ傾斜の途中が高くなり、ハイライトの周りの文字が一緒に持ち上がる。浮き始める位置、浮き切る位置、最大の1.3ptは今のままで、日本語の行の浮きは変えていない。太さ、ハイライトの進み、スクロールとカスケード、改行のルール、3点ドットの動きも変えていない。
