@@ -378,7 +378,7 @@ struct ContentView: View {
             // while its shape changes.
             Tab("検索", systemImage: "magnifyingglass",
                 value: AppTab.search,
-                role: searchTabRole) {
+                role: resolvedSearchTabRole) {
                 NavigationStack {
                     SearchView().routedDestinations(tab: .search, router: router)
                 }
@@ -411,7 +411,7 @@ struct ContentView: View {
     /// separated, or separated only while the bar
     /// is minimized into the compact row.
     @available(iOS 18.0, *)
-    private var searchTabRole: TabRole? {
+    private var resolvedSearchTabRole: SwiftUI.TabRole? {
         switch searchTabSeparation {
         case "always":
             return .search

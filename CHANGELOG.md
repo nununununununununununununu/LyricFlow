@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.25.9
+
+- ビルドエラーを直した。検索タブの役割を決める値の名前と型の書き方を変えて、コンパイラが曖昧と判定する形をなくした。検索タブを分ける設定の挙動（コンパクト時のみ／常に分ける／分けない、分かれる・戻る時のアニメーション）は変えていない。
+
+- Fixed a build error. The value that decides the search tab's role is renamed and its type is written out in full, so the compiler no longer reads it as ambiguous. The search-tab separation setting behaves exactly as before: コンパクト時のみ, 常に分ける and 分けない, with the same animation as the tab separates and rejoins.
+
 ## v17.25.8
 
 - 検索タブを分ける設定が効く形に戻した。「コンパクト時のみ」では、通常時は検索がタブバーの中に入り、コンパクト化してミニプレイヤーが横に並んだ時だけ右端の丸ボタンに分かれる。「常に分ける」は常時丸ボタン、「分けない」はコンパクト時もバー内に入る。分かれる・戻る動きは跳ね返りのないアニメーションで最小化の動きと一緒に進む形にして、丸ボタンが一瞬膨らむ形をなくした。開いているタブのアイコンと選択ピルのアクセントカラー、ミニプレイヤーの見た目と動き、他のタブは変えていない。
