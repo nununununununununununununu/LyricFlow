@@ -209,7 +209,10 @@ struct LyricsView: View {
                 .padding(24)
             }
         case .loaded(let result):
-            if let synced = result.syncedLines {
+            if let synced = result.syncedLines,
+               !customLyrics.applied(lines: synced,
+                                     videoId: track?.videoId ?? "")
+                   .lines.isEmpty {
                 syncedView(lines: synced, provider: result.provider, composer: result.composer,
                            hasLrcRedParts: result.hasLrcRedParts)
             } else if let plain = result.plainLines {
@@ -5069,6 +5072,12 @@ struct CustomLyricEdit: Codable, Equatable {
     /// part data. Optional, so older records
     /// and backups decode unchanged.
     var partSide: String?
+    /// True for a line belonging to a whole set of
+    /// lyrics timed by hand for a track added from
+    /// a file. Such a set is shown instead of any
+    /// fetched lyrics. Optional, so older records
+    /// and backups decode unchanged.
+    var handmadeSet: Bool?
 
     var isEmpty: Bool {
         added != true
@@ -5212,6 +5221,63 @@ final class CustomLyricsStore: ObservableObject {
 
     func addedEdit(videoId: String, key: String) -> CustomLyricEdit? {
         entries[videoId]?[key]
+    }
+
+    /// The hand-timed set for a track added from a
+    /// file, oldest start first. Empty when no set
+    /// has been saved.
+    func handmadeLines(videoId: String)
+        -> [(key: String, edit: CustomLyricEdit)] {
+        addedLines(videoId: videoId).filter {
+            $0.edit.handmadeSet == true
+                && !($0.edit.text ?? "")
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                    .isEmpty
+        }
+    }
+
+    func hasHandmadeSet(videoId: String) -> Bool {
+        !handmadeLines(videoId: videoId).isEmpty
+    }
+
+    /// Replaces the hand-timed set with the given
+    /// lines, in the order given. Lines added
+    /// through the synced-lyrics editor and
+    /// corrections to fetched lines are left as
+    /// they are. An empty list removes the set, so
+    /// fetched lyrics show again.
+    func replaceHandmadeLines(
+        videoId: String,
+        lines: [(text: String, start: Double, end: Double,
+                 partSide: String?)]
+    ) {
+        guard !videoId.isEmpty else { return }
+        var trackEntries = entries[videoId] ?? [:]
+        for (key, edit) in trackEntries
+        where edit.added == true && edit.handmadeSet == true {
+            trackEntries.removeValue(forKey: key)
+        }
+        var previousKey = ""
+        for line in lines {
+            let text = line.text
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !text.isEmpty else { continue }
+            let key = "added\u{1}" + UUID().uuidString
+            let start = max(0, (line.start * 10).rounded() / 10)
+            trackEntries[key] = CustomLyricEdit(
+                text: text, startTime: start,
+                endTime: max(start + 0.1,
+                             (line.end * 10).rounded() / 10),
+                added: true, insertAfter: previousKey,
+                partSide: line.partSide, handmadeSet: true)
+            previousKey = key
+        }
+        if trackEntries.isEmpty {
+            entries.removeValue(forKey: videoId)
+        } else {
+            entries[videoId] = trackEntries
+        }
+        persist()
     }
 
     /// Creates an empty hand-added line at the

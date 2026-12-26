@@ -332,7 +332,23 @@ final class LyricsClient {
         return track.videoId + "|" + preference
     }
 
+    /// Lyrics timed by hand for a track added from
+    /// a file, as a result with no fetched lines
+    /// behind it: the display applies the stored
+    /// lines onto the empty base. Nil when the
+    /// track has no hand-timed set.
+    private func handmadeResult(for track: Track) -> LyricsResult? {
+        guard track.isLocal,
+              CustomLyricsStore.shared.hasHandmadeSet(
+                  videoId: track.videoId) else { return nil }
+        return LyricsResult(provider: "手動で設定",
+                            syncedLines: [], plainLines: nil)
+    }
+
     func cachedLyrics(for track: Track) -> LyricsResult? {
+        if let handmade = handmadeResult(for: track) {
+            return handmade
+        }
         resultCacheLock.lock()
         defer { resultCacheLock.unlock() }
         return resultCache[cacheKey(for: track)]
@@ -378,6 +394,9 @@ final class LyricsClient {
     }
 
     func fetchLyrics(for track: Track) async throws -> LyricsResult {
+        if let handmade = handmadeResult(for: track) {
+            return handmade
+        }
         if let cached = cachedLyrics(for: track) { return cached }
         var result: LyricsResult
         do {

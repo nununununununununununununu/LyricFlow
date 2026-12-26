@@ -5941,6 +5941,7 @@ struct AlbumPageView: View {
     @State private var recommendedContent: [ReleaseItem] = []
     @State private var otherRecommendations: [ReleaseItem] = []
     @State private var showAlbumLocalTrackPicker = false
+    @State private var lyricsSetupTrack: Track?
 
     private var tintColor: Color { Color(tint) }
 
@@ -6232,6 +6233,9 @@ struct AlbumPageView: View {
                 item: item,
                 albumTitle: page?.title ?? item.title,
                 albumArtist: page?.artist ?? "")
+        }
+        .sheet(item: $lyricsSetupTrack) { track in
+            LocalLyricsSetupView(track: track)
         }
         .preferredColorScheme(isLight ? .light : .dark)
         .tint(topChromeColor)
@@ -6856,6 +6860,12 @@ struct AlbumPageView: View {
                             } label: {
                                 Label(library.isFavorite(track) ? "お気に入りから削除" : "お気に入りに追加",
                                       systemImage: library.isFavorite(track) ? "star.slash" : "star")
+                            }
+                            Button {
+                                lyricsSetupTrack = track
+                            } label: {
+                                Label("同期歌詞を設定",
+                                      systemImage: "text.badge.plus")
                             }
                             Button(role: .destructive) {
                                 library.detachLocalTrack(

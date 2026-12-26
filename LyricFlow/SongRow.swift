@@ -137,6 +137,7 @@ struct SongRow: View {
     var isSearchResult: Bool = false
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var player: PlayerController
+    @State private var showLyricsSetup = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -246,11 +247,22 @@ struct SongRow: View {
                 Label("キューに追加", systemImage: "text.line.last.and.arrowtriangle.forward")
             }
             DownloadMenuButton(track: track)
+            if track.isLocal {
+                Button {
+                    showLyricsSetup = true
+                } label: {
+                    Label("同期歌詞を設定",
+                          systemImage: "text.badge.plus")
+                }
+            }
             Button {
                 library.toggleFavorite(track)
             } label: {
                 Label(library.isFavorite(track) ? "お気に入りから削除" : "お気に入りに追加", systemImage: "star")
             }
+        }
+        .sheet(isPresented: $showLyricsSetup) {
+            LocalLyricsSetupView(track: track)
         }
     }
 

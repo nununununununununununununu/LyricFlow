@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.27.5
+
+- ローカルの曲に、自分で同期歌詞を設定できるようになった。ローカルの曲一覧の長押し、アルバムのディスク2の行のメニュー、プレイヤーの歌詞設定から「同期歌詞を設定」を開き、歌詞を貼り付けて行に分け、曲を再生しながら歌い始める瞬間に行の時刻をタップして付けられる。付け直し、0.1秒単位の微調整、行の削除もできる。保存した歌詞は取得した歌詞より優先して、通常の同期歌詞と同じ動きで表示される。設定した歌詞はまとめて削除もできる。
+
+- Tracks added from files can now carry synced lyrics timed by hand. Open "同期歌詞を設定" from a long press in the local tracks list, the menu on a disc 2 row of an album, or the player's lyrics settings; paste the words, split them into lines, then play the track and tap each line's time as it is sung. Times can be re-stamped, nudged by 0.1 seconds, and lines deleted. The saved lyrics are shown ahead of any fetched lyrics, moving like ordinary synced lyrics, and the whole set can be deleted again.
+
 ## v17.27.4
 
 - プレイリストページ（YouTube Music側とライブラリ内のお気に入り・自作プレイリスト・月間リプレイ）の見た目をアルバムページと同じスタイルにそろえた。ジャケ写の色の背景、258ptのジャケ写と21ptのタイトル、半透明のシャッフル円と一括ダウンロード円に挟まれた再生ピル、スクロールで上に張り付く縮小版のボタン列、番号と14ptの曲名と区切り線の曲一覧、曲数と合計時間のフッターまで、アルバムページと同じ形にした。プレイリストの曲はアーティストが曲ごとに違うので、曲名の下にアーティスト名だけ残している。再生・シャッフル、一括ダウンロード、プレイリストの削除、曲の削除（行のメニューから）の仕組みは変えていない。アルバムページ自体も変えていない。

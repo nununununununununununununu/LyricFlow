@@ -1291,7 +1291,11 @@ private struct MacLyricsPanel: View {
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .loaded(let result):
-            if let lines = result.syncedLines, !lines.isEmpty {
+            if let lines = result.syncedLines,
+               !customLyrics.applied(
+                   lines: lines,
+                   videoId: player.currentTrack?.videoId ?? "")
+                   .lines.isEmpty {
                 // The same hand-made corrections as the
                 // full player: deleted lines gone,
                 // corrected text in place.

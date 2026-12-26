@@ -1290,7 +1290,10 @@ struct PlayerView: View {
     /// a lyric card (synced lines with text).
     private var canShareLyrics: Bool {
         guard case .loaded(let result) = lyricsState,
-              let lines = result.syncedLines else { return false }
+              let synced = result.syncedLines else { return false }
+        let lines = CustomLyricsStore.shared.applied(
+            lines: synced,
+            videoId: player.currentTrack?.videoId ?? "").lines
         return lines.contains {
             !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         }
@@ -1833,7 +1836,10 @@ struct PlayerView: View {
 
     private var isForeignLyrics: Bool {
         guard case .loaded(let result) = lyricsState,
-              let lines = result.syncedLines else { return false }
+              let synced = result.syncedLines else { return false }
+        let lines = CustomLyricsStore.shared.applied(
+            lines: synced,
+            videoId: player.currentTrack?.videoId ?? "").lines
         let text = lines.prefix(20).map(\.text).joined()
         let kana = text.unicodeScalars.filter {
             (0x3040...0x30FF).contains($0.value)
@@ -3879,6 +3885,19 @@ struct TrackLyricsSettingsView: View {
                     Text("手動で入れた和訳は、自動翻訳より優先して表示されます。")
                 }
                 Section {
+                    if track.isLocal {
+                        NavigationLink {
+                            LocalLyricsSetupView(track: track)
+                        } label: {
+                            Text("同期歌詞を設定")
+                        }
+                        if customLyrics.hasHandmadeSet(
+                            videoId: track.videoId) {
+                            LabeledContent(
+                                "設定した歌詞",
+                                value: "\(customLyrics.handmadeLines(videoId: track.videoId).count)行")
+                        }
+                    }
                     if let syncedLines, !syncedLines.isEmpty {
                         NavigationLink {
                             CustomLyricsEditorView(track: track, lines: syncedLines)
@@ -3888,14 +3907,16 @@ struct TrackLyricsSettingsView: View {
                         if customLyrics.count(videoId: track.videoId) > 0 {
                             LabeledContent("カスタム編集", value: "\(customLyrics.count(videoId: track.videoId))行")
                         }
-                    } else {
+                    } else if !track.isLocal {
                         Text("同期歌詞が読み込まれていないため、編集できません。")
                             .foregroundStyle(.secondary)
                     }
                 } header: {
                     Text("同期歌詞")
                 } footer: {
-                    Text("行の削除、文字の修正、間奏ドットの非表示をこの曲だけに保存できます。")
+                    Text(track.isLocal
+                         ? "歌詞を貼り付けて、再生しながら行ごとに時刻を付けられます。設定した歌詞は、取得した歌詞より優先して表示されます。"
+                         : "行の削除、文字の修正、間奏ドットの非表示をこの曲だけに保存できます。")
                 }
                 if prefs.provider(for: track.videoId) != nil || prefs.offset(for: track.videoId) != nil {
                     Section {
@@ -3918,6 +3939,297 @@ struct TrackLyricsSettingsView: View {
     private func nudge(_ delta: Double) {
         let current = prefs.offset(for: track.videoId) ?? globalOffset
         prefs.setOffset(min(2, max(-2, current + delta)), for: track.videoId)
+    }
+}
+
+/// Hand-timing synced lyrics for a track added
+/// from a file: paste the words, split them into
+/// lines, then play the track and tap each line
+/// (or the next-line button) as it is sung to
+/// stamp its start time. Saved lines are kept
+/// with the custom-lyrics records and shown in
+/// place of any fetched lyrics.
+struct LocalLyricsSetupView: View {
+    var track: Track
+
+    @EnvironmentObject private var player: PlayerController
+    @EnvironmentObject private var library: LibraryStore
+    @Environment(\.dismiss) private var dismiss
+    @ObservedObject private var store = CustomLyricsStore.shared
+
+    private struct Row: Identifiable {
+        let id = UUID()
+        var text: String
+        var start: Double?
+        var partSide: String?
+    }
+
+    @State private var rows: [Row]
+    @State private var pasteText = ""
+    @State private var seekDrag: Double?
+    @State private var confirmClear = false
+
+    init(track: Track) {
+        self.track = track
+        _rows = State(initialValue:
+            CustomLyricsStore.shared
+                .handmadeLines(videoId: track.videoId)
+                .map { Row(text: $0.edit.text ?? "",
+                           start: $0.edit.startTime,
+                           partSide: $0.edit.partSide) })
+    }
+
+    private var isCurrent: Bool {
+        player.currentTrack?.videoId == track.videoId
+    }
+
+    private var duration: Double {
+        if isCurrent, player.duration > 0 { return player.duration }
+        return Double(track.durationSeconds)
+    }
+
+    private var timedCount: Int {
+        rows.filter {
+            $0.start != nil
+                && !$0.text.trimmingCharacters(
+                    in: .whitespacesAndNewlines).isEmpty
+        }.count
+    }
+
+    private var untimedCount: Int {
+        rows.filter {
+            $0.start == nil
+                && !$0.text.trimmingCharacters(
+                    in: .whitespacesAndNewlines).isEmpty
+        }.count
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(track.title)
+                            .font(.headline)
+                            .lineLimit(1)
+                        Text(track.shownArtist)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                }
+                Section {
+                    TextEditor(text: $pasteText)
+                        .frame(minHeight: 110)
+                    Button("歌詞を行に分ける") { splitPasted() }
+                        .disabled(pasteText.trimmingCharacters(
+                            in: .whitespacesAndNewlines).isEmpty)
+                } header: {
+                    Text("歌詞を貼り付ける")
+                } footer: {
+                    Text("歌詞を貼り付けて「歌詞を行に分ける」を押すと、改行ごとに1行になります。空行は取り除かれます。")
+                }
+                Section {
+                    if isCurrent {
+                        HStack(spacing: 16) {
+                            Button {
+                                player.togglePlayPause()
+                            } label: {
+                                Image(systemName: player.isPlaying
+                                      ? "pause.fill" : "play.fill")
+                                    .font(.title2)
+                            }
+                            .buttonStyle(.plain)
+                            TimelineView(.periodic(from: .now,
+                                                   by: 0.2)) { _ in
+                                Text(timeText(seekDrag
+                                              ?? player.currentTime)
+                                     + " / " + timeText(duration))
+                                    .monospacedDigit()
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        Slider(
+                            value: Binding(
+                                get: { seekDrag ?? player.currentTime },
+                                set: { seekDrag = $0 }),
+                            in: 0...max(duration, 1)
+                        ) { editing in
+                            if !editing, let target = seekDrag {
+                                player.seek(to: target)
+                                seekDrag = nil
+                            }
+                        }
+                        Button("次の行に今の時刻を付ける") {
+                            stampNext()
+                        }
+                        .disabled(untimedCount == 0)
+                    } else {
+                        Button("この曲を再生する") {
+                            player.select(track, library: library,
+                                          queue: [track])
+                        }
+                    }
+                } header: {
+                    Text("再生しながら時刻を付ける")
+                } footer: {
+                    Text("曲を再生しながら、歌い始める瞬間に行の時刻をタップしてください。付け直しも同じタップでできます。")
+                }
+                Section {
+                    if rows.isEmpty {
+                        Text("まだ行がありません。上の欄に歌詞を貼り付けてください。")
+                            .foregroundStyle(.secondary)
+                    }
+                    ForEach($rows) { $row in
+                        HStack(spacing: 10) {
+                            Button {
+                                stamp(row.id)
+                            } label: {
+                                Text(row.start.map(timeText)
+                                     ?? "未設定")
+                                    .monospacedDigit()
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(
+                                        row.start == nil
+                                            ? Color.secondary
+                                            : Color.accentColor)
+                                    .frame(width: 64, alignment: .leading)
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(!isCurrent)
+                            TextField("歌詞", text: $row.text)
+                            Button {
+                                nudge(row.id, by: -0.1)
+                            } label: {
+                                Image(systemName: "minus.circle")
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(row.start == nil)
+                            Button {
+                                nudge(row.id, by: 0.1)
+                            } label: {
+                                Image(systemName: "plus.circle")
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(row.start == nil)
+                        }
+                    }
+                    .onDelete { rows.remove(atOffsets: $0) }
+                    Button {
+                        rows.append(Row(text: "", start: nil,
+                                        partSide: nil))
+                    } label: {
+                        Label("行を追加する", systemImage: "plus")
+                    }
+                } header: {
+                    Text("行と開始時刻")
+                } footer: {
+                    Text(untimedCount > 0
+                         ? "時刻が付いていない行が\(untimedCount)行あります。時刻の付いた行だけが保存されます。行はスワイプで削除できます。"
+                         : "行はスワイプで削除できます。時刻の右のボタンで0.1秒ずつ調整できます。")
+                }
+                if store.hasHandmadeSet(videoId: track.videoId) {
+                    Section {
+                        Button("設定した歌詞をすべて削除する",
+                               role: .destructive) {
+                            confirmClear = true
+                        }
+                    }
+                }
+            }
+            .navigationTitle("同期歌詞を設定")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("キャンセル") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("保存") { save() }
+                        .disabled(timedCount == 0)
+                }
+            }
+            .confirmationDialog(
+                "設定した歌詞をすべて削除しますか？",
+                isPresented: $confirmClear,
+                titleVisibility: .visible
+            ) {
+                Button("削除する", role: .destructive) {
+                    store.replaceHandmadeLines(
+                        videoId: track.videoId, lines: [])
+                    dismiss()
+                }
+                Button("キャンセル", role: .cancel) {}
+            }
+        }
+    }
+
+    private func splitPasted() {
+        let lines = pasteText
+            .components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+        rows.append(contentsOf: lines.map {
+            Row(text: $0, start: nil, partSide: nil)
+        })
+        pasteText = ""
+    }
+
+    private func stamp(_ id: UUID) {
+        guard isCurrent,
+              let index = rows.firstIndex(where: { $0.id == id })
+        else { return }
+        rows[index].start = player.livePlaybackTime()
+    }
+
+    private func stampNext() {
+        guard isCurrent,
+              let index = rows.firstIndex(where: {
+                  $0.start == nil
+                      && !$0.text.trimmingCharacters(
+                          in: .whitespacesAndNewlines).isEmpty
+              }) else { return }
+        rows[index].start = player.livePlaybackTime()
+    }
+
+    private func nudge(_ id: UUID, by delta: Double) {
+        guard let index = rows.firstIndex(where: { $0.id == id }),
+              let start = rows[index].start else { return }
+        rows[index].start = max(0, start + delta)
+    }
+
+    private func save() {
+        let timed = rows
+            .filter {
+                $0.start != nil
+                    && !$0.text.trimmingCharacters(
+                        in: .whitespacesAndNewlines).isEmpty
+            }
+            .sorted { ($0.start ?? 0) < ($1.start ?? 0) }
+        var lines: [(text: String, start: Double, end: Double,
+                     partSide: String?)] = []
+        for (index, row) in timed.enumerated() {
+            let start = row.start ?? 0
+            var end = start + 5
+            if index + 1 < timed.count,
+               let next = timed[index + 1].start, next > start {
+                end = next
+            } else if duration > start {
+                end = min(end, duration)
+            }
+            lines.append((text: row.text, start: start,
+                          end: max(end, start + 0.1),
+                          partSide: row.partSide))
+        }
+        store.replaceHandmadeLines(videoId: track.videoId,
+                                   lines: lines)
+        dismiss()
+    }
+
+    private func timeText(_ seconds: Double) -> String {
+        let clamped = max(0, seconds)
+        let minutes = Int(clamped) / 60
+        let rest = clamped - Double(minutes * 60)
+        return String(format: "%d:%04.1f", minutes, rest)
     }
 }
 
