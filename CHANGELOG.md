@@ -1,5 +1,13 @@
 # Changelog
 
+## v17.26.2
+
+- 歌詞スクロールの挙動を、曲線を変える前の形にそのまま戻した。行移動の曲線は動き出しが速く着地が長く柔らかい形に戻り、下の行が遅れてついてくる動きも同じ曲線の式に戻した。スクロールを始めるタイミング（歌い始めの0.5秒前）、ハイライトの継ぎ目の進み方、時計のずれの直し方、浮き・発光、ドットの収縮・フェード・位置、改行、太さは変えていない。
+- 3点ドットが出る時に待機中の歌詞が動く形を直した。今まではドットより下の行も前の行の移動量ぶん持ち上がっていたので、前の行が2行に折り返していたり翻訳の行があったりすると、その分だけ待機中の歌詞が上に動いていた。今はドットより下では枠の開く量ちょうどを打ち消す形にして、ドットが出ている間、待機中の歌詞は止まったままになる。ドットの収縮・フェード・左寄せ、歌詞が出てくるタイミングは変えていない。
+
+- The lyric scroll behaves exactly as it did before its curve was changed. Line travel is back on the fast-launch, long soft landing curve, and the delayed rows below follow the same curve's formula again. The scroll start timing (half a second before the singing), the highlight's travel across phrase seams, the clock-drift correction, lift and glow, the dots' contraction, fade and position, wrapping and glyph weight are unchanged.
+- The waiting lyrics no longer move while the interlude dots come out. Rows below the dots used to ride up by the previous line's full advance, so a previous line wrapping to two rows, or carrying a translation row, carried the waiting lines up by that extra amount. Below the dots the offset now cancels exactly the slot's own growth, and the waiting lines stay frozen for the whole dots window. The dots' contraction, fade and leftward position, and the timing of the incoming lyric, are unchanged.
+
 ## v17.26.1
 
 - 歌詞スクロールの動きを前の感覚に近づけた。動き出しがゆっくりで歌い出しの時点でまだ着地していない形になっていたので、動き出しは速く、歌い出し時点でほぼ着地している曲線に戻した。静止からいきなり最速になる形にはしていない。あわせて、下の行が遅れてついてくる動きの曲線の式が間違っていて、行の移動が途中で大きく遅れていたのを直した。ハイライトの継ぎ目の進み方、時計のずれの直し方、浮き・発光、カスケードの遅れの形、改行、太さ、ドットは変えていない。

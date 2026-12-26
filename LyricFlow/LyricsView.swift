@@ -1668,30 +1668,21 @@ struct SyncedLyricsScroller: View, Equatable {
         }
     }
 
-    /// The dots shift's per-row offset: every item
-    /// rides by the previous item's advance. Above
-    /// and including the dots that lands the dots on
-    /// the focus slot; below the dots it cancels the
-    /// slot's growth AND takes up the previous line's
-    /// extra rows — with a two-row previous line the
-    /// waiting lines rise by the extra row instead of
-    /// leaving a dead one-row gap under the dots (the
-    /// report). For a one-row
-    /// previous line the advance equals the slot
-    /// height, so the waiting lines stay frozen.
+    /// The dots shift's per-row offset. Above and
+    /// including the dots, items ride by the previous
+    /// item's advance, which lands the dots on the
+    /// focus slot. Below the dots, the offset cancels
+    /// exactly the slot's own growth, so the waiting
+    /// lines stay frozen while the dots come out.
     /// When the song OPENS with the dots there is no
     /// line above them, so the top content margin
     /// (one full slot, meant to frame the previous
     /// line) leaves a hole above the dots. The whole
     /// flow lifts by introLift while the opening dots
     /// hold the focus, so the gap above them is about
-    /// the ordinary line spacing. The first version
-    /// lifted ONLY the dots item, which stretched the
-    /// gap BELOW them by the same amount — more air
-    /// under the dots than above (the report,
-    ///). The lift now applies to every
-    /// item and releases inside the dots-exit
-    /// animation as the first line takes over.
+    /// the ordinary line spacing, and the lift
+    /// releases inside the dots-exit animation as the
+    /// first line takes over.
     @State private var introLift: CGFloat = 0
 
     private var introLiftAmount: CGFloat {
@@ -1702,7 +1693,14 @@ struct SyncedLyricsScroller: View, Equatable {
     private func dotsOffset(for pos: Int) -> CGFloat {
         guard let idx = dotsShiftIndex, dotsShift != 0 else { return 0 }
         if pos <= idx { return -dotsShift * dotsShiftAdvance }
-        return -dotsShift * dotsShiftAdvance
+        // Below the dots, cancel exactly the slot's own
+        // growth (one focus slot, opening and closing on
+        // the same curve and duration as this shift), so
+        // the waiting lines stay frozen while the dots
+        // come out. Cancelling the previous item's full
+        // advance instead carried them up by the extra
+        // rows and the translation reserve on top.
+        return -dotsShift * focusSlotHeight
     }
     @State private var interacting: Bool = false
     @State private var settleTask: Task<Void, Never>? = nil
@@ -2425,15 +2423,12 @@ struct SyncedLyricsScroller: View, Equatable {
     /// previous line wraps to. (Scrolling the previous line to the
     /// top instead let a two-row previous line push the active
     /// line down.)
-    /// Scroll easing: travel starts briskly, then lands
-    /// long and soft. The opening speed is about twice
-    /// the average speed — fast enough that the line is
-    /// nearly settled by the time it starts singing,
-    /// without jumping straight to near its fastest
-    /// speed in the first frame. Used for every follow
+    /// Scroll easing with a clear speed profile: a
+    /// fast launch and a long, soft landing, instead
+    /// of a near-linear spring. Used for every follow
     /// scroll and for the settle-back after a manual drag.
     private var scrollAnimation: Animation {
-        .timingCurve(0.3, 0.6, 0.25, 1.0, duration: 0.84)
+        .timingCurve(0.3, 0.85, 0.25, 1.0, duration: 0.84)
     }
 
     /// The follow easing, or nil while the player is
@@ -3456,15 +3451,11 @@ private func cascadeTotalDuration(belowCount: Int) -> Double {
         .max() ?? 0.66
 }
 
-/// The scroll's timing curve (0.3, 0.6, 0.25, 1.0) as
+/// The scroll's timing curve (0.3, 0.85, 0.25, 1.0) as
 /// a function: given the time fraction x, returns the
 /// progress fraction y of the cubic bezier through
-/// (0, 0), (0.3, 0.6), (0.25, 1.0), (1, 1), solved by
-/// bisection on the bezier's x(t). Each row starts
-/// briskly when its turn comes — about twice the
-/// average speed, short of near its fastest speed in
-/// a single frame — and lands long and soft, nearly
-/// settled by the time its line starts singing.
+/// (0, 0), (0.3, 0.85), (0.25, 1.0), (1, 1), solved by
+/// bisection on the bezier's x(t).
 private func cascadeCurve(_ x: Double) -> Double {
     func bx(_ t: Double) -> Double {
         let u = 1 - t
@@ -3472,7 +3463,7 @@ private func cascadeCurve(_ x: Double) -> Double {
     }
     func by(_ t: Double) -> Double {
         let u = 1 - t
-        return 3 * u * u * t * 0.6 + 3 * u * t * t * 1.0 + t * t * t
+        return 3 * u * u * t * 0.85 + 3 * u * t * t * 1.0 + t * t * t
     }
     var lo = 0.0
     var hi = 1.0
