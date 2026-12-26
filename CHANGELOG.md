@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.26.8
+
+- 歌詞の大きな浮きと発光を消した。進みがゆっくりな行でも浮きは通常の1.3ptのままで、先頭の文字が発光することもなくなった。通常の浮き、歌った文字が太くなる量（日本語等は+0.18、英語は+0.02）、改行ルール、スクロールとカスケード、ハイライトの進み方、3点ドットの動きは変えていない。
+
+- The lyrics' extra lift and glow are gone. Even on a slow, drawn-out line the lift stays at the ordinary 1.3pt, and the glyphs at the front no longer glow. The ordinary lift, the sung glyphs' added weight (+0.18 for Japanese and other scripts, +0.02 for Latin), the wrapping rules, the scroll and cascade, the highlight's travel and the interlude dots' motion are unchanged.
+
 ## v17.26.7
 
 - 同期歌詞の動きだけを、v17.23.8の形に戻した。スクロールとカスケードの進み方（次の行への移動を歌い始めの0.5秒前から始める形はなくなり、行の切り替わりで移動が始まる形に戻る）、ハイライトのフレーズの継ぎ目の進み方、浮き・発光の条件（短い区間で発光しない条件はなくなり、進みの遅さだけで決まる形に戻る）、3点ドットの動きはすべてその版の形に戻る。歌った文字が太くなる量は抑えた形（日本語等は+0.18、英語は+0.02）のまま。歌詞長押しの共有画面（純正の共有シートで歌詞カードを共有する形）、歌詞の改行ルール、編集画面など、動き以外の部分は現在のまま残している。
