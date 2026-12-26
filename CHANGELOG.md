@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.27.2
+
+- アルバムページの曲一覧の曲名を小さくした（16ptから14ptへ）。行の高さと上下の区切り線の位置は今のまま。「ディスク2」の見出しも小さくして左寄せにした（17ptから14ptへ）。ディスク2のローカル曲にも、通常の曲と同じ形で左に番号が出るようになった。アルバム名・アーティスト名・ジャンル行・再生ボタンまわり、棚の見出し、ローカル曲の追加・再生の仕組みは変えていない。
+
+- Album-page track titles are smaller (16pt to 14pt), with each row's height and the separator lines above and below it exactly where they were. The "ディスク2" heading is smaller too (17pt to 14pt) and left-aligned instead of centred. Local tracks on disc 2 now carry a number on the left in the same form and position as the album's own tracks. The album name, artist name, genre line, play-button row, shelf headings, and the way local tracks are added and played are unchanged.
+
 ## v17.27.1
 
 - ダウンロード機能を追加した。曲のメニュー（行の長押し、三点リーダー、キューの長押し）からダウンロードでき、進行中は進み具合が表示され、済んだ曲は同じメニューから削除できる。アルバムページとプレイリストページでは全曲を一括でダウンロードでき、進行中は残り曲数が表示され、済んだら一括で削除できる。ライブラリに「ダウンロード済み」の一覧を追加し、タップで再生、スワイプで削除でき、曲数と合計容量も表示する。ダウンロードした音声はキャッシュとは分けて保持するので、キャッシュ消去や容量制限では消えず、再生はダウンロード済みを優先するためオフラインでも再生できる。

@@ -6329,9 +6329,10 @@ struct AlbumPageView: View {
                                 .foregroundStyle(secondaryText)
                                 .frame(width: 16, alignment: .leading)
                             Text(track.title)
-                                .font(.system(size: 16))
+                                .font(.system(size: 14))
                                 .foregroundStyle(primaryText)
                                 .lineLimit(1)
+                                .frame(height: 20)
                             Spacer()
                             if !track.durationText.isEmpty {
                                 Text(track.durationText)
@@ -6406,8 +6407,10 @@ struct AlbumPageView: View {
             }
             if !attached.isEmpty {
                 Text("ディスク2")
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(primaryText)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(height: 20)
                     .padding(.top, 22)
                     .padding(.bottom, 6)
                 Rectangle()
@@ -6420,10 +6423,15 @@ struct AlbumPageView: View {
                                           queue: playableTracks(page))
                         } label: {
                             HStack(spacing: 8) {
+                                Text("\(index + 1)")
+                                    .font(.system(size: 14))
+                                    .foregroundStyle(secondaryText)
+                                    .frame(width: 16, alignment: .leading)
                                 Text(track.title)
-                                    .font(.system(size: 16))
+                                    .font(.system(size: 14))
                                     .foregroundStyle(primaryText)
                                     .lineLimit(1)
+                                    .frame(height: 20)
                                 Spacer()
                                 if !track.durationText.isEmpty {
                                     Text(track.durationText)
