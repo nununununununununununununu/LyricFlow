@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.29.3
+
+- ローカル曲の作成者名を自分で設定できるようになった。ローカル曲一覧の長押し、アルバムページのDisc 2のメニュー、プレイヤーの歌詞設定にある「作成者名を設定」から、同期歌詞の設定画面の作成者欄で入力・変更できる。設定した名前は通常の曲と同じく歌詞の最後とクレジットに表示され、空欄で保存すると表示されなくなる。作成者名だけの保存もでき、そのとき設定済みの同期歌詞は消えない。名前は手動歌詞と同じ記録に保存され、バックアップにも含まれる。前に保存した歌詞とバックアップはそのまま読める。
+
+- A creator name can now be entered for a track added from a file. "作成者名を設定" in the local-track long-press menu, the album page's Disc 2 menu, and the player's lyrics settings opens the creator field in the synced-lyrics setup, where the name can be entered or changed. It appears at the end of the lyrics and in the credits, in the same place and form as other tracks, and saving an empty field removes the credit. The name can be saved on its own without touching any hand-timed lyrics already set. It is kept with the hand-made lyrics records and included in backups, and records and backups saved before still load as they were.
+
 ## v17.29.2
 
 - ジャケ写が単色に近い時、プレイヤーの下の部分の背景もジャケ写の色に合わせるようになった。今までは平均色を大きく暗くした色が下に来ていたので、オレンジ単色のジャケ写でも下は茶色寄りの別の色に見えていた。今はジャケ写の色そのものが上から下へ自然につながるグラデーションになり、通常・歌詞・キューのどのモードでも同じ色のつながりになる。アルバムページとプレイリストページも同じで、単色の時は下までジャケ写の色のグラデーションになる。色が多いジャケ写の背景、背景モードの設定、モーションとtallArtworkの表示は変えていない。

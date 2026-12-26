@@ -103,6 +103,7 @@ struct PlayerView: View {
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var router: AppRouter
     @Environment(\.openURL) private var openURL
+    @ObservedObject private var customLyrics = CustomLyricsStore.shared
     @State private var lyricsState: LyricsLoadState = .loading
     @State private var showHistory: Bool = false
     /// Where the queue panel's header sits inside its
@@ -1343,6 +1344,12 @@ struct PlayerView: View {
     }
 
     private var currentLyricsComposer: String? {
+        if let track = player.currentTrack, track.isLocal,
+           customLyrics.hasLocalCreatorNameSetting(
+               videoId: track.videoId) {
+            return customLyrics.localCreatorName(
+                videoId: track.videoId)
+        }
         guard case .loaded(let result) = lyricsState else { return nil }
         return result.composer
     }
@@ -4004,6 +4011,17 @@ struct TrackLyricsSettingsView: View {
                                 "設定した歌詞",
                                 value: "\(customLyrics.handmadeLines(videoId: track.videoId).count)行")
                         }
+                        NavigationLink {
+                            LocalLyricsSetupView(track: track)
+                        } label: {
+                            Text("作成者名を設定")
+                        }
+                        if let creatorName = customLyrics
+                            .localCreatorName(
+                                videoId: track.videoId) {
+                            LabeledContent(
+                                "作成者名", value: creatorName)
+                        }
                     }
                     if let syncedLines, !syncedLines.isEmpty {
                         NavigationLink {
@@ -4073,12 +4091,17 @@ struct LocalLyricsSetupView: View {
     }
 
     @State private var rows: [Row]
+    @State private var creatorName: String
+    @State private var creatorEdited = false
     @State private var pasteText = ""
     @State private var seekDrag: Double?
     @State private var confirmClear = false
 
     init(track: Track) {
         self.track = track
+        _creatorName = State(initialValue:
+            CustomLyricsStore.shared.localCreatorName(
+                videoId: track.videoId) ?? "")
         _rows = State(initialValue:
             CustomLyricsStore.shared
                 .handmadeLines(videoId: track.videoId)
@@ -4130,6 +4153,17 @@ struct LocalLyricsSetupView: View {
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                     }
+                }
+                Section {
+                    TextField("作成者名", text: $creatorName)
+                        .autocorrectionDisabled()
+                        .onChange(of: creatorName) { _, _ in
+                            creatorEdited = true
+                        }
+                } header: {
+                    Text("作成者")
+                } footer: {
+                    Text("入力した作成者名は、歌詞の最後とクレジットに表示されます。空欄で保存すると、作成者名は表示されません。")
                 }
                 Section {
                     TextEditor(text: $pasteText)
@@ -4293,7 +4327,8 @@ struct LocalLyricsSetupView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("保存") { save() }
-                        .disabled(timedLyricCount == 0)
+                        .disabled(timedLyricCount == 0
+                                  && !creatorEdited)
                 }
             }
             .confirmationDialog(
@@ -4414,8 +4449,14 @@ struct LocalLyricsSetupView: View {
                           partSide: row.partSide,
                           interlude: row.isInterlude))
         }
-        store.replaceHandmadeLines(videoId: track.videoId,
-                                   lines: lines)
+        if creatorEdited {
+            store.setLocalCreatorName(creatorName,
+                                      videoId: track.videoId)
+        }
+        if timedLyricCount > 0 {
+            store.replaceHandmadeLines(
+                videoId: track.videoId, lines: lines)
+        }
         dismiss()
     }
 

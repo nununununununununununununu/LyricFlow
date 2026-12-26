@@ -364,8 +364,12 @@ final class LyricsClient {
         guard track.isLocal,
               CustomLyricsStore.shared.hasHandmadeSet(
                   videoId: track.videoId) else { return nil }
-        return LyricsResult(provider: "手動で設定",
-                            syncedLines: [], plainLines: nil)
+        return LyricsResult(
+            provider: "手動で設定",
+            syncedLines: [], plainLines: nil,
+            composer: CustomLyricsStore.shared
+                .displayedCreatorName(
+                    videoId: track.videoId, fetched: nil))
     }
 
     func cachedLyrics(for track: Track) -> LyricsResult? {

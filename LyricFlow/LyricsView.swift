@@ -210,14 +210,19 @@ struct LyricsView: View {
                 .padding(24)
             }
         case .loaded(let result):
+            let composer = track?.isLocal == true
+                ? customLyrics.displayedCreatorName(
+                    videoId: track?.videoId ?? "",
+                    fetched: result.composer)
+                : result.composer
             if let synced = result.syncedLines,
                !customLyrics.applied(lines: synced,
                                      videoId: track?.videoId ?? "")
                    .lines.isEmpty {
-                syncedView(lines: synced, provider: result.provider, composer: result.composer,
+                syncedView(lines: synced, provider: result.provider, composer: composer,
                            hasLrcRedParts: result.hasLrcRedParts)
             } else if let plain = result.plainLines {
-                plainView(lines: plain, provider: result.provider, composer: result.composer)
+                plainView(lines: plain, provider: result.provider, composer: composer)
             } else {
                 Text("No lyrics")
                     .foregroundStyle(lyricsTextColor)
@@ -5442,6 +5447,16 @@ struct CustomLyricEdit: Codable, Equatable {
     /// backups decode unchanged, and an older
     /// build simply skips the wordless row.
     var interlude: Bool?
+    /// A creator name entered for a track added
+    /// from a file, kept in its own record beside
+    /// the line records. `creatorNameSet` stays
+    /// true when the name is cleared, so an empty
+    /// entry is a deliberate no-credit choice
+    /// rather than no setting at all. Optional,
+    /// so older records and backups decode
+    /// unchanged.
+    var creatorName: String?
+    var creatorNameSet: Bool?
 
     var isEmpty: Bool {
         added != true
@@ -5452,6 +5467,8 @@ struct CustomLyricEdit: Codable, Equatable {
             && endTime == nil
             && partSide == nil
             && interlude != true
+            && creatorNameSet != true
+            && (creatorName?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
     }
 }
 
@@ -5531,7 +5548,55 @@ final class CustomLyricsStore: ObservableObject {
     }
 
     func count(videoId: String) -> Int {
-        entries[videoId]?.count ?? 0
+        entries[videoId]?.keys.filter {
+            $0 != Self.localCreatorKey
+        }.count ?? 0
+    }
+
+    /// The storage key of a file track's creator
+    /// record. It is not a lyric line, so the
+    /// line application and the edit count skip it.
+    private static let localCreatorKey = "creator\u{1}local"
+
+    /// The creator name entered for a file track,
+    /// or nil when none is entered or the entry
+    /// was cleared.
+    func localCreatorName(videoId: String) -> String? {
+        let name = entries[videoId]?[Self.localCreatorKey]?
+            .creatorName?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return name?.isEmpty == false ? name : nil
+    }
+
+    /// Whether a creator entry was saved for a
+    /// file track, including a cleared one.
+    func hasLocalCreatorNameSetting(videoId: String) -> Bool {
+        entries[videoId]?[Self.localCreatorKey]?
+            .creatorNameSet == true
+    }
+
+    /// The creator credit to display for a file
+    /// track: the entered name once an entry has
+    /// been saved (nil for a cleared entry), and
+    /// the fetched credit before that.
+    func displayedCreatorName(videoId: String,
+                              fetched: String?) -> String? {
+        hasLocalCreatorNameSetting(videoId: videoId)
+            ? localCreatorName(videoId: videoId)
+            : fetched
+    }
+
+    /// Saves a file track's creator name. An
+    /// empty name clears the credit while keeping
+    /// the entry, so no fetched credit takes its
+    /// place.
+    func setLocalCreatorName(_ name: String, videoId: String) {
+        let trimmed = name.trimmingCharacters(
+            in: .whitespacesAndNewlines)
+        update(videoId: videoId, key: Self.localCreatorKey) {
+            $0.creatorName = trimmed.isEmpty ? nil : trimmed
+            $0.creatorNameSet = true
+        }
     }
 
     func setDeleted(_ deleted: Bool, videoId: String, line: LyricLine) {

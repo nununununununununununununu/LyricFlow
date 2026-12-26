@@ -7041,6 +7041,12 @@ struct AlbumPageView: View {
                                 Label("同期歌詞を設定",
                                       systemImage: "text.badge.plus")
                             }
+                            Button {
+                                lyricsSetupTrack = track
+                            } label: {
+                                Label("作成者名を設定",
+                                      systemImage: "person.text.rectangle")
+                            }
                             Button(role: .destructive) {
                                 library.detachLocalTrack(
                                     track, albumId: item.id,

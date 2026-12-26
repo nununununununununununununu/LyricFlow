@@ -255,6 +255,12 @@ struct SongRow: View {
                     Label("同期歌詞を設定",
                           systemImage: "text.badge.plus")
                 }
+                Button {
+                    showLyricsSetup = true
+                } label: {
+                    Label("作成者名を設定",
+                          systemImage: "person.text.rectangle")
+                }
             }
         }
         .sheet(isPresented: $showLyricsSetup) {
