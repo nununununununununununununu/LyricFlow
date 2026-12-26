@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.25.8
+
+- 検索タブを分ける設定が効く形に戻した。「コンパクト時のみ」では、通常時は検索がタブバーの中に入り、コンパクト化してミニプレイヤーが横に並んだ時だけ右端の丸ボタンに分かれる。「常に分ける」は常時丸ボタン、「分けない」はコンパクト時もバー内に入る。分かれる・戻る動きは跳ね返りのないアニメーションで最小化の動きと一緒に進む形にして、丸ボタンが一瞬膨らむ形をなくした。開いているタブのアイコンと選択ピルのアクセントカラー、ミニプレイヤーの見た目と動き、他のタブは変えていない。
+
+- The search-tab separation setting works again. With コンパクト時のみ, search sits inside the tab bar at rest and separates into the round button at the trailing end only while the bar is minimized with the mini player inline beside it. 常に分ける keeps the round button at all times, and 分けない keeps search inside the bar even while minimized. Separating and rejoining now ride a bounce-free animation together with the minimize motion, so the round button no longer swells for a moment as it appears. The accent colour on the open tab's icon and the selection pill, the mini player's look and motion, and the other tabs are unchanged.
+
 ## v17.25.7
 
 - 間奏の3点ドットの最後の収縮を少し小さくした。膨らみの最大は1.6倍から1.45倍になり、縮む時も最後まで縮み切らず、通常の大きさより少し小さいところ（0.8倍）まで縮んで、そこからフェードアウトして消える形にした。通常の収縮（1.20倍）、中心ドットの位置を基準にした間隔の形、歌詞が出てくるタイミングは変えていない。あわせて、3点ドット全体の位置を4ptだけ左寄りにした。左右に分かれる歌詞行でもドットは今まで通り左側に出て、間隔と形はそのまま全体が少し左へ寄る。

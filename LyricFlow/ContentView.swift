@@ -243,6 +243,17 @@ struct ContentView: View {
     @EnvironmentObject private var player: PlayerController
     @AppStorage(AppSettings.accentKey) private var accentName: String = "red"
     @AppStorage(AppSettings.appearanceKey) private var appearanceMode: String = "system"
+    /// How the search tab separates from the bar:
+    /// "compactOnly" (the default), "always", or
+    /// "never". The search role separates the tab
+    /// into its own round button in every bar
+    /// state, expanded or minimized, so the
+    /// compact-only shape gives the tab that role
+    /// only while the bottom accessory reports the
+    /// minimized inline placement; in the expanded
+    /// bar it is an ordinary tab inside the bar.
+    @AppStorage("searchTabSeparation") private var searchTabSeparation = "compactOnly"
+    @State private var accessoryInline = false
     @State private var selection: AppTab = .home
     @StateObject private var router = AppRouter()
     @State private var windowSize: CGSize = .zero
@@ -360,25 +371,54 @@ struct ContentView: View {
                 Label { Text(AppTab.library.title) } icon: { Image(uiImage: TabGlyphs.symbol(AppTab.library.icon)) }
             }
 
-            // The search role is fixed from the
-            // start and the icon is the stock
-            // system image, so the tab structure
-            // never rebuilds while the bar
-            // minimizes: the system separates the
-            // round search button out of the bar
-            // itself, with no appearance pop.
+            // One declaration whose role follows
+            // the separation setting, with the
+            // stock system image as its icon, so
+            // the tab keeps its identity and value
+            // while its shape changes.
             Tab("検索", systemImage: "magnifyingglass",
                 value: AppTab.search,
-                role: .search) {
+                role: searchTabRole) {
                 NavigationStack {
                     SearchView().routedDestinations(tab: .search, router: router)
                 }
             }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
+        .animation(.smooth(duration: 0.35, extraBounce: 0),
+                   value: searchTabSeparation)
         .background { TabBarSelectionPillTint(accent: accent) }
         .tabViewBottomAccessory {
-            MiniPlayerAccessory()
+            MiniPlayerAccessory { inline in
+                guard inline != accessoryInline else { return }
+                // The role change rides a
+                // bounce-free animation instead of
+                // landing in one frame, so the bar
+                // morphs the search button out (or
+                // back in) along with the minimize
+                // motion rather than the round
+                // button appearing with a pop and
+                // swelling past its resting size.
+                withAnimation(.smooth(duration: 0.35, extraBounce: 0)) {
+                    accessoryInline = inline
+                }
+            }
+        }
+    }
+
+    /// The search tab's role for the separation
+    /// setting: always separated, never
+    /// separated, or separated only while the bar
+    /// is minimized into the compact row.
+    @available(iOS 18.0, *)
+    private var searchTabRole: TabRole? {
+        switch searchTabSeparation {
+        case "always":
+            return .search
+        case "never":
+            return nil
+        default:
+            return accessoryInline ? .search : nil
         }
     }
 
@@ -573,6 +613,11 @@ struct ContentView: View {
 @available(iOS 26.0, *)
 @available(iOS 26.0, *)
 struct MiniPlayerAccessory: View {
+    /// Reports whether the accessory sits inline
+    /// with the minimized tab bar, so the search
+    /// tab can take its separated shape in the
+    /// compact row only.
+    var onInlineChange: (Bool) -> Void = { _ in }
     @EnvironmentObject private var player: PlayerController
     @EnvironmentObject private var library: LibraryStore
     @Environment(\.colorScheme) private var colorScheme
@@ -610,6 +655,9 @@ struct MiniPlayerAccessory: View {
 
     var body: some View {
         content
+            .onChange(of: placement, initial: true) { _, newPlacement in
+                onInlineChange(newPlacement == .inline)
+            }
     }
 
     @ViewBuilder
