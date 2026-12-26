@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.26.1
+
+- 歌詞スクロールの動きを前の感覚に近づけた。動き出しがゆっくりで歌い出しの時点でまだ着地していない形になっていたので、動き出しは速く、歌い出し時点でほぼ着地している曲線に戻した。静止からいきなり最速になる形にはしていない。あわせて、下の行が遅れてついてくる動きの曲線の式が間違っていて、行の移動が途中で大きく遅れていたのを直した。ハイライトの継ぎ目の進み方、時計のずれの直し方、浮き・発光、カスケードの遅れの形、改行、太さ、ドットは変えていない。
+
+- The lyric scroll moves the way it used to feel again. It had become slow off the mark and still travelling when the line started singing, so the curve is back to a brisk start that is nearly settled by the singing start, without jumping straight to its fastest speed from rest. The delayed rows below were also following a mistyped form of the curve that left them far behind mid-travel; they now follow the same curve as the scroll itself. The highlight's travel across phrase seams, the clock-drift correction, lift and glow, the cascade delays, wrapping, glyph weight and dots are unchanged.
+
 ## v17.26.0
 
 - ビルドエラーを直した。歌詞ハイライトの時計のずれを直す場所で、基準の位置と時刻を読み取る名前が代入先の名前と重なっていたので、読み取る側の名前を変えた。ずれの直し方（小さいずれは描画中の時刻に基準を合わせ直し、大きいずれは実際の位置に合わせる）は変えていない。

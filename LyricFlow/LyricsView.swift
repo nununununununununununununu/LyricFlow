@@ -2425,15 +2425,15 @@ struct SyncedLyricsScroller: View, Equatable {
     /// previous line wraps to. (Scrolling the previous line to the
     /// top instead let a two-row previous line push the active
     /// line down.)
-    /// Scroll easing: the speed starts from rest, rises
-    /// quickly, then lands long and soft. The first
-    /// control point sits on the time axis, so the
-    /// opening speed is zero and travel eases in
-    /// instead of jumping straight to near its fastest
-    /// in the first frame. Used for every follow
+    /// Scroll easing: travel starts briskly, then lands
+    /// long and soft. The opening speed is about twice
+    /// the average speed — fast enough that the line is
+    /// nearly settled by the time it starts singing,
+    /// without jumping straight to near its fastest
+    /// speed in the first frame. Used for every follow
     /// scroll and for the settle-back after a manual drag.
     private var scrollAnimation: Animation {
-        .timingCurve(0.2, 0.0, 0.2, 1.0, duration: 0.84)
+        .timingCurve(0.3, 0.6, 0.25, 1.0, duration: 0.84)
     }
 
     /// The follow easing, or nil while the player is
@@ -3456,24 +3456,23 @@ private func cascadeTotalDuration(belowCount: Int) -> Double {
         .max() ?? 0.66
 }
 
-/// The scroll's timing curve (0.2, 0.0, 0.2, 1.0) as
+/// The scroll's timing curve (0.3, 0.6, 0.25, 1.0) as
 /// a function: given the time fraction x, returns the
 /// progress fraction y of the cubic bezier through
-/// (0, 0), (0.2, 0.0), (0.2, 1.0), (1, 1), solved by
-/// bisection on the bezier's x(t). The first control
-/// point on the time axis makes the opening speed
-/// zero: each row eases in from rest when its turn
-/// comes instead of starting at near its fastest
-/// speed in a single frame, and the long soft
-/// landing at the end is unchanged.
+/// (0, 0), (0.3, 0.6), (0.25, 1.0), (1, 1), solved by
+/// bisection on the bezier's x(t). Each row starts
+/// briskly when its turn comes — about twice the
+/// average speed, short of near its fastest speed in
+/// a single frame — and lands long and soft, nearly
+/// settled by the time its line starts singing.
 private func cascadeCurve(_ x: Double) -> Double {
     func bx(_ t: Double) -> Double {
         let u = 1 - t
-        return 3 * u * u * t * 0.2 + 3 * u * t * t * 0.2 + t * t * t
+        return 3 * u * u * t * 0.3 + 3 * u * t * t * 0.25 + t * t * t
     }
     func by(_ t: Double) -> Double {
         let u = 1 - t
-        return 3 * u * u * t * 1.0 + t * t * t
+        return 3 * u * u * t * 0.6 + 3 * u * t * t * 1.0 + t * t * t
     }
     var lo = 0.0
     var hi = 1.0
