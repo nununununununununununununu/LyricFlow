@@ -1791,65 +1791,65 @@ struct SyncedLyricsScroller: View, Equatable {
     @ViewBuilder
     private var selectionPopup: some View {
         VStack(spacing: 0) {
-                HStack(spacing: 16) {
+                HStack(spacing: 12) {
                     AsyncImage(url: cardArtworkURL) { image in
                         image.resizable().scaledToFill()
                     } placeholder: {
                         Color.gray.opacity(0.25)
                     }
-                    .frame(width: 64, height: 64)
+                    .frame(width: 48, height: 48)
                     .clipShape(RoundedRectangle(cornerRadius: 10))
                     VStack(alignment: .leading, spacing: 3) {
                         Text("\(selectedTexts.count)行選択済み")
-                            .font(.system(size: 19, weight: .semibold))
+                            .font(.system(size: 16, weight: .semibold))
                             .foregroundStyle(.black)
                         Text("\(selectedTexts.joined().count) / 149 文字")
-                            .font(.system(size: 17))
+                            .font(.system(size: 14))
                             .foregroundStyle(.gray)
                     }
                     Spacer()
                     Button { cancelSelection() } label: {
                         Image(systemName: "xmark")
-                            .font(.system(size: 20, weight: .semibold))
+                            .font(.system(size: 16, weight: .semibold))
                             .foregroundStyle(.black)
-                            .frame(width: 52, height: 52)
+                            .frame(width: 40, height: 40)
                             .background(Color.gray.opacity(0.12), in: Circle())
                     }
                     .accessibilityLabel("閉じる")
                 }
                 .padding(.horizontal, 20)
-                .padding(.top, 18)
-                .padding(.bottom, 14)
+                .padding(.top, 10)
+                .padding(.bottom, 10)
                 ScrollViewReader { popupProxy in
                     ScrollView(.vertical, showsIndicators: false) {
-                        VStack(alignment: .leading, spacing: 10) {
+                        VStack(alignment: .leading, spacing: 7) {
                             ForEach(lines.indices, id: \.self) { index in
                                 let text = lines[index].text
                                     .trimmingCharacters(in: .whitespacesAndNewlines)
                                 if !text.isEmpty {
                                     let chosen = selectedRange?.contains(index) ?? false
                                     Text(text)
-                                        .font(.system(size: 25, weight: .semibold))
+                                        .font(.system(size: 18, weight: .semibold))
                                         .foregroundStyle(chosen ? .white : Color.black.opacity(0.78))
                                         .frame(maxWidth: .infinity, alignment: .leading)
-                                        .padding(.horizontal, 22)
-                                        .padding(.vertical, 18)
+                                        .padding(.horizontal, 16)
+                                        .padding(.vertical, 11)
                                         .background {
                                             if chosen {
-                                                RoundedRectangle(cornerRadius: 20)
+                                                RoundedRectangle(cornerRadius: 14)
                                                     .fill(LinearGradient(
                                                         colors: [Color(uiColor: player.dominantColor),
                                                                  Color.gray.opacity(0.75)],
                                                         startPoint: .leading,
                                                         endPoint: .trailing))
                                             } else {
-                                                RoundedRectangle(cornerRadius: 20)
+                                                RoundedRectangle(cornerRadius: 14)
                                                     .fill(Color.white)
                                                     .shadow(color: .black.opacity(0.08),
                                                             radius: 10, y: 3)
                                             }
                                         }
-                                        .contentShape(RoundedRectangle(cornerRadius: 20))
+                                        .contentShape(RoundedRectangle(cornerRadius: 14))
                                         .onTapGesture { extendSelection(to: index) }
                                         .id(index)
                                 }
@@ -1870,23 +1870,23 @@ struct SyncedLyricsScroller: View, Equatable {
                     } label: {
                         HStack(spacing: 10) {
                             Image(systemName: "square.and.arrow.up")
-                                .font(.system(size: 17, weight: .semibold))
+                                .font(.system(size: 15, weight: .semibold))
                             Text("歌詞カードを共有")
-                                .font(.system(size: 17, weight: .semibold))
+                                .font(.system(size: 15, weight: .semibold))
                         }
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 52)
+                        .frame(height: 44)
                         .background(Color(red: 0.05, green: 0.45, blue: 1.0),
-                                    in: RoundedRectangle(cornerRadius: 16))
+                                    in: RoundedRectangle(cornerRadius: 13))
                     }
                     .disabled(selectedTexts.isEmpty)
                     .padding(.horizontal, 20)
-                    .padding(.top, 14)
+                    .padding(.top, 10)
                     Divider()
                         .padding(.horizontal, 20)
-                        .padding(.vertical, 12)
-                    HStack(alignment: .top, spacing: 34) {
+                        .padding(.vertical, 9)
+                    HStack(alignment: .top, spacing: 26) {
                         circleAction(label: "曲を共有",
                                      symbol: "square.and.arrow.up") {
                             trackSharePresented = true
@@ -1898,7 +1898,7 @@ struct SyncedLyricsScroller: View, Equatable {
                         Spacer(minLength: 0)
                     }
                     .padding(.horizontal, 20)
-                    .padding(.bottom, 18)
+                    .padding(.bottom, 14)
                 }
                 .background(Color.white)
             }
@@ -2071,14 +2071,14 @@ struct SyncedLyricsScroller: View, Equatable {
     private func circleAction(label: String, symbol: String,
                               action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            VStack(spacing: 6) {
+            VStack(spacing: 5) {
                 Image(systemName: symbol)
-                    .font(.system(size: 24, weight: .medium))
+                    .font(.system(size: 19, weight: .medium))
                     .foregroundStyle(.black)
-                    .frame(width: 64, height: 64)
+                    .frame(width: 48, height: 48)
                     .background(Color.gray.opacity(0.14), in: Circle())
                 Text(label)
-                    .font(.system(size: 13))
+                    .font(.system(size: 12))
                     .foregroundStyle(.black)
             }
         }

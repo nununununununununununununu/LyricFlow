@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.29.5
+
+- 歌詞の長押しシートの表示を小さくした。選択する歌詞行の文字を25ptから18ptにし、カードの余白と行間も縮めたので、もっと多くの行が一度に見える。上のジャケ写と選択数、閉じるボタン、下の「歌詞カードを共有」と「曲を共有」「問題を報告」のボタンも合わせて小さくした。選択の仕組み、最大12行、文字数表示、プレビュー・保存・共有の流れ、シートの形は変えていない。
+
+- The long-press lyrics sheet is smaller throughout. The selectable lines went from 25pt to 18pt with tighter card padding and spacing, so many more lines fit on screen at once. The jacket and selection count at the top, the close button, and the share actions along the bottom shrank to match. Selection, the twelve-line limit, the character count, the preview, save and share flow, and the sheet itself are unchanged.
+
 ## v17.29.4
 
 - 歌詞モードで操作部分が自動で消えた時、下半分が空っぽにならなくなった。キューの境界のグラデーション用マスクが、キュー以外でも表示領域の大きさのまま残っていて、操作部分が消えたあと下へ伸びる歌詞を古い境界で切り落としていた。キュー以外ではマスクを領域の外まで広げ、歌詞が画面の下まで続く形に戻した。キューの境界とグラデーション、操作部分の自動非表示、プレイヤーの配置は変えていない。
