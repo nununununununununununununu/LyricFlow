@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.29.9
+
+- 間奏ドットの最後の収縮の膨らみを小さくした。膨らみの頂点は1.6倍から1.35倍になり、通常の鼓動（1.20倍）より少し大きい程度になった。収縮の形・間隔・タイミング、通常の鼓動、真ん中のドットの位置は変えていない。
+
+- The swell in the interlude dots' final contraction is smaller. Its peak went from 1.6x to 1.35x, only a little above the regular pulse (1.20x). The contraction's shape, spacing and timing, the regular pulse, and the centre dot's position are unchanged.
+
 ## v17.29.8
 
 - 歌詞の行を押してスキップする時に出るカードと文字の縮みの時間を短くした。今まではカードが出てから元の形に戻るまで長く感じられたので、出る・そのまま・戻るの全部を速くし、一瞬だけ見える形にした。カードの薄さと大きさ、文字の縮み具合、再生停止中に押してその行から再生する形は変えていない。

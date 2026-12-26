@@ -4762,9 +4762,8 @@ struct InterludeDotsView: View {
     /// Two readings were tried and rejected before this:
     /// two swell cycles (v1.28 on device: "swell, swell,
     /// shrink") and two contractions below resting size
-    /// (v1.33). The finale peak (1.6) is bigger than the
-    /// regular pulse peak (1.20) — the request,
-    ///: 最後の収縮はもっと大きく膨らんで.
+    /// (v1.33). The finale peak (1.35) sits a little
+    /// above the regular pulse peak (1.20).
     /// The split: half the window swelling, then a
     /// fifth held at the peak, then the shrink — the swell runs a little longer and a
     /// real beat of hold once it has swelled (:
@@ -4784,10 +4783,10 @@ struct InterludeDotsView: View {
             let holdDur = finaleWindow * 0.05
             if local < swellDur {
                 let wave = 0.5 - 0.5 * cos(local / swellDur * Double.pi)
-                return CGFloat(1.0 + 0.6 * wave)
+                return CGFloat(1.0 + 0.35 * wave)
             }
             if local < swellDur + holdDur {
-                return 1.6
+                return 1.35
             }
             let p = min(max((local - swellDur - holdDur) / (finaleWindow - swellDur - holdDur), 0), 1)
             // A smooth, even shrink from the peak to
@@ -4797,7 +4796,7 @@ struct InterludeDotsView: View {
             // instant — one called the vanishing
             // wrong, so the shrink now
             // starts immediately and stays steady.
-            return CGFloat(1.6 * (0.5 + 0.5 * cos(p * Double.pi)))
+            return CGFloat(1.35 * (0.5 + 0.5 * cos(p * Double.pi)))
         }
         return pulseScale(at: now)
     }
