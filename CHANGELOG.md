@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.26.3
+
+- 歌詞画面のコードを、歌詞の動きに手を入れる前の版（v17.25.3）の状態にそのまま戻した。スクロールとカスケードの曲線、ハイライトの進み方、浮き・発光、3点ドットの収縮・消え方・位置はすべてその版の形に戻る。キューパネル、検索タブを分ける設定、開いているタブのアイコンの色など、歌詞画面の外の変更はそのまま残している。
+
+- The lyrics screen's code is restored exactly as it was in v17.25.3, before the lyric motion was reworked. The scroll and cascade curves, the highlight's travel, the lift and glow, and the interlude dots' contraction, disappearance and position all return to that version's form. Changes outside the lyrics screen — the queue panel, the search-tab separation setting, the open tab's icon colour — stay as they are.
+
 ## v17.26.2
 
 - 歌詞スクロールの挙動を、曲線を変える前の形にそのまま戻した。行移動の曲線は動き出しが速く着地が長く柔らかい形に戻り、下の行が遅れてついてくる動きも同じ曲線の式に戻した。スクロールを始めるタイミング（歌い始めの0.5秒前）、ハイライトの継ぎ目の進み方、時計のずれの直し方、浮き・発光、ドットの収縮・フェード・位置、改行、太さは変えていない。

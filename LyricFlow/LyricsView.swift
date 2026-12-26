@@ -1668,21 +1668,30 @@ struct SyncedLyricsScroller: View, Equatable {
         }
     }
 
-    /// The dots shift's per-row offset. Above and
-    /// including the dots, items ride by the previous
-    /// item's advance, which lands the dots on the
-    /// focus slot. Below the dots, the offset cancels
-    /// exactly the slot's own growth, so the waiting
-    /// lines stay frozen while the dots come out.
+    /// The dots shift's per-row offset: every item
+    /// rides by the previous item's advance. Above
+    /// and including the dots that lands the dots on
+    /// the focus slot; below the dots it cancels the
+    /// slot's growth AND takes up the previous line's
+    /// extra rows — with a two-row previous line the
+    /// waiting lines rise by the extra row instead of
+    /// leaving a dead one-row gap under the dots (the
+    /// report). For a one-row
+    /// previous line the advance equals the slot
+    /// height, so the waiting lines stay frozen.
     /// When the song OPENS with the dots there is no
     /// line above them, so the top content margin
     /// (one full slot, meant to frame the previous
     /// line) leaves a hole above the dots. The whole
     /// flow lifts by introLift while the opening dots
     /// hold the focus, so the gap above them is about
-    /// the ordinary line spacing, and the lift
-    /// releases inside the dots-exit animation as the
-    /// first line takes over.
+    /// the ordinary line spacing. The first version
+    /// lifted ONLY the dots item, which stretched the
+    /// gap BELOW them by the same amount — more air
+    /// under the dots than above (the report,
+    ///). The lift now applies to every
+    /// item and releases inside the dots-exit
+    /// animation as the first line takes over.
     @State private var introLift: CGFloat = 0
 
     private var introLiftAmount: CGFloat {
@@ -1693,14 +1702,7 @@ struct SyncedLyricsScroller: View, Equatable {
     private func dotsOffset(for pos: Int) -> CGFloat {
         guard let idx = dotsShiftIndex, dotsShift != 0 else { return 0 }
         if pos <= idx { return -dotsShift * dotsShiftAdvance }
-        // Below the dots, cancel exactly the slot's own
-        // growth (one focus slot, opening and closing on
-        // the same curve and duration as this shift), so
-        // the waiting lines stay frozen while the dots
-        // come out. Cancelling the previous item's full
-        // advance instead carried them up by the extra
-        // rows and the translation reserve on top.
-        return -dotsShift * focusSlotHeight
+        return -dotsShift * dotsShiftAdvance
     }
     @State private var interacting: Bool = false
     @State private var settleTask: Task<Void, Never>? = nil
@@ -2423,10 +2425,10 @@ struct SyncedLyricsScroller: View, Equatable {
     /// previous line wraps to. (Scrolling the previous line to the
     /// top instead let a two-row previous line push the active
     /// line down.)
-    /// Scroll easing with a clear speed profile: a
-    /// fast launch and a long, soft landing, instead
-    /// of a near-linear spring. Used for every follow
-    /// scroll and for the settle-back after a manual drag.
+    /// Scroll easing with a clear speed profile (the
+    /// request): a fast launch and a long, soft landing, instead
+    /// of the near-linear spring used before. Used for every
+    /// follow scroll and for the settle-back after a manual drag.
     private var scrollAnimation: Animation {
         .timingCurve(0.3, 0.85, 0.25, 1.0, duration: 0.84)
     }
@@ -3499,9 +3501,12 @@ private struct ActiveSweepLine: View {
     /// this line became visible. Scroll travel can keep
     /// the line out of the focus slot while its first
     /// characters are sung; those glyphs are already
-    /// behind the front when the line arrives, so the
-    /// lift slope is drawn shifted ahead for them
-    /// (see drawGlyphs) instead of only partway up it.
+    /// behind the front when the line arrives, so they
+    /// sit fully raised instead of only partway up the
+    /// lift slope (where the scroll kept the line from entering
+    /// from the first character's highlight, just that
+    /// stretch was not floating -- places the
+    /// highlight has already passed should be raised).
     @State private var liftedThrough: Double = 0
     @State private var mountedLine: Int = -1
     /// Free-running sweep clock anchor: the playback
@@ -3610,27 +3615,15 @@ private struct ActiveSweepLine: View {
             // position: snap the anchor back. Small
             // drift is left alone -- correcting it
             // would reintroduce the steps.
-            guard let anchoredPlayback = anchorPlayback,
-                  let anchoredWall = anchorWall else {
+            guard let anchorPlayback, let anchorWall else {
                 reanchorSweep()
                 return
             }
             let predicted = player.isPlaying
-                ? anchoredPlayback + Date().timeIntervalSince(anchoredWall)
-                : anchoredPlayback
-            let live = player.livePlaybackTime() + timingOffset
-            if abs(predicted - live) > 1.0 {
-                // A seek: land on the real position.
+                ? anchorPlayback + Date().timeIntervalSince(anchorWall)
+                : anchorPlayback
+            if abs(predicted - (player.livePlaybackTime() + timingOffset)) > 0.3 {
                 reanchorSweep()
-            } else if abs(predicted - live) > 0.3 {
-                // A stall's drift, corrected without a
-                // step: the drawn time is already clamped
-                // near the real position, so re-anchoring
-                // on the drawn time itself keeps the
-                // front exactly where it is instead of
-                // snapping it by the clamp offset.
-                anchorPlayback = displayAdjusted(live: live, wall: Date())
-                anchorWall = Date()
             }
         }
         .onChange(of: isCurrent) { _, nowCurrent in
@@ -3795,12 +3788,13 @@ private struct ActiveSweepLine: View {
     /// into a stop before a long silence gap (the tangent
     /// at a long flat interval's ends is zero) and out of
     /// it again. A short flat interval is only the seam
-    /// between two phrases sung back to back: holding
-    /// the front still across it dropped its speed to
-    /// zero in one frame at every seam, so the front
-    /// creeps through a short seam instead (see the
-    /// seam handling below) and only eases to a stop
-    /// for a real silence.
+    /// between two phrases sung back to back, so its ends
+    /// keep the neighbouring phrase speed instead: zeroing
+    /// them made the front surge through each phrase,
+    /// stall almost dead at every seam, then surge again,
+    /// which read as the highlight catching at every
+    /// phrase boundary. The front pauses only for the
+    /// seam's own brief span.
     private func sungCount(at adjusted: Double, anchors: [(time: Double, sung: Double)], total: Double) -> Double {
         guard total > 0, let first = anchors.first, let last = anchors.last else { return 0 }
         if adjusted <= first.time { return 0 }
@@ -3814,39 +3808,6 @@ private struct ActiveSweepLine: View {
             guard dt > 0.0001 else { return b.sung }
             return a.sung + (b.sung - a.sung) * (adjusted - a.time) / dt
         }
-        // A short flat interval between phrases still
-        // held the front dead still for its whole span,
-        // so the speed fell from the phrase speed to
-        // zero in one frame and jumped back just as
-        // suddenly, however the end tangents were set.
-        // Instead the front creeps through a short
-        // seam at a little over half the neighbouring
-        // phrase speed, borrowing that much sung count
-        // half from the phrase before and half from
-        // the phrase after, so the speed eases down
-        // into the seam and back up out of it with no
-        // step either way. A long silence keeps its
-        // flat interval and its ease to a stop.
-        var pts = anchors
-        for i in 1..<(n - 2) {
-            let dt = pts[i + 1].time - pts[i].time
-            guard dt > 0.0001, dt < 0.35,
-                  pts[i + 1].sung <= pts[i].sung else { continue }
-            let prevDt = pts[i].time - pts[i - 1].time
-            let nextDt = pts[i + 2].time - pts[i + 1].time
-            let prevSung = pts[i].sung - pts[i - 1].sung
-            let nextSung = pts[i + 2].sung - pts[i + 1].sung
-            guard prevDt > 0.0001, nextDt > 0.0001,
-                  prevSung > 0, nextSung > 0 else { continue }
-            let speed = min(prevSung / prevDt, nextSung / nextDt)
-            let advance = min(0.6 * speed * dt,
-                              0.4 * min(prevSung, nextSung))
-            pts[i].sung -= advance / 2
-            pts[i + 1].sung += advance / 2
-        }
-        for i in 1..<n {
-            pts[i].sung = min(max(pts[i].sung, pts[i - 1].sung), total)
-        }
         // Interval speeds, then a tangent at every anchor:
         // the weighted harmonic mean of the neighbouring
         // speeds. Where one side is flat, the tangent is
@@ -3856,20 +3817,20 @@ private struct ActiveSweepLine: View {
         // so the front crosses the seam without stalling.
         var delta = [Double](repeating: 0, count: n - 1)
         for i in 0..<(n - 1) {
-            let dt = pts[i + 1].time - pts[i].time
+            let dt = anchors[i + 1].time - anchors[i].time
             delta[i] = dt > 0.0001
-                ? (pts[i + 1].sung - pts[i].sung) / dt : 0
+                ? (anchors[i + 1].sung - anchors[i].sung) / dt : 0
         }
         func isLongFlat(_ i: Int) -> Bool {
-            delta[i] <= 0 && pts[i + 1].time - pts[i].time >= 0.35
+            delta[i] <= 0 && anchors[i + 1].time - anchors[i].time >= 0.35
         }
         var tangent = [Double](repeating: 0, count: n)
         tangent[0] = delta[0]
         tangent[n - 1] = delta[n - 2]
         for i in 1..<(n - 1) {
             if delta[i - 1] > 0, delta[i] > 0 {
-                let h0 = pts[i].time - pts[i - 1].time
-                let h1 = pts[i + 1].time - pts[i].time
+                let h0 = anchors[i].time - anchors[i - 1].time
+                let h1 = anchors[i + 1].time - anchors[i].time
                 let w1 = 2 * h1 + h0
                 let w2 = h1 + 2 * h0
                 tangent[i] = (w1 + w2) / (w1 / delta[i - 1] + w2 / delta[i])
@@ -3902,8 +3863,8 @@ private struct ActiveSweepLine: View {
             }
         }
         for i in 1..<n {
-            let a = pts[i - 1]
-            let b = pts[i]
+            let a = anchors[i - 1]
+            let b = anchors[i]
             if adjusted <= b.time {
                 // A flat interval (a phrase seam or a
                 // silence) holds the front where it is;
@@ -4069,36 +4030,17 @@ private struct ActiveSweepLine: View {
         // bright Text on top, revealed by a gradient mask
         // whose front follows the sweep fraction.
         let progress = sweepProgress(anchors: anchors, wall: wall)
-        // The sung count runs in the syllables' own
-        // character units, while the glyphs are indexed
-        // by the line text's countable characters. The
-        // two counts differ whenever the timed syllables
-        // omit characters the text carries (punctuation,
-        // a parenthesised echo), and then the glyphs past
-        // the syllable total never lifted at all while
-        // the earlier stretch sat raised. Map the count
-        // into glyph units so every glyph the front
-        // passes takes part in the lift.
-        let glyphTotal = rowLayouts.flatMap(\.glyphs)
-            .compactMap(\.countableIndex).max()
-            .map { Double($0 + 1) } ?? 0
-        let scale = anchors.total > 0 && glyphTotal > 0
-            ? glyphTotal / anchors.total : 1
-        let sung = anchors.total > 0 ? progress.sung * scale : -10
-        let slowFactors = slowGlyphFactors(anchors: anchors, scale: scale)
+        let slowFactors = slowGlyphFactors(anchors: anchors)
         return VStack(alignment: alignment, spacing: 0) {
             ForEach(rowLayouts.indices, id: \.self) { rowIndex in
                 sweepRow(rowLayouts[rowIndex],
                          placed: placedRows[rowIndex],
-                         localFraction: rowFrontFraction(
-                            rowLayouts[rowIndex],
-                            sung: anchors.total > 0 ? sung : progress.sung),
+                         localFraction: rowFrontFraction(rowLayouts[rowIndex], sung: progress.sung),
                          // No syllable timing: the whole line
                          // is simply lit, with no travelling
                          // front for a lift wave to ride.
-                         sung: sung,
-                         total: anchors.total > 0 ? glyphTotal : anchors.total,
-                         liftedThrough: liftedThrough * scale,
+                         sung: anchors.total > 0 ? progress.sung : -10,
+                         total: anchors.total,
                          slowFactors: slowFactors.lift,
                          glowFactors: slowFactors.glow)
             }
@@ -4114,12 +4056,10 @@ private struct ActiveSweepLine: View {
     /// stays at 0 everywhere. Slow glyphs rise higher
     /// and glow at the front (see drawGlyphs); ordinary
     /// lines keep the plain 1.3pt lift with no glow.
-    private func slowGlyphFactors(anchors: (anchors: [(time: Double, sung: Double)], total: Double),
-                                  scale: Double = 1) -> (lift: [Double], glow: [Double]) {
+    private func slowGlyphFactors(anchors: (anchors: [(time: Double, sung: Double)], total: Double)) -> (lift: [Double], glow: [Double]) {
         guard anchors.total > 0 else { return ([], []) }
-        let count = Int(ceil(anchors.total * scale))
-        var factors = [Double](repeating: 0, count: count)
-        var glowFactors = [Double](repeating: 0, count: count)
+        var factors = [Double](repeating: 0, count: Int(ceil(anchors.total)))
+        var glowFactors = [Double](repeating: 0, count: Int(ceil(anchors.total)))
         for i in anchors.anchors.indices.dropLast() {
             let a = anchors.anchors[i]
             let b = anchors.anchors[i + 1]
@@ -4135,49 +4075,18 @@ private struct ActiveSweepLine: View {
             // nothing about them is drawn out. The
             // glow needs the stretch itself to last
             // -- nothing under a second, full
-            // strength from a second and a half -- and
-            // a single character never glows, however
-            // long it is held. The lift keeps
-            // following the pace alone, on the square
-            // root of the pace factor, so a stretch
-            // slow enough to glow also rises most of
-            // the way to the full slow lift instead of
-            // glowing at nearly the ordinary height.
+            // strength from a second and a half. The
+            // lift keeps following the pace alone.
             let s = min(max((duration - 1.0) / 0.5, 0), 1)
-            let glowFactor = dsung > 1
-                ? factor * s * s * (3 - 2 * s) : 0
+            let glowFactor = factor * s * s * (3 - 2 * s)
             guard factor > 0 else { continue }
-            let lo = max(Int(floor(a.sung * scale)), 0)
-            let hi = min(Int(ceil(b.sung * scale)), factors.count)
+            let lo = max(Int(floor(a.sung)), 0)
+            let hi = min(Int(ceil(b.sung)), factors.count)
             if lo < hi {
                 for idx in lo..<hi {
-                    factors[idx] = max(factors[idx], factor.squareRoot())
+                    factors[idx] = max(factors[idx], factor)
                     glowFactors[idx] = max(glowFactors[idx], glowFactor)
                 }
-            }
-        }
-        // The factor used to step at every segment
-        // boundary -- the first syllable is always its
-        // own segment, so one held opening character
-        // rose up to 3.5pt beside neighbours at the
-        // ordinary 1.3pt, a 2.2pt cliff in the
-        // baseline. Spread the lift factor over the
-        // neighbouring glyphs so the raised stretch
-        // slopes into the ordinary stretch instead of
-        // stepping; the inside of a long slow stretch
-        // keeps its full factor.
-        let kernel: [Double] = [1, 2, 3, 4, 3, 2, 1]
-        let kernelSum = kernel.reduce(0, +)
-        for _ in 0..<2 {
-            let source = factors
-            for idx in factors.indices {
-                var weighted = 0.0
-                for (offset, weight) in kernel.enumerated() {
-                    let neighbour = min(max(idx + offset - 3, 0),
-                                        source.count - 1)
-                    weighted += weight * source[neighbour]
-                }
-                factors[idx] = weighted / kernelSum
             }
         }
         return (factors, glowFactors)
@@ -4253,7 +4162,6 @@ private struct ActiveSweepLine: View {
                           localFraction: Double,
                           sung: Double = 0,
                           total: Double = 0,
-                          liftedThrough: Double = 0,
                           slowFactors: [Double] = [],
                           glowFactors: [Double] = []) -> some View {
         // The feather is a constant ~6.5pt wide wherever
@@ -4280,7 +4188,6 @@ private struct ActiveSweepLine: View {
         // keeps the row's layout height exactly.
         let headroom: CGFloat = 10
         let lifted = liftedThrough
-        // (in glyph units, mapped by the caller)
         return Canvas { context, size in
             context.opacity = 0.45
             drawGlyphs(&context, placed: placed, sung: sung, total: total,
@@ -4331,16 +4238,6 @@ private struct ActiveSweepLine: View {
                             yOffset: CGFloat, sungLayer: Bool = false,
                             slowFactors: [Double] = [],
                             glowFactors: [Double] = []) {
-        // When the line only became visible after the
-        // front had already passed a stretch, that
-        // stretch sits raised -- but as the same slope
-        // the front would have drawn, shifted ahead,
-        // not as a block at full height beside glyphs
-        // still at rest. The binary form stepped the
-        // whole lift amount between neighbouring
-        // glyphs at the arrival point.
-        let liftSung = liftedThrough >= 1
-            ? max(sung, liftedThrough + 2.25) : sung
         for item in placed {
             guard let image = sungLayer ? (item.sungImage ?? item.image)
                                         : item.image else { continue }
@@ -4362,37 +4259,35 @@ private struct ActiveSweepLine: View {
             // the slowest pace.
             let liftAmount = 1.3 + 2.2 * slow
             let lift: CGFloat = glyphIndex.map { index in
+                // Already behind the front when the
+                // line became visible: fully raised,
+                // not partway up the slope.
+                if Double(index) < liftedThrough {
+                    return CGFloat(-liftAmount)
+                }
                 // Near the line's end the four-character
                 // runway no longer exists: the front stops
                 // at the last character, so a fixed four
                 // left the final glyphs only partway up
-                // when the line scrolled away. The slope
-                // therefore compresses over the last few
-                // glyphs, one character of travel less
-                // for each glyph nearer the end, down to
-                // two for the last glyph. The gentler
-                // compression before it left the
-                // second-to-last glyph fully raised beside
-                // a last glyph barely started, the widest
-                // neighbour step in the whole slope. The
-                // sung count keeps advancing past the
-                // line's end at singing speed (see
-                // sweepProgress), so the last glyph still
-                // reaches the full lift before the line
-                // scrolls away, while the start of each
-                // climb still waits for the front to enter
-                // the glyph.
-                var travel = min(4.0, 2.0 + max(total - 1 - Double(index), 0))
-                // On a slow stretch the climb also runs
-                // over less travel, so the glyphs at the
-                // glowing front are already most of the
-                // way up while they glow. At the ordinary
-                // four-character travel the front glyph
-                // had barely moved and the raised stretch
-                // sat behind the glow, so the slow line
-                // read as glowing without the large lift.
-                travel *= 1 - 0.375 * slow
-                let u = min(max((liftSung - Double(index) - 0.25) / travel, 0), 1)
+                // when the line scrolled away. The slope therefore
+                // compresses over the last few glyphs --
+                // but no further than two characters of
+                // travel. Compressing to exactly the
+                // travel remaining left the last glyph
+                // climbing inside 0.75 characters, over
+                // five times the others' speed (only the
+                // last glyph floats up fast). At the
+                // two-character floor the last two glyphs
+                // climb at the same speed as each other,
+                // and the sung count keeps advancing
+                // past the line's end at singing speed
+                // (see sweepProgress) so they still reach
+                // the full 1.3pt before the line scrolls
+                // away, while the start of each climb
+                // still waits for the front to enter the
+                // glyph.
+                let travel = min(4.0, max(total - Double(index) - 0.25, 2.0))
+                let u = min(max((sung - Double(index) - 0.25) / travel, 0), 1)
                 return CGFloat(-liftAmount * u * u * (3 - 2 * u))
             } ?? 0
             let rect = CGRect(x: item.glyph.x - 3,
@@ -4695,26 +4590,28 @@ struct InterludeDotsView: View {
         return span / cycles
     }
 
-    /// Inside the finale: ONE swell, then — without
-    /// settling back — the dots shrink past their
-    /// resting size to a little smaller than rest and
-    /// fade out from there, gone by `finaleEnd`. The
-    /// finale peak (1.45) stays bigger than the regular
-    /// pulse peak (1.20), but only a little. The split:
-    /// half the window swelling, a short hold at the
-    /// peak, then the shrink-and-fade. The shrink runs
-    /// on a cosine falloff from the peak down to 0.8
-    /// over the first 65% of its span; over the last
-    /// 35% the scale only eases a touch further (to
-    /// 0.74) while the opacity fades to zero (see
-    /// `finaleOpacity`), so the dots dissolve at a
-    /// slightly-small size instead of shrinking away
-    /// to nothing.
+    /// Inside the finale: ONE big swell, then — without
+    /// settling back — the dots shrink away to nothing
+    /// and vanish exactly at `end`. The words
+    /// : 「大きく膨らんでそのまま縮んで消える」.
+    /// Two readings were tried and rejected before this:
+    /// two swell cycles (v1.28 on device: "swell, swell,
+    /// shrink") and two contractions below resting size
+    /// (v1.33). The finale peak (1.6) is bigger than the
+    /// regular pulse peak (1.20) — the request,
+    ///: 最後の収縮はもっと大きく膨らんで.
+    /// The split: half the window swelling, then a
+    /// fifth held at the peak, then the shrink — the swell runs a little longer and a
+    /// real beat of hold once it has swelled (:
+    /// 膨らみだけちょっと長く / 膨らんだら少しだけ
+    /// タメて), so the window itself also grew from
+    /// 0.7s to 0.9s to keep the shrink from being
+    /// squeezed.
     private func scale(at now: Double) -> CGFloat {
         // Past the finale's end the dots are GONE and stay gone:
-        // the cosine curves are periodic, so an
-        // unclamped p > 1 past `end` would swell the dots
-        // back up for an instant after they vanished.
+        // the cosine shrink curve is periodic, so an
+        // unclamped p > 1 past `end` swelled the dots
+        // back up for an instant after they vanished
         if now >= finaleEnd { return 0 }
         if now >= finaleStart {
             let local = now - finaleStart
@@ -4722,40 +4619,22 @@ struct InterludeDotsView: View {
             let holdDur = finaleWindow * 0.05
             if local < swellDur {
                 let wave = 0.5 - 0.5 * cos(local / swellDur * Double.pi)
-                return CGFloat(1.0 + 0.45 * wave)
+                return CGFloat(1.0 + 0.6 * wave)
             }
             if local < swellDur + holdDur {
-                return 1.45
+                return 1.6
             }
             let p = min(max((local - swellDur - holdDur) / (finaleWindow - swellDur - holdDur), 0), 1)
-            if p < 0.65 {
-                let q = p / 0.65
-                let fall = 0.5 - 0.5 * cos(q * Double.pi)
-                return CGFloat(1.45 + (0.8 - 1.45) * fall)
-            }
-            let r = (p - 0.65) / 0.35
-            let fall = 0.5 - 0.5 * cos(r * Double.pi)
-            return CGFloat(0.8 + (0.74 - 0.8) * fall)
+            // A smooth, even shrink from the peak to
+            // zero (cosine falloff). The first attempt
+            // used 1 - p*p, which barely moves for half
+            // the phase and then darts away in the last
+            // instant — one called the vanishing
+            // wrong, so the shrink now
+            // starts immediately and stays steady.
+            return CGFloat(1.6 * (0.5 + 0.5 * cos(p * Double.pi)))
         }
         return pulseScale(at: now)
-    }
-
-    /// Opacity through the finale: full until the
-    /// shrink has brought the dots a little below
-    /// their resting size, then a cosine fade to zero
-    /// over the last 35% of the shrink span, matching
-    /// the scale's own split in `scale(at:)`.
-    private func finaleOpacity(at now: Double) -> Double {
-        if now >= finaleEnd { return 0 }
-        guard now >= finaleStart else { return 1 }
-        let local = now - finaleStart
-        let swellDur = finaleWindow * 0.5
-        let holdDur = finaleWindow * 0.05
-        guard local >= swellDur + holdDur else { return 1 }
-        let p = min(max((local - swellDur - holdDur) / (finaleWindow - swellDur - holdDur), 0), 1)
-        guard p >= 0.65 else { return 1 }
-        let r = (p - 0.65) / 0.35
-        return 0.5 + 0.5 * cos(r * Double.pi)
     }
 
     /// All three dots pulse together: from
@@ -4841,11 +4720,9 @@ struct InterludeDotsView: View {
 
     private func dotsRow(at liveNow: Double) -> some View {
         if liveNow >= finaleStart {
-            // Finale: the same layout and spacing shape
-            // as the pre-finale pulse, with the middle
-            // dot's centre fixed at 32.5 in content
-            // coordinates (the whole row sits 4pt left
-            // of where it used to).
+            // Finale: exactly the original layout and
+            // movement (protected — spacing, scale and
+            // the middle dot's centre unchanged).
             let s = dotScale(at: liveNow)
             let middleOffset: CGFloat = 8 - dotSpacing(at: liveNow)
             return AnyView(HStack(spacing: dotSpacing(at: liveNow)) {
@@ -4854,12 +4731,12 @@ struct InterludeDotsView: View {
                         .fill(Color.white)
                         .frame(width: 11, height: 11)
                         .scaleEffect(dotScale(at: liveNow))
-                        .opacity((0.35 + 0.65 * lit(i, at: liveNow)) * finaleOpacity(at: liveNow))
+                        .opacity(0.35 + 0.65 * lit(i, at: liveNow))
                 }
             }
             .offset(x: middleOffset)
             .animation(nil, value: s)
-            .padding(.leading, 8)
+            .padding(.leading, 12)
             .frame(maxWidth: .infinity, alignment: .leading))
         }
         // Pre-finale: the same geometry (middle dot
@@ -5007,7 +4884,7 @@ struct InterludeDotsView: View {
 /// side-dot positions follow the same cosine wave
 /// the SwiftUI version sampled (rest 1.0, peak 1.20,
 /// spacing 8 + 3.2 * wave, middle centre fixed at
-/// 32.5), and each dot's opacity ramps to full white
+/// 36.5), and each dot's opacity ramps to full white
 /// in turn across the pre-finale span, exactly as
 /// `lit` computed it. Animations are (re)built only
 /// when the window, cycle or play state changes, or
@@ -5080,7 +4957,7 @@ private final class PulseDotsUIView: UIView {
         let phase = min(max(liveNow - start, 0), span)
         let waveNow = 0.5 - 0.5 * cos(phase / pulseCycle * 2 * Double.pi)
         let scaleNow = 1.0 + 0.20 * waveNow
-        let centresNow: [Double] = [13.5 - 3.2 * waveNow, 32.5, 51.5 + 3.2 * waveNow]
+        let centresNow: [Double] = [17.5 - 3.2 * waveNow, 36.5, 55.5 + 3.2 * waveNow]
 
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -5107,8 +4984,8 @@ private final class PulseDotsUIView: UIView {
             let f = Double(k) / Double(samples)
             let wave = 0.5 - 0.5 * cos(f * 2 * Double.pi)
             scaleValues.append(NSNumber(value: 1.0 + 0.20 * wave))
-            leftValues.append(NSNumber(value: 13.5 - 3.2 * wave))
-            rightValues.append(NSNumber(value: 51.5 + 3.2 * wave))
+            leftValues.append(NSNumber(value: 17.5 - 3.2 * wave))
+            rightValues.append(NSNumber(value: 55.5 + 3.2 * wave))
             keyTimes.append(NSNumber(value: f))
         }
         // Begin in the past by the position inside the
