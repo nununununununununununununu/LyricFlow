@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.26.5
+
+- 歌詞画面のコードを、v17.24.6の状態にそのまま戻した。スクロールとカスケードの曲線、ハイライトの進み方（フレーズの継ぎ目の進み方を含む）、浮き・発光の条件、3点ドットの収縮・消え方・位置、歌詞長押しの共有画面はすべてその版の形に戻る。キューパネル、検索タブを分ける設定、開いているタブのアイコンの色、作成者名の取得など、歌詞画面の外の変更はそのまま残している。
+
+- The lyrics screen's code is restored exactly as it was in v17.24.6. The scroll and cascade curves, the highlight's travel (including how it crosses phrase seams), the lift and glow conditions, the interlude dots' contraction, disappearance and position, and the lyric long-press share screen all return to that version's form. Changes outside the lyrics screen — the queue panel, the search-tab separation setting, the open tab's icon colour, creator-name lookup — stay as they are.
+
 ## v17.26.4
 
 - プレイヤーと歌詞画面の動きを重くしていた形を戻した。キューパネルのヘッダーをスクロールの中へ移す変更で、モーフするジャケ写・曲名・メニューのずらし方がキュー画面の外でも効く形になり、位置の変化をアニメーションなしで受ける指定も外れていたので、その2つを前の形に戻した。キューパネルを閉じる時のヘッダー位置のリセットも、スプリングで戻す形から即座に戻す形にした。検索タブを分ける設定では、タブバーの形の変化のアニメーションが画面全体にかかる形になっていたので、タブバーだけにかかる形にした。キューパネルの大きさ・履歴・引っかかり、検索タブを分ける設定の3択、歌詞画面のコードは変えていない。
