@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.28.2
+
+- ローカル曲の同期歌詞設定でも、行ごとに左右分けを選べるようになった。取得した歌詞の編集と同じ「自動／左／右」の選択で、間奏の行には出ない。「左」にした行は左側、「右」にした行は右側に表示され、「自動」の行は通常の左側に表示される。真ん中の配置はない。左右分けは設定した歌詞と一緒に保存され、前に設定した歌詞はそのまま読める。歌詞の貼り付け、時刻付け、間奏、保存の仕組みは変えていない。
+
+- Hand-timed synced lyrics for local tracks can now be split left and right, line by line. Each line gets the same "自動／左／右" choice as the fetched-lyrics editor, and interlude rows do not show it. A line set to "左" sits on the left, "右" on the right, and "自動" keeps the ordinary left side; there is no centre placement. The choice is saved with the hand-timed set, and sets saved before still load as they were. Pasting, timing, interludes, and saving are unchanged.
+
 ## v17.28.1
 
 - SingボタンのLiquid Glassをやめて、翻訳ボタンと同じ形にした。40ptの円で、オフのときは白35%の背景に白いアイコン、オンのときは白55%の背景に黒70%のアイコンで、翻訳ボタンと全く同じ色の付け方にした。量を下げるために伸びたカプセルと状態の文字も、ガラスではなく同じ白35%の背景にした。Singのオン／オフ、量の下げ方、設定のモデル選択、beta表示、歌詞モードだけに出る形は変えていない。翻訳ボタン自体も変えていない。

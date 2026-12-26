@@ -4070,6 +4070,7 @@ struct LocalLyricsSetupView: View {
                             .foregroundStyle(.secondary)
                     }
                     ForEach($rows) { $row in
+                        VStack(alignment: .leading, spacing: 8) {
                         HStack(spacing: 10) {
                             Button {
                                 stamp(row.id)
@@ -4112,6 +4113,18 @@ struct LocalLyricsSetupView: View {
                             .buttonStyle(.plain)
                             .disabled(row.start == nil)
                         }
+                        if !row.isInterlude {
+                            Picker("パート分け",
+                                   selection: partSideBinding($row)) {
+                                Text("自動").tag("")
+                                Text("左").tag("leading")
+                                Text("右").tag("trailing")
+                            }
+                            .pickerStyle(.segmented)
+                            .font(.subheadline)
+                            .padding(.vertical, 2)
+                        }
+                        }
                     }
                     .onDelete { rows.remove(atOffsets: $0) }
                     Button {
@@ -4131,7 +4144,7 @@ struct LocalLyricsSetupView: View {
                 } footer: {
                     Text(untimedCount > 0
                          ? "時刻が付いていない行が\(untimedCount)行あります。時刻の付いた行だけが保存されます。行はスワイプで削除できます。"
-                         : "行はスワイプで削除できます。時刻の右のボタンで0.1秒ずつ調整できます。")
+                         : "行はスワイプで削除できます。時刻の右のボタンで0.1秒ずつ調整できます。パート分けでは各行を左・右に分けられます。「自動」の行は通常の左側に表示されます。")
                 }
                 if store.hasHandmadeSet(videoId: track.videoId) {
                     Section {
@@ -4227,6 +4240,19 @@ struct LocalLyricsSetupView: View {
         guard let index = rows.firstIndex(where: { $0.id == id }),
               let start = rows[index].start else { return }
         rows[index].start = max(0, start + delta)
+    }
+
+    /// The part-side choice for one row: automatic
+    /// (the ordinary left side), left, or right.
+    /// There is no centre choice.
+    private func partSideBinding(
+        _ row: Binding<Row>) -> Binding<String> {
+        Binding(
+            get: { row.wrappedValue.partSide ?? "" },
+            set: {
+                row.wrappedValue.partSide =
+                    $0.isEmpty ? nil : $0
+            })
     }
 
     private func save() {
