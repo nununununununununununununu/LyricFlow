@@ -3706,6 +3706,11 @@ struct SearchView: View {
     /// 1 曲, 2 アルバム, 3 アーティスト,
     /// 4 プレイリスト.
     @State private var resultFilter: Int = 0
+    /// The query as last submitted with the search
+    /// button. The kind filter chips only appear
+    /// once the search is confirmed this way, not
+    /// while typing.
+    @State private var confirmedQuery: String = ""
     @State private var selectedArtist: ArtistRef?
     @State private var isSearching: Bool = false
     @State private var errorMessage: String?
@@ -3788,7 +3793,8 @@ struct SearchView: View {
                     }
                 }
                 searchFieldRow
-                if searching {
+                if searching, confirmedQuery.isEmpty
+                    || confirmedQuery != query.trimmingCharacters(in: .whitespaces) {
                     Picker("", selection: $segment) {
                         Text("LyricFlow").tag(0)
                         Text("ライブラリ").tag(1)
@@ -3796,7 +3802,8 @@ struct SearchView: View {
                     .pickerStyle(.segmented)
                     .labelsHidden()
                 }
-                if searching, segment == 0, !query.isEmpty {
+                if searching, segment == 0, !confirmedQuery.isEmpty,
+                   confirmedQuery == query.trimmingCharacters(in: .whitespaces) {
                     filterChips
                 }
                 content
@@ -4319,6 +4326,10 @@ struct SearchView: View {
     private func scheduleSearch() {
         searchTask?.cancel()
         let trimmed = query.trimmingCharacters(in: .whitespaces)
+        // Editing past the confirmed query hides the
+        // filter chips again, so their selection
+        // resets with them.
+        if trimmed != confirmedQuery { resultFilter = 0 }
         guard segment == 0, !trimmed.isEmpty else {
             if trimmed.isEmpty {
                 results = []
@@ -4342,10 +4353,121 @@ struct SearchView: View {
         searchTask?.cancel()
         let trimmed = query.trimmingCharacters(in: .whitespaces)
         guard segment == 0, !trimmed.isEmpty else { return }
+        confirmedQuery = trimmed
         isSearching = true
         searchTask = Task {
             await performSearch(trimmed)
         }
+    }
+
+    // MARK: - Result ordering
+
+    /// How plainly a result answers the query:
+    /// 0 an exact title or artist, 1 a name
+    /// containing the query (or the other way
+    /// round), 2 a shared word, 3 no plain match.
+    /// The priority tiers below only lift results
+    /// in bands 0-2, so a favourite that does not
+    /// answer the query never jumps the queue.
+    private func relevanceBand(texts: [String], query: String) -> Int {
+        let q = LyricsClient.normalizedForMatch(query)
+        guard !q.isEmpty else { return 3 }
+        let names = texts.map { LyricsClient.normalizedForMatch($0) }
+            .filter { !$0.isEmpty }
+        if names.contains(q) { return 0 }
+        if names.contains(where: { $0.contains(q) || (q.count >= 2 && $0.count >= 2 && q.contains($0)) }) {
+            return 1
+        }
+        let words = query.split(whereSeparator: { $0.isWhitespace })
+            .map { LyricsClient.normalizedForMatch(String($0)) }
+            .filter { $0.count >= 2 }
+        if words.contains(where: { word in names.contains { $0.contains(word) } }) {
+            return 2
+        }
+        return 3
+    }
+
+    /// Kana anywhere in the text marks a Japanese
+    /// release: hiragana, katakana and halfwidth
+    /// katakana occur in no other language's
+    /// catalogue entries. A Latin-spelled Japanese
+    /// artist with a Latin title is not detected
+    /// and keeps the ordinary tier.
+    private func looksJapanese(_ texts: [String]) -> Bool {
+        texts.joined().unicodeScalars.contains { scalar in
+            (0x3040...0x30FF).contains(scalar.value)
+                || (0xFF66...0xFF9D).contains(scalar.value)
+        }
+    }
+
+    private func isFavoriteArtistName(_ artist: String) -> Bool {
+        let name = LyricsClient.normalizedForMatch(artist)
+        guard name.count >= 2 else { return false }
+        return library.favoriteArtists.contains { favorite in
+            let key = LyricsClient.normalizedForMatch(favorite.name)
+            return key.count >= 2 && (key == name || name.contains(key) || key.contains(name))
+        }
+    }
+
+    /// Orders one kind of result: relevance band
+    /// first, then the priority tier (favourite
+    /// track, favourite artist, Japanese artist,
+    /// the rest), then fame (play or subscriber
+    /// count where the feed carried one), then
+    /// the feed's own order.
+    private func ranked<T>(_ items: [T], query: String,
+                           texts: (T) -> [String],
+                           tier: (T) -> Int,
+                           fame: (T) -> Double) -> [T] {
+        items.enumerated().sorted { a, b in
+            let bandA = relevanceBand(texts: texts(a.element), query: query)
+            let bandB = relevanceBand(texts: texts(b.element), query: query)
+            if bandA != bandB { return bandA < bandB }
+            let tierA = bandA <= 2 ? tier(a.element) : 3
+            let tierB = bandB <= 2 ? tier(b.element) : 3
+            if tierA != tierB { return tierA < tierB }
+            let fameA = fame(a.element)
+            let fameB = fame(b.element)
+            if fameA != fameB { return fameA > fameB }
+            return a.offset < b.offset
+        }.map(\.element)
+    }
+
+    private func rankedTracks(_ tracks: [Track], query: String) -> [Track] {
+        ranked(tracks, query: query,
+               texts: { [$0.title, $0.displayArtist, $0.album] },
+               tier: { track in
+                   if library.isFavorite(track) { return 0 }
+                   if isFavoriteArtistName(track.displayArtist) { return 1 }
+                   if looksJapanese([track.displayArtist, track.title, track.album]) { return 2 }
+                   return 3
+               },
+               fame: { $0.viewCount ?? 0 })
+    }
+
+    private func rankedArtists(_ artists: [ArtistRef], query: String) -> [ArtistRef] {
+        ranked(artists, query: query,
+               texts: { [$0.name] },
+               tier: { artist in
+                   if library.isFavoriteArtist(id: artist.id)
+                       || isFavoriteArtistName(artist.name) { return 1 }
+                   if looksJapanese([artist.name]) { return 2 }
+                   return 3
+               },
+               fame: { $0.subscriberCount ?? 0 })
+    }
+
+    private func rankedReleases(_ items: [ReleaseItem], query: String,
+                                playlist: Bool) -> [ReleaseItem] {
+        ranked(items, query: query,
+               texts: { [$0.title, $0.subtitle] },
+               tier: { item in
+                   if !playlist, library.isFavoriteAlbum(item) { return 0 }
+                   if isFavoriteArtistName(item.subtitle) { return 1 }
+                   if looksJapanese([item.title, item.subtitle]) { return 2 }
+                   return 3
+               },
+               fame: { _ in 0 })
     }
 
     private func performSearch(_ trimmed: String) async {
@@ -4359,10 +4481,10 @@ struct SearchView: View {
             let albums = (try? await albumsFetch) ?? []
             let playlists = (try? await playlistsFetch) ?? []
             if Task.isCancelled { return }
-            results = found.sorted { library.isFavorite($0) && !library.isFavorite($1) }
-            artistResults = artists
-            albumResults = albums
-            playlistResults = playlists
+            results = rankedTracks(found, query: trimmed)
+            artistResults = rankedArtists(artists, query: trimmed)
+            albumResults = rankedReleases(albums, query: trimmed, playlist: false)
+            playlistResults = rankedReleases(playlists, query: trimmed, playlist: true)
             errorMessage = nil
             // Some catalog tracks never surface in song
             // search at all; dig them out of album
@@ -4372,7 +4494,7 @@ struct SearchView: View {
                 query: trimmed, existing: found)
             if Task.isCancelled { return }
             if !dug.isEmpty {
-                results = (dug + found).sorted { library.isFavorite($0) && !library.isFavorite($1) }
+                results = rankedTracks(dug + found, query: trimmed)
             }
         } catch {
             if Task.isCancelled { return }
@@ -4389,6 +4511,7 @@ struct SearchView: View {
         albumResults = []
         playlistResults = []
         resultFilter = 0
+        confirmedQuery = ""
         errorMessage = nil
         isSearching = false
         fieldFocused = false

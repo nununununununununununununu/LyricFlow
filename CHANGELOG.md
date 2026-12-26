@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.28.6
+
+- 検索結果の並び順を変えた。検索語に合っているものの中で、お気に入りの曲、お気に入りのアーティストの曲、日本のアーティストの順に優先し、同じ優先度の中では再生回数・登録者数の多い順に並ぶ。曲・アーティスト・アルバム・プレイリストのどれも同じ形で、検索語に合っていないものは優先で繰り上がらない。あわせて、すべて／曲／アルバム／アーティスト／プレイリストの絞り込みチップは検索を確定してから出るようにし、確定したら「LyricFlow／ライブラリ」のスイッチャーは消えるようにした。入力中はスイッチャーだけが出る。検索の入口と結果の表示の形は変えていない。
+
+- Search results are ordered differently: among results that answer the query, favourite tracks come first, then tracks by favourite artists, then Japanese artists, and within each tier the most played or most subscribed come first. Songs, artists, albums and playlists all follow the same shape, and a result that does not answer the query is never lifted by priority. The kind filter chips （すべて／曲／アルバム／アーティスト／プレイリスト） now appear only once the search is submitted, and submitting hides the LyricFlow／ライブラリ switcher; while typing, only the switcher shows. The search entry point and the look of the results are unchanged.
+
 ## v17.28.5
 
 - 作曲者が複数いる曲では、作成者の表示に全員の名前が出るようになった。今までは、取得したクレジットに複数の名前があっても最初の1人だけが残っていた。Apple Musicのクレジット、歌詞に付いてくる作曲の行、作成者の一覧を返す取得元など、どの経路でも名前を全部拾い、重なりを取り除いて「 & 」でつないで表示する。作詞者・編曲者など他の役割の扱いと、作成者の表示位置・大きさは変えていない。クレジットがない曲で名前を推測することもない。

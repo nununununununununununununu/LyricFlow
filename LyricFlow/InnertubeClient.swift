@@ -240,6 +240,35 @@ final class InnertubeClient {
         return nil
     }
 
+    /// A subscriber count out of an artist byline
+    /// segment: "1.2M subscribers", "登録者数 123万人".
+    static func parseSubscriberCount(_ byline: String) -> Double? {
+        for segment in byline.components(separatedBy: " \u{2022} ") {
+            let s = segment.trimmingCharacters(in: .whitespaces)
+            if s.hasSuffix("subscribers") {
+                let num = s.dropLast("subscribers".count)
+                    .trimmingCharacters(in: .whitespaces)
+                    .replacingOccurrences(of: ",", with: "")
+                if num.hasSuffix("M"), let v = Double(num.dropLast()) { return v * 1_000_000 }
+                if num.hasSuffix("K"), let v = Double(num.dropLast()) { return v * 1_000 }
+                if num.hasSuffix("B"), let v = Double(num.dropLast()) { return v * 1_000_000_000 }
+                if let v = Double(num) { return v }
+            }
+            if s.contains("登録者数") {
+                var num = s
+                    .replacingOccurrences(of: "登録者数", with: "")
+                    .replacingOccurrences(of: ",", with: "")
+                    .replacingOccurrences(of: " ", with: "")
+                    .trimmingCharacters(in: .whitespaces)
+                if num.hasSuffix("人") { num = String(num.dropLast()) }
+                if num.hasSuffix("億"), let v = Double(num.dropLast()) { return v * 100_000_000 }
+                if num.hasSuffix("万"), let v = Double(num.dropLast()) { return v * 10_000 }
+                if let v = Double(num) { return v }
+            }
+        }
+        return nil
+    }
+
     /// Glyphs that occur in Chinese text but never in
     /// Japanese: the simplified-only forms (plus a handful
     /// of traditional-only ones). If a track's title,
@@ -1730,7 +1759,8 @@ final class InnertubeClient {
             durationText: durationText,
             durationSeconds: Track.parseDuration(durationText),
             thumbnailURLString: thumbnailString(from: renderer),
-            isUnavailable: greyed ? true : nil
+            isUnavailable: greyed ? true : nil,
+            viewCount: Self.parseViewCount(second)
         )
     }
 
@@ -2455,7 +2485,14 @@ final class InnertubeClient {
             else { continue }
             let name = runText(textDict)
             if name.isEmpty { continue }
-            candidates.append(ArtistRef(id: browseId, name: name, thumbnailURLString: thumbnailString(from: renderer)))
+            var byline = ""
+            if columns.count > 1,
+               let second = columns[1]["musicResponsiveListItemFlexColumnRenderer"] as? [String: Any] {
+                byline = runText(second["text"] as? [String: Any])
+            }
+            candidates.append(ArtistRef(id: browseId, name: name,
+                                        thumbnailURLString: thumbnailString(from: renderer),
+                                        subscriberCount: Self.parseSubscriberCount(byline)))
         }
         return candidates
     }

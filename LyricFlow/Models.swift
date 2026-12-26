@@ -20,6 +20,11 @@ struct Track: Identifiable, Codable, Hashable {
     /// streamed track. Optional so libraries
     /// saved by older versions still decode.
     var localFileName: String? = nil
+    /// The play count carried by the search byline,
+    /// when the feed included one. Optional so
+    /// libraries saved by older versions still
+    /// decode.
+    var viewCount: Double? = nil
 
     var id: String { videoId }
 
@@ -317,6 +322,9 @@ struct ArtistRef: Identifiable, Equatable, Hashable {
     let id: String
     let name: String
     let thumbnailURLString: String
+    /// The subscriber count carried by the search
+    /// byline, when the feed included one.
+    var subscriberCount: Double? = nil
 
     var thumbnailURL: URL? {
         thumbnailURLString.isEmpty ? nil : URL(string: thumbnailURLString)
