@@ -1,5 +1,13 @@
 # Changelog
 
+## v17.27.7
+
+- 歌詞を長押ししたときのシートを直した。今までは歌詞の範囲の中だけに重ねて出ていたので、後ろに黒い四角が出て、シートの下から再生バーが見え、選んだ行の一覧も潰れて見えなかった。今は通常のシートとして出るので、背景はシートの暗転だけになり、行の一覧も見える。共有ボタンと丸いボタンもシートに合わせた大きさにした。中身と選択・共有の仕組みは変えていない。
+- 歌詞カードの画像も直した。背景が黄色地に赤い禁止マークのような図形になっていたのは、動く背景をそのまま画像に書き出せなかったため。今は歌詞モードの背景と同じ色で静止した背景を描くので、ジャケ写の色の背景になる。画像の比率も9:16（1080x1920）にした。カード自体の形は今のまま。
+
+- Fixed the sheet a long press on a lyric line opens. It used to be drawn only inside the lyrics area, so a black rectangle sat behind it, the seek bar showed under its bottom edge, and the list of lines was squeezed out of sight. It now comes up as an ordinary sheet: the background is just the sheet's dimming, and the line list is visible. The share button and the round actions are sized to the sheet. The contents and the way selection and sharing work are unchanged.
+- Fixed the lyric card image too. Its background came out yellow with a red no-sign shape because the moving background cannot be rendered into an image as it stands; the export now draws a still background in the same colours as the lyrics-mode background, so the card sits on the jacket's colours. The image is now 9:16 (1080x1920). The card itself is unchanged.
+
 ## v17.27.6
 
 - 歌詞のハイライトがいきなり飛ぶことがあるのを直した。再生が一瞬止まったり再生時刻がずれたりしたとき、ハイライトの位置がそのずれの分だけ一瞬で跳んでいた。今は跳ばずに、少しだけ速く／遅く進んで本来の位置に滑らかに戻る。一時停止した瞬間や、歌詞画面が作り直されたときも同じように跳ばない。スクロールやカスケードの動き、文字の浮きと太さ、改行のルール、3点ドットの動きは変えていない。

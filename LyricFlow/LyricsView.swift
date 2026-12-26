@@ -1764,7 +1764,7 @@ struct SyncedLyricsScroller: View, Equatable {
     /// sheet as the rendered card image.
     @ViewBuilder
     private var selectionPopup: some View {
-            VStack(spacing: 0) {
+        VStack(spacing: 0) {
                 HStack(spacing: 16) {
                     AsyncImage(url: cardArtworkURL) { image in
                         image.resizable().scaledToFill()
@@ -1916,7 +1916,7 @@ struct SyncedLyricsScroller: View, Equatable {
             LyricCardExportView(texts: selectedTexts, title: cardTitle,
                                 artist: cardArtist, artwork: cardArtwork,
                                 player: player)
-                .frame(width: 540, height: 675))
+                .frame(width: 540, height: 960))
         renderer.scale = 2
         guard let image = renderer.uiImage else { return }
         cardShareItem = LyricCardShareItem(image: image,
@@ -5667,9 +5667,14 @@ final class CustomLyricsStore: ObservableObject {
 
 
 /// The shareable picture itself: the lyrics-mode
-/// background filling the frame (frozen, so the
-/// render is one still frame of it) and the
-/// translucent card centred on it.
+/// background filling the frame and the
+/// translucent card centred on it. The background
+/// is drawn here as a still, with the same base
+/// gradient, pool colours and scrim the lyrics
+/// mode uses: the live background view cannot go
+/// through ImageRenderer (its timeline and Metal
+/// layers render as a placeholder), so the export
+/// draws the same colours with plain shapes.
 private struct LyricCardExportView: View {
     var texts: [String]
     var title: String
@@ -5677,17 +5682,77 @@ private struct LyricCardExportView: View {
     var artwork: UIImage?
     var player: PlayerController
 
+    /// Pool homes, in the live background's order:
+    /// palette index, centre as frame fractions,
+    /// diameter relative to the frame width.
+    private var pools: [(index: Int, x: CGFloat, y: CGFloat, size: CGFloat)] {
+        [
+            (0, 0.30, 0.85, 1.15),
+            (1, 0.35, 0.20, 0.95),
+            (2, 0.90, 0.45, 1.0),
+            (3, 0.80, 0.08, 1.3),
+            (4, 0.08, 0.55, 1.2),
+            (0, 0.75, 0.70, 0.8),
+            (1, 0.15, 0.95, 0.85)
+        ]
+    }
+
     var body: some View {
+        let base = player.dominantColor
+        let palette = player.backgroundPalette
         ZStack {
-            PlayerBackgroundView(
-                clock: player.clock,
-                palette: player.backgroundPalette,
-                dominantColor: player.dominantColor,
-                fallbackImage: player.backgroundImage,
-                trackId: player.currentTrack?.videoId ?? "",
-                softened: false,
-                animationsPaused: true
+            LinearGradient(
+                colors: [
+                    Color(base.darkened(by: 0.08)),
+                    Color(base),
+                    Color(base.darkened(by: 0.45))
+                ],
+                startPoint: .top,
+                endPoint: .bottom
             )
+            if palette.isEmpty, let fallback = player.backgroundImage {
+                Image(uiImage: fallback)
+                    .resizable()
+                    .scaledToFill()
+                    .scaleEffect(1.5)
+                    .blur(radius: 60)
+                    .saturation(1.25)
+                    .brightness(-0.08)
+            } else {
+                GeometryReader { geo in
+                    ZStack {
+                        ForEach(Array(pools.enumerated()), id: \.offset) { _, pool in
+                            if pool.index < palette.count {
+                                let diameter = geo.size.width * pool.size
+                                Circle()
+                                    .fill(RadialGradient(
+                                        stops: [
+                                            .init(color: Color(palette[pool.index].backgroundPoolColor()).opacity(0.9), location: 0),
+                                            .init(color: Color(palette[pool.index].backgroundPoolColor()).opacity(0.5), location: 0.55),
+                                            .init(color: Color(palette[pool.index].backgroundPoolColor()).opacity(0), location: 1)
+                                        ],
+                                        center: .center,
+                                        startRadius: 0,
+                                        endRadius: diameter / 2))
+                                    .frame(width: diameter, height: diameter)
+                                    .scaleEffect(x: 1.45, y: 0.85)
+                                    .position(x: pool.x * geo.size.width,
+                                              y: pool.y * geo.size.height)
+                            }
+                        }
+                    }
+                }
+            }
+            LinearGradient(
+                colors: [
+                    Color.black.opacity(0.10),
+                    Color.black.opacity(0.18),
+                    Color.black.opacity(0.36)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            Color.black.opacity(0.24)
             LyricCardView(texts: texts, title: title,
                           artist: artist, artwork: artwork)
                 .frame(width: 440)
