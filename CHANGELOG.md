@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.26.9
+
+- キューパネルのスクロールが、再生中の曲のヘッダーが上にある状態と、履歴を一番上まで出した状態の2か所で引っかかるようにした。今までは止まる位置がその2か所の44pt以内に入った時だけ寄せていたので、履歴を半分だけ出した所で止まることがあった。今は2つの状態の間では向かっている方に収まる。履歴がパネルより長い時は真ん中は自由にスクロールでき、両端だけが引っかかる。キューを下へスクロールする動きは今まで通りで、ヘッダーのすぐ先に止まる時だけヘッダーに寄る。キューの大きさ、履歴の出し方、曲名群の大きさは変えていない。
+
+- The queue panel now catches at its two resting places: the current track's header at the top, and the history pulled all the way to its top. It used to settle on one of those only when the scroll would have stopped within 44pt of it, so it could come to rest with the history half out; between the two states it now settles on whichever one it is headed for. When the history is longer than the panel its middle stays free to browse and only the ends catch. Scrolling down into the queue is as before, catching on the header only when the scroll would stop just past it. The queue's sizes, the way the history comes out and the title group's sizes are unchanged.
+
 ## v17.26.8
 
 - 歌詞の大きな浮きと発光を消した。進みがゆっくりな行でも浮きは通常の1.3ptのままで、先頭の文字が発光することもなくなった。通常の浮き、歌った文字が太くなる量（日本語等は+0.18、英語は+0.02）、改行ルール、スクロールとカスケード、ハイライトの進み方、3点ドットの動きは変えていない。
