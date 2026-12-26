@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.27.3
+
+- ライブラリ上部のピン留めグリッドの曲名を小さくした（13ptから11ptへ）。太さは今のまま。ジャケ写、3列グリッド、最大9個、タップで再生、長押しで解除は変えていない。
+
+- Pinned track titles at the top of the library are smaller (13pt to 11pt), at the same weight. The artwork, the three-column grid, the nine-track cap, tap to play and long-press to unpin are unchanged.
+
 ## v17.27.2
 
 - アルバムページの曲一覧の曲名を小さくした（16ptから14ptへ）。行の高さと上下の区切り線の位置は今のまま。「ディスク2」の見出しも小さくして左寄せにした（17ptから14ptへ）。ディスク2のローカル曲にも、通常の曲と同じ形で左に番号が出るようになった。アルバム名・アーティスト名・ジャンル行・再生ボタンまわり、棚の見出し、ローカル曲の追加・再生の仕組みは変えていない。
