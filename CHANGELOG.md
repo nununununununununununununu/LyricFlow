@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.29.7
+
+- ジャケ写の後ろに見えていたグレーの四角を消した。大きなジャケ写に付いていた影が、背景の上で一回り大きい角丸の四角に見えていたので、影自体を取り除いた。横向きの表示でも同じにした。ジャケ写の大きさ・位置・角丸と、通常・歌詞・キューの表示は変えていない。
+
+- The grey square behind the jacket is gone. The shadow on the large artwork read as a larger rounded square against the background, so the shadow itself has been removed, in the landscape layout as well. The jacket's size, position and corner radius, and the normal, lyrics and queue modes, are unchanged.
+
 ## v17.29.6
 
 - 歌詞カードの背景を歌詞モードと同じ色にし、カード自体は透けて見える形にした。今まではカードの素材が保存・共有される画像では不透明に描かれて、後ろの背景が透けていなかった。今は薄い白の重ねだけにして、歌詞モードの色がカード越しに見える。プレビューのシートの背景も薄い灰色から歌詞モードの色に変えた。単色のジャケ写では、カードの背景も歌詞モードと同じグラデーションになる。カード下部の「LyricFlow」の文字も消した。曲名・アーティスト名・ジャケ写、選択の仕組み、保存・共有の流れは変えていない。

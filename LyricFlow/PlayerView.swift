@@ -729,7 +729,6 @@ struct PlayerView: View {
                 }
                 .frame(width: artSide, height: artSide)
                 .clipShape(RoundedRectangle(cornerRadius: 12))
-                .shadow(color: .black.opacity(0.35), radius: 20, x: 0, y: 10)
                 .scaleEffect(player.isPlaying ? 1.0 : 0.92)
                 .animation(.spring(response: 0.5, dampingFraction: 0.8), value: player.isPlaying)
                 .padding(.top, 8)
@@ -1106,7 +1105,6 @@ struct PlayerView: View {
         // dismiss-drag area) exactly as tuned.
         .opacity(small || !motionActive ? 1 : 0)
         .animation(.easeInOut(duration: 0.45), value: motionActive)
-        .shadow(color: .black.opacity(small || motionActive ? 0 : 0.35), radius: small || motionActive ? 0 : 20, x: 0, y: small || motionActive ? 0 : 10)
         .scaleEffect(small ? 1.0 : (player.isPlaying ? 1.0 : 0.84))
         .animation(.spring(response: 0.5, dampingFraction: 0.8), value: player.isPlaying)
         // Lyrics toggle follows the Apple Music recording
