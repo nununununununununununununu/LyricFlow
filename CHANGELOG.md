@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.29.8
+
+- 歌詞の行を押してスキップする時に出るカードと文字の縮みの時間を短くした。今まではカードが出てから元の形に戻るまで長く感じられたので、出る・そのまま・戻るの全部を速くし、一瞬だけ見える形にした。カードの薄さと大きさ、文字の縮み具合、再生停止中に押してその行から再生する形は変えていない。
+
+- The card and text shrink shown when tapping a lyric line to seek are briefer now. The whole flash — appearing, holding, and settling back — runs faster, so it reads as a momentary tap response rather than lingering on screen. The card's faintness and size, how far the text shrinks, and starting playback from the tapped line while paused are unchanged.
+
 ## v17.29.7
 
 - ジャケ写の後ろに見えていたグレーの四角を消した。大きなジャケ写に付いていた影が、背景の上で一回り大きい角丸の四角に見えていたので、影自体を取り除いた。横向きの表示でも同じにした。ジャケ写の大きさ・位置・角丸と、通常・歌詞・キューの表示は変えていない。
