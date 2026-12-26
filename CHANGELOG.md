@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.26.4
+
+- プレイヤーと歌詞画面の動きを重くしていた形を戻した。キューパネルのヘッダーをスクロールの中へ移す変更で、モーフするジャケ写・曲名・メニューのずらし方がキュー画面の外でも効く形になり、位置の変化をアニメーションなしで受ける指定も外れていたので、その2つを前の形に戻した。キューパネルを閉じる時のヘッダー位置のリセットも、スプリングで戻す形から即座に戻す形にした。検索タブを分ける設定では、タブバーの形の変化のアニメーションが画面全体にかかる形になっていたので、タブバーだけにかかる形にした。キューパネルの大きさ・履歴・引っかかり、検索タブを分ける設定の3択、歌詞画面のコードは変えていない。
+
+- Restored the form that had made the player and lyrics screen feel heavy. The queue panel's in-scroll header change had let the morphing artwork, title and menu offsets apply outside the queue panel as well, and had dropped the no-animation handling for header position changes; both are back to their earlier form. Closing the queue panel again resets the header position at once instead of springing it home. For the search-tab separation setting, the bar-shape animation now applies to the tab view only instead of the whole screen. The queue panel's sizes, history and snap, the three separation choices, and the lyrics screen's code are unchanged.
+
 ## v17.26.3
 
 - 歌詞画面のコードを、歌詞の動きに手を入れる前の版（v17.25.3）の状態にそのまま戻した。スクロールとカスケードの曲線、ハイライトの進み方、浮き・発光、3点ドットの収縮・消え方・位置はすべてその版の形に戻る。キューパネル、検索タブを分ける設定、開いているタブのアイコンの色など、歌詞画面の外の変更はそのまま残している。

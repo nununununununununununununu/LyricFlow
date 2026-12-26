@@ -387,21 +387,23 @@ struct ContentView: View {
         .tabBarMinimizeBehavior(.onScrollDown)
         .animation(.smooth(duration: 0.35, extraBounce: 0),
                    value: searchTabSeparation)
+        .animation(.smooth(duration: 0.35, extraBounce: 0),
+                   value: accessoryInline)
         .background { TabBarSelectionPillTint(accent: accent) }
         .tabViewBottomAccessory {
             MiniPlayerAccessory { inline in
                 guard inline != accessoryInline else { return }
-                // The role change rides a
-                // bounce-free animation instead of
-                // landing in one frame, so the bar
-                // morphs the search button out (or
-                // back in) along with the minimize
-                // motion rather than the round
-                // button appearing with a pop and
-                // swelling past its resting size.
-                withAnimation(.smooth(duration: 0.35, extraBounce: 0)) {
-                    accessoryInline = inline
-                }
+                // The bounce-free animation above
+                // is scoped to the tab view, so the
+                // bar morphs the search button out
+                // (or back in) along with the
+                // minimize motion rather than the
+                // round button appearing with a pop
+                // and swelling past its resting
+                // size, while views outside the
+                // tab view stay out of the
+                // transaction.
+                accessoryInline = inline
             }
         }
     }

@@ -247,15 +247,15 @@ struct PlayerView: View {
                             }
                             }
                             morphArtwork(track: track, bigSize: artworkLayout(geo: geo).size, inset: artworkCornerInset(geo: geo), headerInset: headerInset(geo: geo), topPad: artworkTopPad(geo: geo))
-                                .offset(y: panelHeaderSettled ? 0 : panelHeaderTop)
+                                .offset(y: showHistory ? panelHeaderTop : 0)
                                 .opacity(showHistory && panelHeaderSettled ? 0 : 1)
                                 .allowsHitTesting(!(showHistory && panelHeaderSettled))
                             morphTitle(track: track, bigTop: artworkTopPad(geo: geo) + artworkLayout(geo: geo).size + artworkLayout(geo: geo).gapTop, inset: headerInset(geo: geo), regionWidth: geo.size.width - 40)
-                                .offset(y: panelHeaderSettled ? 0 : panelHeaderTop)
+                                .offset(y: showHistory ? panelHeaderTop : 0)
                                 .opacity(showHistory && panelHeaderSettled ? 0 : 1)
                                 .allowsHitTesting(!(showHistory && panelHeaderSettled))
                             morphMenuCluster(track: track, bigTop: artworkTopPad(geo: geo) + artworkLayout(geo: geo).size + artworkLayout(geo: geo).gapTop, headerInset: headerInset(geo: geo))
-                                .offset(y: panelHeaderSettled ? 0 : panelHeaderTop)
+                                .offset(y: showHistory ? panelHeaderTop : 0)
                                 .opacity(showHistory && panelHeaderSettled ? 0 : 1)
                                 .allowsHitTesting(!(showHistory && panelHeaderSettled))
                         }
@@ -266,6 +266,7 @@ struct PlayerView: View {
                         // region; outside the panel the clip
                         // rect is expanded past everything.
                         .clipShape(Rectangle().inset(by: showHistory ? 0 : -1000))
+                        .animation(nil, value: panelHeaderTop)
                         .animation(.spring(response: 0.26, dampingFraction: 1.0), value: showLyrics)
                         .animation(.spring(response: 0.48, dampingFraction: 0.86), value: showHistory)
                         if let error = player.errorMessage {
@@ -493,14 +494,9 @@ struct PlayerView: View {
                     panelHeaderSettled = true
                 }
             } else {
-                // The overlays take the header back at
-                // wherever the panel had scrolled it to,
-                // then travel home with the morph.
-                panelHeaderSettled = false
+                panelHeaderTop = 0
                 panelHeaderTracking = false
-                withAnimation(Self.historyMorphSpring) {
-                    panelHeaderTop = 0
-                }
+                panelHeaderSettled = false
                 scheduleControlsHide()
             }
         }
