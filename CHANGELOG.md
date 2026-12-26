@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.28.7
+
+- ダウンロードボタンをApple Musicの形にした。曲のメニューとアルバム・プレイリストのメニューの上部に、お気に入り・共有と並ぶダウンロードのタイルが出るようになった（ダウンロード済みのときは削除、進行中は進み具合や残り曲数が表示される）。プレイヤーのメニューにもダウンロードのタイルが入った。アルバムページでは、再生ボタンの右の丸ボタンはライブラリに追加する前は追加ボタンで、追加したら同じ場所がダウンロードの矢印になる。ダウンロード済みになるとチェックマークに変わり、押すとダウンロードを削除する。プレイリストページの右の丸ボタンも同じダウンロードの形で、押すとそのまま一括ダウンロードが始まる。ダウンロードの仕組み自体と、シャッフル・再生ボタン、メニューの他の項目は変えていない。
+
+- The download button now follows Apple Music's form. Track menus and album / playlist menus carry a download tile at the top, beside the favourite and share tiles (delete once kept, progress or the remaining count while it runs), and the player's menu carries the tile too. On an album page, the circle right of the play pill is the add-to-library button until the album is added, then becomes the download arrow in the same place; once every track is kept it turns into a checkmark, and tapping it then deletes the downloads. The playlist page's right-hand circle is the same download form and starts the bulk download directly. Downloading itself, the shuffle and play buttons, and the other menu items are unchanged.
+
 ## v17.28.6
 
 - 検索結果の並び順を変えた。検索語に合っているものの中で、お気に入りの曲、お気に入りのアーティストの曲、日本のアーティストの順に優先し、同じ優先度の中では再生回数・登録者数の多い順に並ぶ。曲・アーティスト・アルバム・プレイリストのどれも同じ形で、検索語に合っていないものは優先で繰り上がらない。あわせて、すべて／曲／アルバム／アーティスト／プレイリストの絞り込みチップは検索を確定してから出るようにし、確定したら「LyricFlow／ライブラリ」のスイッチャーは消えるようにした。入力中はスイッチャーだけが出る。検索の入口と結果の表示の形は変えていない。

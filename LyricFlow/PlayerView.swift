@@ -2260,6 +2260,9 @@ struct PlayerView: View {
                                 }
                             }
                             .contextMenu {
+                                ControlGroup {
+                                    DownloadTileButton(track: track)
+                                }
                                 Button {
                                     player.moveUpcoming(track, earlier: true)
                                 } label: {
@@ -2270,7 +2273,6 @@ struct PlayerView: View {
                                 } label: {
                                     Label("下に移動", systemImage: "arrow.down")
                                 }
-                                DownloadMenuButton(track: track)
                                 Button(role: .destructive) {
                                     withAnimation(.easeInOut(duration: 0.25)) {
                                         player.removeFromQueue(track)
@@ -2343,6 +2345,9 @@ struct PlayerView: View {
                                 }
                             }
                             .contextMenu {
+                                ControlGroup {
+                                    DownloadTileButton(track: track)
+                                }
                                 Button {
                                     player.playNextAfterCurrent(track, library: library)
                                     withAnimation(.easeInOut(duration: 0.25)) {
@@ -2359,7 +2364,6 @@ struct PlayerView: View {
                                 } label: {
                                     Label("キューに追加", systemImage: "text.append")
                                 }
-                                DownloadMenuButton(track: track)
                             }
                         }
                     }
@@ -3284,13 +3288,11 @@ private struct ArtistNameMenuButton: UIViewRepresentable {
 /// through a dark translucent material, which is
 /// what a dark-styled UIMenu does. The items
 /// follow Apple Music's menu (mimic every item that can be
-/// mimicked) -- favourite/share as the top
+/// mimicked) -- download/favourite/share as the top
 /// row of tiles, pin, playlist, station, album and
 /// artist with their names as subtitles,
 /// credits, share lyrics, report, and remove
-/// from library. Download is the one item left
-/// out: there is no offline library to download
-/// into (playback files are only a temp cache).
+/// from library.
 private struct DarkPlayerMenuButton: UIViewRepresentable {
     var showsGlyph: Bool = true
     var track: Track
@@ -3342,24 +3344,51 @@ private struct DarkPlayerMenuButton: UIViewRepresentable {
 
     func updateUIView(_ button: UIButton, context: Context) {
         button.overrideUserInterfaceStyle = .dark
+        let downloads = DownloadManager.shared
+        let download: UIAction
+        if downloads.isDownloaded(track) {
+            download = UIAction(
+                title: "削除",
+                image: UIImage(systemName: "trash"),
+                attributes: .destructive
+            ) { _ in downloads.delete(track) }
+        } else if downloads.isPending(track) {
+            let label = downloads.progress[track.videoId]
+                .map { "ダウンロード中… \(Int($0 * 100))%" }
+                ?? "ダウンロード待ちです"
+            download = UIAction(
+                title: label,
+                image: UIImage(systemName: "arrow.down.circle"),
+                attributes: .disabled
+            ) { _ in }
+        } else {
+            download = UIAction(
+                title: "ダウンロード",
+                image: UIImage(systemName: "arrow.down.circle.fill")
+            ) { _ in downloads.download(track) }
+        }
         let favorite = UIAction(
-            title: "お気に入り",
-            image: UIImage(systemName: isFavorite ? "star.fill" : "star")
+            title: isFavorite ? "取り消す" : "お気に入り",
+            image: UIImage(systemName: isFavorite ? "star.slash" : "star")
         ) { _ in onFavorite() }
         let share = UIAction(
             title: "共有",
             image: UIImage(systemName: "square.and.arrow.up")
         ) { _ in onShare() }
         // The top row is a medium-element inline
-        // section: the two actions sit side by side
+        // section: the actions sit side by side
         // as tiles, each with its symbol above its
         // label. displayAsPalette is for picking
         // from a collection (colours and the like);
         // with only two actions it left two small
         // symbols floating far apart with no labels.
+        // A track added from a file is already on
+        // the device and carries no download tile.
         let palette = UIMenu(title: "",
                              options: .displayInline,
-                             children: [favorite, share])
+                             children: track.isLocal
+                                ? [favorite, share]
+                                : [download, favorite, share])
         palette.preferredElementSize = .medium
 
         let pin = UIAction(
@@ -3586,12 +3615,13 @@ private struct PlayerMenuCluster: View, Equatable {
                 } else {
                     Menu {
                         ControlGroup {
+                            DownloadTileButton(track: track)
                             Button(action: onFavorite) {
-                                Label(isFavorite ? "お気に入りから削除" : "お気に入りに追加",
-                                      systemImage: isFavorite ? "star.fill" : "star")
+                                Label(isFavorite ? "取り消す" : "お気に入り",
+                                      systemImage: isFavorite ? "star.slash" : "star")
                             }
                             Button(action: onShare) {
-                                Label("曲を共有", systemImage: "square.and.arrow.up")
+                                Label("共有", systemImage: "square.and.arrow.up")
                             }
                         }
                         Button(action: onArtist) {

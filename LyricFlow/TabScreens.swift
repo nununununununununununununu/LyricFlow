@@ -2649,6 +2649,12 @@ private struct PlaylistAlbumStylePage<Artwork: View, ToolbarMenu: View, RowMenu:
                 }
                 if showsToolbarMenu {
                     Menu {
+                        ControlGroup {
+                            DownloadAllTileButton(tracks: tracks)
+                            ShareLink(item: shareText) {
+                                Label("共有", systemImage: "square.and.arrow.up")
+                            }
+                        }
                         toolbarMenu()
                     } label: {
                         Image(systemName: "ellipsis")
@@ -2865,6 +2871,13 @@ private struct PlaylistAlbumStylePage<Artwork: View, ToolbarMenu: View, RowMenu:
                     }
                     .buttonStyle(.plain)
                     Menu {
+                        ControlGroup {
+                            DownloadTileButton(track: track)
+                            FavoriteTileButton(track: track)
+                            ShareLink(item: "\(track.title) — \(track.shownArtist)") {
+                                Label("共有", systemImage: "square.and.arrow.up")
+                            }
+                        }
                         Button {
                             player.playNextAfterCurrent(track, library: library)
                         } label: {
@@ -2876,16 +2889,6 @@ private struct PlaylistAlbumStylePage<Artwork: View, ToolbarMenu: View, RowMenu:
                             Label("キューに追加", systemImage: "text.line.last.and.arrowtriangle.forward")
                         }
                         GoToAlbumMenuButton(track: track)
-                        DownloadMenuButton(track: track)
-                        Button {
-                            library.toggleFavorite(track)
-                        } label: {
-                            Label(library.isFavorite(track) ? "お気に入りから削除" : "お気に入りに追加",
-                                  systemImage: library.isFavorite(track) ? "star.slash" : "star")
-                        }
-                        ShareLink(item: "\(track.title) — \(track.shownArtist)") {
-                            Label("曲を共有", systemImage: "square.and.arrow.up")
-                        }
                         rowMenu(track)
                     } label: {
                         Image(systemName: "ellipsis")
@@ -2970,12 +2973,11 @@ private struct PlaylistAlbumStylePage<Artwork: View, ToolbarMenu: View, RowMenu:
     }
 }
 
-/// The action row's right-hand circle on a playlist
-/// page: the bulk download, in the place the album
-/// page's add-to-library circle sits. The glyph
+/// The action row's right-hand circle on an album
+/// or playlist page: the bulk download. The glyph
 /// turns into a checkmark once every track is kept,
-/// and the menu carries the remaining count while
-/// the download runs.
+/// tapping it then deletes the kept copies, and it
+/// dims while the download runs.
 private struct PlaylistDownloadCircle<CircleView: View>: View {
     var tracks: [Track]
     @ViewBuilder var circle: (AnyView) -> CircleView
@@ -2989,8 +2991,12 @@ private struct PlaylistDownloadCircle<CircleView: View>: View {
         let pending = downloads.pendingCount(in: downloadable)
         let kept = downloads.downloadedCount(in: downloadable)
         let allKept = !downloadable.isEmpty && kept == downloadable.count
-        Menu {
-            DownloadAllMenuButton(tracks: tracks)
+        Button {
+            if allKept {
+                downloads.deleteAll(downloadable)
+            } else if pending == 0 {
+                downloads.downloadAll(downloadable)
+            }
         } label: {
             circle(AnyView(
                 Image(systemName: allKept ? "checkmark" : "arrow.down")
@@ -3075,9 +3081,6 @@ struct LocalPlaylistPageView: View {
         ) {
             headerArtwork
         } toolbarMenu: {
-            if !tracks.isEmpty {
-                DownloadAllMenuButton(tracks: tracks)
-            }
             if case .user(let id) = source {
                 Button("プレイリストを削除", role: .destructive) {
                     library.deletePlaylist(id: id)
@@ -5246,9 +5249,15 @@ struct ArtistPageView: View {
             }
             Spacer()
             Menu {
-                // Same items and order as the search
-                // results menu: play next, add to
-                // queue, favourite, share.
+                ControlGroup {
+                    DownloadTileButton(track: track)
+                    FavoriteTileButton(track: track)
+                    if !track.isLocal, let channelURL = URL(string: "https://music.youtube.com/watch?v=\(track.videoId)") {
+                        ShareLink(item: channelURL) {
+                            Label("共有", systemImage: "square.and.arrow.up")
+                        }
+                    }
+                }
                 Button {
                     player.playNextAfterCurrent(track, library: library)
                 } label: {
@@ -5260,15 +5269,6 @@ struct ArtistPageView: View {
                     Label("キューに追加", systemImage: "text.line.last.and.arrowtriangle.forward")
                 }
                 GoToAlbumMenuButton(track: track)
-                        DownloadMenuButton(track: track)
-                Button { library.toggleFavorite(track) } label: {
-                    Label(library.isFavorite(track) ? "お気に入りから削除" : "お気に入りに追加", systemImage: "star")
-                }
-                if !track.isLocal, let channelURL = URL(string: "https://music.youtube.com/watch?v=\(track.videoId)") {
-                    ShareLink(item: channelURL) {
-                        Label("曲を共有", systemImage: "square.and.arrow.up")
-                    }
-                }
             } label: {
                 Image(systemName: "ellipsis")
                     .foregroundStyle(.white.opacity(0.6))
@@ -5441,6 +5441,15 @@ struct TopSongsListView: View {
             }
             Spacer()
             Menu {
+                ControlGroup {
+                    DownloadTileButton(track: track)
+                    FavoriteTileButton(track: track)
+                    if !track.isLocal, let channelURL = URL(string: "https://music.youtube.com/watch?v=\(track.videoId)") {
+                        ShareLink(item: channelURL) {
+                            Label("共有", systemImage: "square.and.arrow.up")
+                        }
+                    }
+                }
                 Button {
                     player.playNextAfterCurrent(track, library: library)
                 } label: {
@@ -5452,15 +5461,6 @@ struct TopSongsListView: View {
                     Label("キューに追加", systemImage: "text.line.last.and.arrowtriangle.forward")
                 }
                 GoToAlbumMenuButton(track: track)
-                        DownloadMenuButton(track: track)
-                Button { library.toggleFavorite(track) } label: {
-                    Label(library.isFavorite(track) ? "お気に入りから削除" : "お気に入りに追加", systemImage: "star")
-                }
-                if !track.isLocal, let channelURL = URL(string: "https://music.youtube.com/watch?v=\(track.videoId)") {
-                    ShareLink(item: channelURL) {
-                        Label("曲を共有", systemImage: "square.and.arrow.up")
-                    }
-                }
             } label: {
                 Image(systemName: "ellipsis")
                     .foregroundStyle(.secondary)
@@ -5769,9 +5769,7 @@ struct PlaylistPageView: View {
                 Color.secondary.opacity(0.15)
             }
         } toolbarMenu: {
-            if !tracks.isEmpty {
-                DownloadAllMenuButton(tracks: tracks)
-            }
+            EmptyView()
         } rowMenu: { _ in
             EmptyView()
         }
@@ -6386,6 +6384,21 @@ struct AlbumPageView: View {
                         .foregroundStyle(topChromeColor)
                 }
                 Menu {
+                    ControlGroup {
+                        if let page, !page.tracks.isEmpty {
+                            DownloadAllTileButton(tracks: page.tracks)
+                        }
+                        Button {
+                            favoriteTock()
+                            library.toggleFavoriteAlbum(item)
+                        } label: {
+                            Label(library.isFavoriteAlbum(item) ? "取り消す" : "お気に入り",
+                                  systemImage: library.isFavoriteAlbum(item) ? "star.slash" : "star")
+                        }
+                        ShareLink(item: shareText) {
+                            Label("共有", systemImage: "square.and.arrow.up")
+                        }
+                    }
                     if let page, !page.tracks.isEmpty {
                         Button {
                             let shuffled = playableTracks(page).shuffled()
@@ -6396,21 +6409,11 @@ struct AlbumPageView: View {
                             Label("シャッフル再生", systemImage: "shuffle")
                         }
                     }
-                    if let page, !page.tracks.isEmpty {
-                        DownloadAllMenuButton(tracks: page.tracks)
-                    }
                     Button {
                         showAlbumLocalTrackPicker = true
                     } label: {
                         Label("ローカルの曲を追加",
                               systemImage: "arrow.up.document")
-                    }
-                    Button {
-                        favoriteTock()
-                        library.toggleFavoriteAlbum(item)
-                    } label: {
-                        Label(library.isFavoriteAlbum(item) ? "ライブラリから削除" : "ライブラリに追加",
-                              systemImage: library.isFavoriteAlbum(item) ? "checkmark" : "plus")
                     }
                 } label: {
                     Image(systemName: "ellipsis")
@@ -6638,10 +6641,10 @@ struct AlbumPageView: View {
     }
 
     /// A translucent pale circle with a white glyph:
-    /// the shuffle and add-to-library buttons flanking
-    /// the play pill. The page colour shows through
-    /// the fill, so the circle reads as a lighter
-    /// shade of the page itself.
+    /// the shuffle button and the right-hand circle
+    /// flanking the play pill. The page colour shows
+    /// through the fill, so the circle reads as a
+    /// lighter shade of the page itself.
     private func translucentCircle<Content: View>(
         @ViewBuilder content: () -> Content
     ) -> some View {
@@ -6660,9 +6663,11 @@ struct AlbumPageView: View {
 
     /// The reference's button row at a modest size: a
     /// translucent shuffle circle, the big white play
-    /// pill with its glyphs knocked out, and a
-    /// translucent add-to-library circle. Playing no
-    /// longer closes the page.
+    /// pill with its glyphs knocked out, and the
+    /// right-hand circle: add to library until the
+    /// album is in the library, then the download
+    /// circle in the same place. Playing no longer
+    /// closes the page.
     private func actionRow(_ page: AlbumPageData) -> some View {
         HStack(spacing: 16) {
             Button {
@@ -6695,12 +6700,28 @@ struct AlbumPageView: View {
                 .frame(width: 156, height: 44)
             }
             .buttonStyle(.plain)
+            albumRightCircle(page)
+        }
+    }
+
+    /// The right-hand circle beside the play pill:
+    /// the add-to-library plus until the album is
+    /// added, and the download circle in the same
+    /// place once it is in the library.
+    @ViewBuilder
+    private func albumRightCircle(_ page: AlbumPageData) -> some View {
+        if library.isFavoriteAlbum(item) {
+            PlaylistDownloadCircle(tracks: page.tracks) { content in
+                translucentCircle { content }
+            }
+            .frame(width: 44, height: 44)
+        } else {
             Button {
                 favoriteTock()
                 library.toggleFavoriteAlbum(item)
             } label: {
                 translucentCircle() {
-                    Image(systemName: library.isFavoriteAlbum(item) ? "checkmark" : "plus")
+                    Image(systemName: "plus")
                         .font(.system(size: 17, weight: .semibold))
                 }
                 .frame(width: 44, height: 44)
@@ -6712,7 +6733,7 @@ struct AlbumPageView: View {
     /// The compact action row that pins to the top
     /// once the real one has scrolled away, mirroring
     /// the reference app's scrolled state: shuffle,
-    /// play, and the library toggle over a blurred
+    /// play, and the right-hand circle over a blurred
     /// tint.
     private func pinnedActionBar(_ page: AlbumPageData) -> some View {
         HStack(spacing: 16) {
@@ -6747,17 +6768,7 @@ struct AlbumPageView: View {
                 .frame(height: 44)
             }
             .buttonStyle(.plain)
-            Button {
-                favoriteTock()
-                library.toggleFavoriteAlbum(item)
-            } label: {
-                translucentCircle() {
-                    Image(systemName: library.isFavoriteAlbum(item) ? "checkmark" : "plus")
-                        .font(.system(size: 16, weight: .semibold))
-                }
-                .frame(width: 44, height: 44)
-            }
-            .buttonStyle(.plain)
+            albumRightCircle(page)
         }
         .frame(maxWidth: .infinity)
         .padding(.horizontal, 16)
@@ -6869,10 +6880,13 @@ struct AlbumPageView: View {
                     }
                     .buttonStyle(.plain)
                     Menu {
-                        // Same items and order as the
-                        // search results menu:
-                        // play next, add to queue,
-                        // favourite, share.
+                        ControlGroup {
+                            DownloadTileButton(track: track)
+                            FavoriteTileButton(track: track)
+                            ShareLink(item: "\(track.title) — \(track.shownArtist)") {
+                                Label("共有", systemImage: "square.and.arrow.up")
+                            }
+                        }
                         Button {
                             player.playNextAfterCurrent(track, library: library)
                         } label: {
@@ -6884,16 +6898,6 @@ struct AlbumPageView: View {
                             Label("キューに追加", systemImage: "text.line.last.and.arrowtriangle.forward")
                         }
                         GoToAlbumMenuButton(track: track)
-                        DownloadMenuButton(track: track)
-                        Button {
-                            library.toggleFavorite(track)
-                        } label: {
-                            Label(library.isFavorite(track) ? "お気に入りから削除" : "お気に入りに追加",
-                                  systemImage: library.isFavorite(track) ? "star.slash" : "star")
-                        }
-                        ShareLink(item: "\(track.title) — \(track.shownArtist)") {
-                            Label("曲を共有", systemImage: "square.and.arrow.up")
-                        }
                     } label: {
                         Image(systemName: "ellipsis")
                             .font(.system(size: 15, weight: .semibold))

@@ -160,6 +160,16 @@ struct SongRow: View {
             }
             if isSearchResult {
                 Menu {
+                    ControlGroup {
+                        DownloadTileButton(track: track)
+                        FavoriteTileButton(track: track)
+                        if !track.isLocal,
+                           let channelURL = URL(string: "https://music.youtube.com/watch?v=\(track.videoId)") {
+                            ShareLink(item: channelURL) {
+                                Label("共有", systemImage: "square.and.arrow.up")
+                            }
+                        }
+                    }
                     Button {
                         player.playNextAfterCurrent(track, library: library)
                     } label: {
@@ -171,18 +181,6 @@ struct SongRow: View {
                         Label("キューに追加", systemImage: "text.line.last.and.arrowtriangle.forward")
                     }
                     GoToAlbumMenuButton(track: track)
-                    DownloadMenuButton(track: track)
-                    Button {
-                        library.toggleFavorite(track)
-                    } label: {
-                        Label(library.isFavorite(track) ? "お気に入りから削除" : "お気に入りに追加", systemImage: "star")
-                    }
-                    if !track.isLocal,
-                       let channelURL = URL(string: "https://music.youtube.com/watch?v=\(track.videoId)") {
-                        ShareLink(item: channelURL) {
-                            Label("曲を共有", systemImage: "square.and.arrow.up")
-                        }
-                    }
                 } label: {
                     Image(systemName: "ellipsis")
                         .foregroundStyle(.secondary)
@@ -236,6 +234,10 @@ struct SongRow: View {
             player.select(track, library: library, queue: queue)
         }
         .contextMenu {
+            ControlGroup {
+                DownloadTileButton(track: track)
+                FavoriteTileButton(track: track)
+            }
             Button {
                 player.playNextAfterCurrent(track, library: library)
             } label: {
@@ -246,7 +248,6 @@ struct SongRow: View {
             } label: {
                 Label("キューに追加", systemImage: "text.line.last.and.arrowtriangle.forward")
             }
-            DownloadMenuButton(track: track)
             if track.isLocal {
                 Button {
                     showLyricsSetup = true
@@ -254,11 +255,6 @@ struct SongRow: View {
                     Label("同期歌詞を設定",
                           systemImage: "text.badge.plus")
                 }
-            }
-            Button {
-                library.toggleFavorite(track)
-            } label: {
-                Label(library.isFavorite(track) ? "お気に入りから削除" : "お気に入りに追加", systemImage: "star")
             }
         }
         .sheet(isPresented: $showLyricsSetup) {
@@ -308,12 +304,12 @@ struct GoToAlbumMenuButton: View {
     }
 }
 
-/// The track menu's download item, shared by
-/// every track menu: download, the progress
-/// while it runs, and delete once kept. A track
-/// added from a file is already on the device
-/// and carries no item.
-struct DownloadMenuButton: View {
+/// The download tile at the top of a track menu,
+/// beside the favourite and share tiles: download,
+/// the progress while it runs, and delete once
+/// kept. A track added from a file is already on
+/// the device and carries no tile.
+struct DownloadTileButton: View {
     var track: Track
     @ObservedObject private var downloads = DownloadManager.shared
 
@@ -323,7 +319,7 @@ struct DownloadMenuButton: View {
                 Button(role: .destructive) {
                     downloads.delete(track)
                 } label: {
-                    Label("ダウンロードを削除", systemImage: "trash")
+                    Label("削除", systemImage: "trash")
                 }
             } else if downloads.isPending(track) {
                 Button {} label: {
@@ -334,7 +330,7 @@ struct DownloadMenuButton: View {
                 Button {
                     downloads.download(track)
                 } label: {
-                    Label("ダウンロード", systemImage: "arrow.down.circle")
+                    Label("ダウンロード", systemImage: "arrow.down.circle.fill")
                 }
             }
         }
@@ -348,11 +344,27 @@ struct DownloadMenuButton: View {
     }
 }
 
-/// The album / playlist menu's bulk download
-/// item: every track at once, the remaining
-/// count while it runs, and delete once all
-/// are kept.
-struct DownloadAllMenuButton: View {
+/// The favourite tile beside the download and
+/// share tiles at the top of a track menu.
+struct FavoriteTileButton: View {
+    var track: Track
+    @EnvironmentObject private var library: LibraryStore
+
+    var body: some View {
+        Button {
+            library.toggleFavorite(track)
+        } label: {
+            Label(library.isFavorite(track) ? "取り消す" : "お気に入り",
+                  systemImage: library.isFavorite(track) ? "star.slash" : "star")
+        }
+    }
+}
+
+/// The download tile at the top of an album /
+/// playlist menu: every track at once, the
+/// remaining count while it runs, and delete
+/// once all are kept.
+struct DownloadAllTileButton: View {
     var tracks: [Track]
     @ObservedObject private var downloads = DownloadManager.shared
 
@@ -366,7 +378,7 @@ struct DownloadAllMenuButton: View {
             let kept = downloads.downloadedCount(in: downloadable)
             if pending > 0 {
                 Button {} label: {
-                    Label("ダウンロード中… 残り\(pending)曲",
+                    Label("残り\(pending)曲",
                           systemImage: "arrow.down.circle")
                 }
                 .disabled(true)
@@ -374,14 +386,14 @@ struct DownloadAllMenuButton: View {
                 Button(role: .destructive) {
                     downloads.deleteAll(downloadable)
                 } label: {
-                    Label("ダウンロードをすべて削除", systemImage: "trash")
+                    Label("削除", systemImage: "trash")
                 }
             } else {
                 Button {
                     downloads.downloadAll(downloadable)
                 } label: {
-                    Label(kept > 0 ? "残りをダウンロード" : "すべてダウンロード",
-                          systemImage: "arrow.down.circle")
+                    Label(kept > 0 ? "残りをダウンロード" : "ダウンロード",
+                          systemImage: "arrow.down.circle.fill")
                 }
             }
         }
