@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.28.0
+
+- ライブラリのピン留めの曲名をはっきり小さくした。前に13ptから11ptへ下げたが、差が小さくて変わって見えなかったため、9.5ptにした。太さは今のまま。ジャケ写、3列の並び、最大9個、タップで再生、長押しで解除は変えていない。
+
+- Pinned track titles at the top of the library are now clearly smaller. The earlier step from 13pt to 11pt was too subtle to notice, so the titles are now 9.5pt, at the same weight. The artwork, the three-column grid, the nine-track cap, tap to play, and long-press to unpin are unchanged.
+
 ## v17.27.9
 
 - ローカル曲の同期歌詞設定に間奏を入れられるようになった。再生しながら間奏のところで「間奏を入れる」を押すと、その時刻の間奏の行が入る。行の一覧から時刻の付いていない間奏の行を追加して、あとから時刻を付けることもできる。間奏の行は付け直し、0.1秒単位の微調整、スワイプ削除が通常の行と同じようにできる。保存した間奏は歌詞モードで通常の間奏と同じ3点ドットで表示され、押した時刻から次の行が始まるまで続く。曲の最後に入れた間奏は曲の終わりまで、最初に入れた間奏は最初の行まで表示される。通常の行の貼り付け・時刻付け・保存と、取得した歌詞がある曲の編集は変えていない。
