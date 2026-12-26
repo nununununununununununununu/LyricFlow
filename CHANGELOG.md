@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.26.7
+
+- 同期歌詞の動きだけを、v17.23.8の形に戻した。スクロールとカスケードの進み方（次の行への移動を歌い始めの0.5秒前から始める形はなくなり、行の切り替わりで移動が始まる形に戻る）、ハイライトのフレーズの継ぎ目の進み方、浮き・発光の条件（短い区間で発光しない条件はなくなり、進みの遅さだけで決まる形に戻る）、3点ドットの動きはすべてその版の形に戻る。歌った文字が太くなる量は抑えた形（日本語等は+0.18、英語は+0.02）のまま。歌詞長押しの共有画面（純正の共有シートで歌詞カードを共有する形）、歌詞の改行ルール、編集画面など、動き以外の部分は現在のまま残している。
+
+- Only the synced lyrics' motion is restored to its v17.23.8 form. The scroll and cascade travel (the next line's travel no longer starts half a second before its singing; it starts at the line change again), the highlight's travel across phrase seams, the lift and glow conditions (the glow no longer needs the stretch to last a second; pace alone decides again), and the interlude dots' motion all return to that version's form. The sung glyphs' added weight stays at the eased amount (+0.18 for Japanese and other scripts, +0.02 for Latin). Everything that is not motion — the lyric long-press share screen (the card through the system share sheet), the lyric wrapping rules, the editor — stays as it is now.
+
 ## v17.26.6
 
 - 歌詞画面のコードを、v17.23.8の状態に戻した。スクロールとカスケードの進み方（次の行への移動を歌い始めの0.5秒前から始める形はなくなり、行の切り替わりで移動が始まる形に戻る）、ハイライトの進み方、浮き・発光、3点ドットの収縮・消え方・位置、歌詞長押しの共有画面はすべてその版の形に戻る。歌った文字が太くなる量だけはその版より抑えた形（日本語等は+0.18、英語は+0.02）のままにしている。キューパネル、検索タブを分ける設定、開いているタブのアイコンの色、作成者名の取得など、歌詞画面の外の変更はそのまま残している。
