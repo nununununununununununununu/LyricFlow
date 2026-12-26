@@ -1703,7 +1703,9 @@ struct PlayerView: View {
 
     /// Apple Music Sing-style control: the round mic
     /// button itself stretches upward into a vertical
-    /// Liquid Glass capsule.
+    /// capsule. At rest it is the same 40pt circle as
+    /// the translation button, with the same white
+    /// background (35% off, 55% on) and icon colours.
     /// The white fill rising from the bottom is the
     /// vocal level, the mic glyph stays at the bottom
     /// of the capsule, and dragging anywhere on the
@@ -1744,18 +1746,18 @@ struct PlayerView: View {
                     .frame(width: 130, alignment: .trailing)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 7)
-                    .modifier(SingGlassModifier())
+                    .background(Color.white.opacity(0.35), in: Capsule())
                     .transition(.opacity)
             }
             ZStack(alignment: .bottom) {
                 Capsule()
-                    .fill(Color.white.opacity(showSingSlider ? 0.16 : (sing.isEnabled ? 0.55 : 0.35)))
+                    .fill(Color.white.opacity(!showSingSlider && sing.isEnabled ? 0.55 : 0.35))
                 if showSingSlider {
                     Rectangle()
                         .fill(Color.white.opacity(0.95))
                         .frame(height: fillHeight)
                 }
-                // Two-tone icon: white over the glass,
+                // Two-tone icon: white over the capsule,
                 // dark where the white level fill covers
                 // it, masked to exactly the fill height.
                 // A single colour switched at 45% left
@@ -1780,8 +1782,6 @@ struct PlayerView: View {
             }
             .frame(width: 40, height: capsuleHeight)
             .clipShape(Capsule())
-            .modifier(SingGlassModifier())
-            .overlay(Capsule().stroke(Color.white.opacity(0.35), lineWidth: 0.5))
             .contentShape(Capsule())
             .gesture(
                 DragGesture(minimumDistance: 0)
@@ -3638,29 +3638,6 @@ private struct PlayerMenuCluster: View, Equatable {
 /// of the player that re-renders with the time ticks;
 /// everything around it (menus included) stays calm
 /// during playback.
-/// Liquid Glass for the Sing capsule: real glass on
-/// iOS 26, ultra-thin material below it. Not
-/// `.interactive()`: that adds a press highlight ring
-/// inside the capsule on long press. The glass
-/// renders into a rectangular layer. Clipping to
-/// the capsule alone did not remove the grey square
-/// behind the round button: a shadow applied
-/// outside this modifier was cast from that
-/// rectangular layer, past the clip. Flatten the
-/// glass into one layer and clip that to the
-/// capsule, and keep shadows off the result.
-private struct SingGlassModifier: ViewModifier {
-    func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
-            content.glassEffect(.regular, in: Capsule())
-                .compositingGroup()
-                .clipShape(Capsule())
-        } else {
-            content.background(.ultraThinMaterial, in: Capsule())
-        }
-    }
-}
-
 private struct ProgressSection: View {
     @ObservedObject var clock: PlaybackClock
     var duration: Double

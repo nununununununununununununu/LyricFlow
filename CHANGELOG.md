@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.28.1
+
+- SingボタンのLiquid Glassをやめて、翻訳ボタンと同じ形にした。40ptの円で、オフのときは白35%の背景に白いアイコン、オンのときは白55%の背景に黒70%のアイコンで、翻訳ボタンと全く同じ色の付け方にした。量を下げるために伸びたカプセルと状態の文字も、ガラスではなく同じ白35%の背景にした。Singのオン／オフ、量の下げ方、設定のモデル選択、beta表示、歌詞モードだけに出る形は変えていない。翻訳ボタン自体も変えていない。
+
+- The Sing button no longer uses Liquid Glass; it now matches the translation button exactly: a 40pt circle with a 35% white background and white icon when off, and a 55% white background with a 70% black icon when on. The expanded level capsule and the status text use the same 35% white background instead of glass. Turning Sing on and off, lowering the level, the model choice in Settings, the beta notice, and appearing only in lyrics mode are unchanged. The translation button itself is unchanged.
+
 ## v17.28.0
 
 - ライブラリのピン留めの曲名をはっきり小さくした。前に13ptから11ptへ下げたが、差が小さくて変わって見えなかったため、9.5ptにした。太さは今のまま。ジャケ写、3列の並び、最大9個、タップで再生、長押しで解除は変えていない。
