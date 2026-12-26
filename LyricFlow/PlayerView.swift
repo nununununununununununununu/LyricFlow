@@ -26,16 +26,19 @@ private struct PanelHeaderContentKey: PreferenceKey {
     }
 }
 
-/// The queue panel catches gently at its two resting
+/// The queue panel catches gently at its resting
 /// places: the current track's header at the top (the
 /// position the panel opens at, history hidden above
-/// it) and the very top of the history. Between those
-/// two places a scroll settles on whichever one it is
-/// headed for, so the panel does not come to rest
-/// half-way with the history half out. A scroll headed
-/// further into the queue, or browsing through a
-/// history longer than the panel itself, passes
-/// through untouched.
+/// it), the very top of the history, and — when the
+/// history is longer than the panel — the place where
+/// the most recent history track sits at the very
+/// bottom of the panel, just above where the header
+/// would peek in. A scroll landing between that place
+/// and the header settles on whichever one it is
+/// nearer, so the panel never comes to rest half-way
+/// with the header cut off below the history. Browsing
+/// further up a long history passes through untouched,
+/// apart from the catch at the history's top.
 private struct PanelSnapBehavior: ScrollTargetBehavior {
     var headerOffset: CGFloat
 
@@ -48,19 +51,34 @@ private struct PanelSnapBehavior: ScrollTargetBehavior {
             return
         }
         if proposed <= headerOffset {
-            // Between the history's top and the header:
-            // settle on the nearer of the two resting
-            // places. The proposed resting place already
-            // carries the gesture's momentum, so a flick
-            // toward either state lands on that state.
-            // When the history is longer than the panel,
-            // the middle of it stays free to browse and
-            // only the ends catch.
-            let betweenStates = headerOffset <= context.containerSize.height
-            let nearHistoryTop = proposed <= 88
-            let nearHeader = headerOffset - proposed <= 88
-            guard betweenStates || nearHistoryTop || nearHeader else { return }
-            target.rect.origin.y = proposed < headerOffset / 2 ? 0 : headerOffset
+            // The place where the most recent history
+            // track rests at the panel's bottom edge:
+            // the header's top level with the bottom of
+            // the container. It is the history's top
+            // itself when the whole history fits.
+            let historyBottom = max(headerOffset - context.containerSize.height, 0)
+            if proposed >= historyBottom {
+                // Between that place and the header the
+                // header would rest cut off below the
+                // history, so settle on the nearer of
+                // the two. The proposed resting place
+                // already carries the gesture's
+                // momentum, so a flick toward either
+                // state lands on that state.
+                target.rect.origin.y =
+                    proposed - historyBottom < headerOffset - proposed
+                    ? historyBottom : headerOffset
+                return
+            }
+            // Browsing further up a history longer than
+            // the panel stays free, apart from the
+            // catches at its top and at the place where
+            // the most recent track reaches the bottom.
+            if proposed <= 88 {
+                target.rect.origin.y = 0
+            } else if historyBottom - proposed <= 88 {
+                target.rect.origin.y = historyBottom
+            }
             return
         }
         // Past the header, into the queue: only a

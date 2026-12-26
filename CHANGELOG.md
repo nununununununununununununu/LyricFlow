@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.28.9
+
+- キューで履歴側へスクロールした時、中途半端な位置で止まらなくなった。最新の履歴の曲がパネルの1番下に来る位置で引っかかって止まり、その位置と再生中の曲のヘッダーの間では近い方に収まるので、ヘッダーが途中で切れたまま止まることがない。履歴がパネルより長い場合も、最新の履歴の曲が1番下に来る位置では必ず引っかかる。履歴の上の方を見るスクロール、キューの行の大きさ、ヘッダー、シークバー近くの境界、再生中の曲の表示は変えていない。
+
+- Scrolling the queue toward the history no longer comes to rest half-way. It catches where the most recent history track sits at the very bottom of the panel, and a scroll landing between that place and the current track's header settles on the nearer of the two, so the header never rests cut off below the history. The catch holds even when the history is longer than the panel. Browsing further up the history, the queue rows, the header, the boundary near the seek bar, and the current track's display are unchanged.
+
 ## v17.28.8
 
 - 歌詞の行を押してスキップする時、押した行の後ろに薄い角丸のカードが一瞬出て、それと同時にその行の文字が少し小さくなるようになった。カードと文字はすぐ元の形に戻る。再生停止中に歌詞の行を押した時も、その時刻から再生が始まるようになった。スキップの仕組み、ハイライト、浮き、スクロールとカスケード、左右分け、改行のルール、3点ドットの動き、長押しの歌詞カード選択は変えていない。
