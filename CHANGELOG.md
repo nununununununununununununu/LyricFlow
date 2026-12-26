@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.27.0
+
+- キューパネルで、キュー行の一覧が切れる境界を再生バーのすぐ上まで下げた。今までは一覧が再生バーのかなり上で切れていて、その下が空いていた。今は一覧が再生バーの上から出てくる。キューの大きさ、履歴の出し方、スクロールの引っかかり、曲名群の大きさ、再生バーやコントロールの位置・大きさは変えていない。
+
+- In the queue panel, the boundary where the queue rows are cut off now sits just above the seek bar. The list used to stop well above the bar with empty space below it; the rows now run down to the bar and come out from above it. The queue's sizes, the way the history comes out, the scroll's catch, the title group's sizes and the seek bar and controls' positions and sizes are unchanged.
+
 ## v17.26.9
 
 - キューパネルのスクロールが、再生中の曲のヘッダーが上にある状態と、履歴を一番上まで出した状態の2か所で引っかかるようにした。今までは止まる位置がその2か所の44pt以内に入った時だけ寄せていたので、履歴を半分だけ出した所で止まることがあった。今は2つの状態の間では向かっている方に収まる。履歴がパネルより長い時は真ん中は自由にスクロールでき、両端だけが引っかかる。キューを下へスクロールする動きは今まで通りで、ヘッダーのすぐ先に止まる時だけヘッダーに寄る。キューの大きさ、履歴の出し方、曲名群の大きさは変えていない。

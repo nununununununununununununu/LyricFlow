@@ -283,13 +283,30 @@ struct PlayerView: View {
                                 .opacity(showHistory && panelHeaderSettled ? 0 : 1)
                                 .allowsHitTesting(!(showHistory && panelHeaderSettled))
                         }
-                        .frame(height: max(geo.size.height - windowInsets.top - windowInsets.bottom - (isShortScreen(geo: geo) ? 251 : 331), 0), alignment: .top)
+                        // While the queue panel is open, the
+                        // region reaches 22pt further down —
+                        // to just above the seek bar, whose
+                        // top edge sits 28.5pt below the
+                        // controls' top (10pt block offset,
+                        // 12pt top padding, 6.5pt to the bar
+                        // in its hit area) — so the queue
+                        // rows run down to the bar and come
+                        // out from above it instead of
+                        // stopping at the controls' top edge
+                        // with empty space below. The
+                        // negative bottom padding keeps the
+                        // controls exactly where they were.
+                        // Short screens have no such gap
+                        // (no offset, no top padding), so
+                        // the region stays as it is there.
+                        .frame(height: max(geo.size.height - windowInsets.top - windowInsets.bottom - (isShortScreen(geo: geo) ? 251 : 331), 0) + (showHistory && !isShortScreen(geo: geo) ? 22 : 0), alignment: .top)
                         // While the queue panel is open its
                         // header scrolls with the content, so
                         // the overlays are clipped to the
                         // region; outside the panel the clip
                         // rect is expanded past everything.
                         .clipShape(Rectangle().inset(by: showHistory ? 0 : -1000))
+                        .padding(.bottom, showHistory && !isShortScreen(geo: geo) ? -22 : 0)
                         .animation(nil, value: panelHeaderTop)
                         .animation(.spring(response: 0.26, dampingFraction: 1.0), value: showLyrics)
                         .animation(.spring(response: 0.48, dampingFraction: 0.86), value: showHistory)
