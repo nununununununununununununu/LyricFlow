@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.29.0
+
+- キューの下の境界を、シークバーの上端ちょうどにした。今までは境界がシークバーの少し上にあり、行がその少し上まで見えていた。今は行がシークバーの上端から出てくる形で、境界は背景色のグラデーションで溶けるので、行はシークバーの上端の少し上から薄く現れて濃くなる。短い画面でも境界はシークバーの上端に合わせた。引っかかり、キューの行の大きさ、ヘッダー、再生中の曲の表示、コントロールの位置は変えていない。
+
+- The queue's lower boundary now sits exactly at the seek bar's top edge. It used to end a little above the bar, with the rows visible up to that point; now the rows come out from the bar's top edge itself, and the boundary is a gradient into the background colour, so a row fades in as it rises past the bar. Short screens match the bar's top edge the same way. The catch, the queue rows, the header, the current track's display, and where the controls sit are unchanged.
+
 ## v17.28.9
 
 - キューで履歴側へスクロールした時、中途半端な位置で止まらなくなった。最新の履歴の曲がパネルの1番下に来る位置で引っかかって止まり、その位置と再生中の曲のヘッダーの間では近い方に収まるので、ヘッダーが途中で切れたまま止まることがない。履歴がパネルより長い場合も、最新の履歴の曲が1番下に来る位置では必ず引っかかる。履歴の上の方を見るスクロール、キューの行の大きさ、ヘッダー、シークバー近くの境界、再生中の曲の表示は変えていない。
