@@ -2534,6 +2534,7 @@ private struct PlaylistAlbumStylePage<Artwork: View, ToolbarMenu: View, RowMenu:
     @EnvironmentObject private var player: PlayerController
     @State private var tint: UIColor
     @State private var isLight: Bool
+    @State private var artworkPalette: [UIColor] = []
     @State private var actionRowTop: CGFloat = .greatestFiniteMagnitude
 
     init(title: String,
@@ -2588,6 +2589,27 @@ private struct PlaylistAlbumStylePage<Artwork: View, ToolbarMenu: View, RowMenu:
     private var faintText: Color { isLight ? Color.black.opacity(0.45) : Color.white.opacity(0.5) }
     private var separatorColor: Color { isLight ? Color.black.opacity(0.12) : Color.white.opacity(0.15) }
 
+    /// A jacket that is essentially one colour
+    /// carries that colour down the whole page as
+    /// one gradient instead of the capped flat tint,
+    /// so the lower page stays the jacket's colour.
+    @ViewBuilder
+    private var pageBackground: some View {
+        if !isLight, let single = artworkPalette.singleHueColor {
+            LinearGradient(
+                colors: [
+                    Color(single.darkened(by: 0.20)),
+                    Color(single.darkened(by: 0.38)),
+                    Color(single.darkened(by: 0.56))
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        } else {
+            solidTintColor
+        }
+    }
+
     var body: some View {
         ZStack(alignment: .top) {
             ScrollView {
@@ -2633,7 +2655,7 @@ private struct PlaylistAlbumStylePage<Artwork: View, ToolbarMenu: View, RowMenu:
         }
         .animation(.easeInOut(duration: 0.25), value: actionRowTop < 56)
         .background {
-            solidTintColor
+            pageBackground
                 .ignoresSafeArea()
         }
         .preferredColorScheme(isLight ? .light : .dark)
@@ -2966,9 +2988,11 @@ private struct PlaylistAlbumStylePage<Artwork: View, ToolbarMenu: View, RowMenu:
         } else {
             target = ArtistPageView.averageArtworkColor(of: image) ?? tint
         }
+        let palette = PlayerController.palette(of: image)
         withAnimation(.easeInOut(duration: 0.6)) {
             tint = target
             isLight = light
+            artworkPalette = palette
         }
     }
 }
@@ -6100,6 +6124,29 @@ struct AlbumPageView: View {
         return tintColor
     }
 
+    /// A jacket that is essentially one colour
+    /// carries that colour down the whole page as
+    /// one gradient instead of the capped flat tint,
+    /// so the lower page stays the jacket's colour.
+    /// Motion and tall artwork still fade this out
+    /// and show over the generated background.
+    @ViewBuilder
+    private var solidBackground: some View {
+        if !isLight, let single = artworkPalette.singleHueColor {
+            LinearGradient(
+                colors: [
+                    Color(single.darkened(by: 0.20)),
+                    Color(single.darkened(by: 0.38)),
+                    Color(single.darkened(by: 0.56))
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        } else {
+            solidTintColor
+        }
+    }
+
     private var primaryText: Color { isLight ? Color.black.opacity(0.88) : .white }
     /// The top buttons' glyph colour: white unless
     /// the page background is light or pale enough
@@ -6264,7 +6311,7 @@ struct AlbumPageView: View {
                 // background they had, dissolving
                 // into the generated pools as
                 // before.
-                solidTintColor
+                solidBackground
                     .opacity(motionActive ? 0 : 1)
                     .animation(.easeInOut(duration: 0.45), value: motionActive)
                 // When this album has motion artwork,

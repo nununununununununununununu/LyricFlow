@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.29.2
+
+- ジャケ写が単色に近い時、プレイヤーの下の部分の背景もジャケ写の色に合わせるようになった。今までは平均色を大きく暗くした色が下に来ていたので、オレンジ単色のジャケ写でも下は茶色寄りの別の色に見えていた。今はジャケ写の色そのものが上から下へ自然につながるグラデーションになり、通常・歌詞・キューのどのモードでも同じ色のつながりになる。アルバムページとプレイリストページも同じで、単色の時は下までジャケ写の色のグラデーションになる。色が多いジャケ写の背景、背景モードの設定、モーションとtallArtworkの表示は変えていない。
+
+- When the jacket is essentially a single colour, the lower half of the player now carries that colour too. The average colour used to be pulled far down, so even an all-orange jacket sat over a browner, different colour below; now the jacket's own colour runs from the top of the screen to the bottom as one gradient, in the normal, lyrics and queue modes alike. Album and playlist pages follow the same rule, with the jacket's colour running down the whole page. Colourful jackets, the background style settings, and motion and tall artwork are unchanged.
+
 ## v17.29.1
 
 - キューモードにした時、上のジャケ写の行（曲名・アーティスト名・星・三点リーダーの行）の位置が歌詞モードの時と変わらなくなった。キューのヘッダーの定位置はパネルの上端ちょうどで、歌詞モードのヘッダーと同じ場所にそろえた。ジャケ写の大きさと曲名・アーティスト名の大きさ、引っかかり、シークバー上端の境界とグラデーションは変えていない。

@@ -2891,6 +2891,37 @@ extension UIColor {
     }
 }
 
+extension Array where Element == UIColor {
+    /// The artwork's one colour when every saturated
+    /// palette colour sits in the same hue family, so
+    /// a jacket that is essentially a single colour
+    /// can carry that colour through the whole
+    /// background. A jacket with colours in several
+    /// hue families returns nil and keeps the
+    /// generated background it already has.
+    var singleHueColor: UIColor? {
+        var reference: (color: UIColor, hue: CGFloat, score: CGFloat)?
+        var saturatedHues: [CGFloat] = []
+        for color in self {
+            var h: CGFloat = 0, sat: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+            guard color.getHue(&h, saturation: &sat, brightness: &b, alpha: &a),
+                  sat > 0.25 else { continue }
+            saturatedHues.append(h)
+            let score = sat * b
+            if reference == nil || score > reference!.score {
+                reference = (color, h, score)
+            }
+        }
+        guard let reference, reference.score > 0.12 else { return nil }
+        for hue in saturatedHues {
+            var diff = abs(hue - reference.hue)
+            if diff > 0.5 { diff = 1 - diff }
+            if diff > 0.08 { return nil }
+        }
+        return reference.color
+    }
+}
+
 /// The play/pause button. SF Symbols with the standard
 /// replace transition — the same clean animation the stock
 /// app uses. The old hand-built path morph self-intersected
@@ -5662,9 +5693,37 @@ struct PlayerBackgroundView: View {
         let lyricifyActive = lyricifyVariant != nil
             && lyricifyVariant != .currentHybrid
             && fallbackImage != nil
+        // A jacket that is essentially one colour
+        // carries that colour from the top of the
+        // screen to the bottom as one gradient, the
+        // way the reference player does: the average
+        // colour is pulled far down for the general
+        // case, which left the lower half a different,
+        // browner colour than the jacket itself.
+        let singleColor = lyricifyActive ? nil : palette.singleHueColor
+        let singleStops: [Color]? = {
+            guard let color = singleColor else { return nil }
+            if pageBackground {
+                if pageLight { return nil }
+                return [
+                    Color(color.darkened(by: 0.22)),
+                    Color(color.darkened(by: 0.38)),
+                    Color(color.darkened(by: 0.56))
+                ]
+            }
+            return softened ? [
+                Color(color.darkened(by: 0.08)),
+                Color(color.darkened(by: 0.24)),
+                Color(color.darkened(by: 0.42))
+            ] : [
+                Color(color.darkened(by: 0.18)),
+                Color(color.darkened(by: 0.32)),
+                Color(color.darkened(by: 0.50))
+            ]
+        }()
         return ZStack {
             LinearGradient(
-                colors: pageBackground ? (pageLight ? [
+                colors: singleStops ?? (pageBackground ? (pageLight ? [
                     Color(base.lightened(by: 0.18)),
                     Color(base),
                     Color(base.darkened(by: 0.08))
@@ -5688,7 +5747,7 @@ struct PlayerBackgroundView: View {
                     Color(base.darkened(by: 0.08)),
                     Color(base),
                     Color(base.darkened(by: 0.45))
-                ],
+                ]),
                 startPoint: .top,
                 endPoint: .bottom
             )
@@ -5771,7 +5830,11 @@ struct PlayerBackgroundView: View {
                 // so the pools hand over to the plain
                 // tint below the bottom edge gradually.
                 LinearGradient(
-                    colors: pageBackground ? [
+                    colors: singleStops != nil ? [
+                        Color.black.opacity(pageBackground ? 0.10 : (softened ? 0.0 : 0.06)),
+                        Color.black.opacity(pageBackground ? 0.18 : (softened ? 0.01 : 0.10)),
+                        Color.black.opacity(pageBackground ? 0.30 : (softened ? 0.04 : 0.18))
+                    ] : pageBackground ? [
                         (pageLight ? Color.white : Color.black).opacity(0.16),
                         (pageLight ? Color.white : Color.black).opacity(0.30),
                         (pageLight ? Color.white : Color.black).opacity(0.48)
@@ -5789,7 +5852,7 @@ struct PlayerBackgroundView: View {
         .saturation(bgSaturation)
         // Lyrics mode sits a little darker (darken,
         // not desaturate).
-        .overlay(Color.black.opacity(softened || lyricifyActive ? 0.0 : 0.24))
+        .overlay(Color.black.opacity(softened || lyricifyActive ? 0.0 : (singleStops != nil ? 0.10 : 0.24)))
         .allowsHitTesting(false)
         // (A no-op onChange writing @State at audio
         // level rate used to invalidate the whole
