@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.28.8
+
+- 歌詞の行を押してスキップする時、押した行の後ろに薄い角丸のカードが一瞬出て、それと同時にその行の文字が少し小さくなるようになった。カードと文字はすぐ元の形に戻る。再生停止中に歌詞の行を押した時も、その時刻から再生が始まるようになった。スキップの仕組み、ハイライト、浮き、スクロールとカスケード、左右分け、改行のルール、3点ドットの動き、長押しの歌詞カード選択は変えていない。
+
+- Tapping a lyric line to seek now flashes a faint rounded card behind the tapped line while its text shrinks a little at the same time; both settle back right away. Tapping a line while paused also starts playback from that line. Seeking itself, the highlight, lift, scroll and cascade, the left/right split, line-break rules, the interlude dots, and long-press lyric-card selection are unchanged.
+
 ## v17.28.7
 
 - ダウンロードボタンをApple Musicの形にした。曲のメニューとアルバム・プレイリストのメニューの上部に、お気に入り・共有と並ぶダウンロードのタイルが出るようになった（ダウンロード済みのときは削除、進行中は進み具合や残り曲数が表示される）。プレイヤーのメニューにもダウンロードのタイルが入った。アルバムページでは、再生ボタンの右の丸ボタンはライブラリに追加する前は追加ボタンで、追加したら同じ場所がダウンロードの矢印になる。ダウンロード済みになるとチェックマークに変わり、押すとダウンロードを削除する。プレイリストページの右の丸ボタンも同じダウンロードの形で、押すとそのまま一括ダウンロードが始まる。ダウンロードの仕組み自体と、シャッフル・再生ボタン、メニューの他の項目は変えていない。

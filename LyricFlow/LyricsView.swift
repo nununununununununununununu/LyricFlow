@@ -1726,6 +1726,12 @@ struct SyncedLyricsScroller: View, Equatable {
     @State private var cardArtwork: UIImage? = nil
     @State private var cardArtworkLoadedURL: URL? = nil
     @State private var trackSharePresented: Bool = false
+    /// The line just tapped to seek: a faint rounded
+    /// card flashes behind it while its text shrinks
+    /// a little, then both settle back.
+    @State private var tapFlashIndex: Int? = nil
+    @State private var tapFlashActive: Bool = false
+    @State private var tapFlashTask: Task<Void, Never>? = nil
     @Environment(\.openURL) private var openURL
 
     private var selectedRange: ClosedRange<Int>? {
@@ -2455,6 +2461,26 @@ struct SyncedLyricsScroller: View, Equatable {
         return location.x <= reach
     }
 
+    /// Flashes the tap card behind a line and shrinks
+    /// its text a little, then lets both settle back.
+    private func flashTapCard(at lineIndex: Int) {
+        tapFlashTask?.cancel()
+        tapFlashIndex = lineIndex
+        withAnimation(.easeOut(duration: 0.12)) {
+            tapFlashActive = true
+        }
+        tapFlashTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 350_000_000)
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeInOut(duration: 0.25)) {
+                tapFlashActive = false
+            }
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            guard !Task.isCancelled else { return }
+            tapFlashIndex = nil
+        }
+    }
+
     /// One flow row's content: a lyric line, the
     /// credits row, or an interlude-dots slot.
     @ViewBuilder
@@ -2462,12 +2488,20 @@ struct SyncedLyricsScroller: View, Equatable {
         Group {
             if let lineIndex = item.lineIndex, lines.indices.contains(lineIndex) {
                 lineView(line: lines[lineIndex], contentWidth: contentWidth)
+                    .scaleEffect(tapFlashIndex == lineIndex && tapFlashActive ? 0.97 : 1,
+                                 anchor: partAlignment(for: lines[lineIndex]) == .trailing
+                                     ? .trailing : .leading)
                     .background {
                         if let selectedRange, selectedRange.contains(lineIndex) {
                             RoundedRectangle(cornerRadius: 12)
                                 .fill(Color.white.opacity(0.16))
                                 .padding(.horizontal, -10)
                                 .padding(.vertical, -6)
+                        } else if tapFlashIndex == lineIndex {
+                            RoundedRectangle(cornerRadius: 18)
+                                .fill(Color.white.opacity(tapFlashActive ? 0.14 : 0))
+                                .padding(.horizontal, -12)
+                                .padding(.vertical, -8)
                         }
                     }
                     .padding(.bottom, bottomGap(after: lineIndex))
@@ -2480,6 +2514,7 @@ struct SyncedLyricsScroller: View, Equatable {
                                                       line: lines[lineIndex],
                                                       contentWidth: contentWidth) {
                                 endInteractionNow()
+                                flashTapCard(at: lineIndex)
                                 onSeek(lines[lineIndex].time)
                             }
                             // A tap in the empty space

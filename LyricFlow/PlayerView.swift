@@ -883,6 +883,11 @@ struct PlayerView: View {
             scheduleControlsHide()
         }
         player.seek(to: time)
+        // Tapping a line while paused starts playback
+        // from that line.
+        if !player.isPlaying {
+            player.play()
+        }
     }
 
     private func scheduleControlsHide() {
