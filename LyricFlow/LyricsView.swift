@@ -3620,13 +3620,14 @@ private struct ActiveSweepLine: View {
             // position: snap the anchor back. Small
             // drift is left alone -- correcting it
             // would reintroduce the steps.
-            guard let anchorPlayback, let anchorWall else {
+            guard let anchoredPlayback = anchorPlayback,
+                  let anchoredWall = anchorWall else {
                 reanchorSweep()
                 return
             }
             let predicted = player.isPlaying
-                ? anchorPlayback + Date().timeIntervalSince(anchorWall)
-                : anchorPlayback
+                ? anchoredPlayback + Date().timeIntervalSince(anchoredWall)
+                : anchoredPlayback
             let live = player.livePlaybackTime() + timingOffset
             if abs(predicted - live) > 1.0 {
                 // A seek: land on the real position.

@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.26.0
+
+- ビルドエラーを直した。歌詞ハイライトの時計のずれを直す場所で、基準の位置と時刻を読み取る名前が代入先の名前と重なっていたので、読み取る側の名前を変えた。ずれの直し方（小さいずれは描画中の時刻に基準を合わせ直し、大きいずれは実際の位置に合わせる）は変えていない。
+
+- Fixed a build error. Where the lyric highlight corrects its clock drift, the names used to read the anchor position and time shadowed the stored values they are written back to, so the read side now uses its own names. The correction itself is unchanged: a small drift re-anchors on the time already being drawn, and a large one lands on the real position.
+
 ## v17.25.9
 
 - ビルドエラーを直した。検索タブの役割を決める値の名前と型の書き方を変えて、コンパイラが曖昧と判定する形をなくした。検索タブを分ける設定の挙動（コンパクト時のみ／常に分ける／分けない、分かれる・戻る時のアニメーション）は変えていない。
