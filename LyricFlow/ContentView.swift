@@ -78,9 +78,14 @@ enum TabGlyphs {
         let glyph = trimmed(cgImage) ?? cgImage
         let size = CGSize(width: 31, height: 25)
         let format = UIGraphicsImageRendererFormat()
-        format.scale = 3
+        // Supersample at the same scale as the other
+        // tab glyphs: at scale 3 this was the one
+        // tab icon the bar had to stretch, and its
+        // edges went soft next to the rest.
+        format.scale = 8
         let renderer = UIGraphicsImageRenderer(size: size, format: format)
-        let image = renderer.image { _ in
+        let image = renderer.image { context in
+            context.cgContext.interpolationQuality = .high
             let aspect = CGFloat(glyph.width) / CGFloat(glyph.height)
             var height: CGFloat = 23
             var width = height * aspect

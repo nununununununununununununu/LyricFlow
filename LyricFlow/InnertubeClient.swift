@@ -609,6 +609,153 @@ final class InnertubeClient {
         }
     }
 
+    /// Whether `text` announces a language version
+    /// (a Korean or English re-recording of the same
+    /// song) that `original` does not. Those sit
+    /// next to the real album version in search,
+    /// at nearly the same length, under the same
+    /// artist, so the localised-title rescue has
+    /// to turn them away explicitly.
+    private static func carriesLanguageVersion(_ text: String,
+                                               original: String) -> Bool {
+        let candidate = text.lowercased()
+        let wanted = original.lowercased()
+        let markers = ["korean ver", "english ver", "chinese ver",
+                       "thai ver", "korean version", "english version",
+                       "chinese version", "thai version",
+                       "韓国語", "英語バージョン", "中国語"]
+        return markers.contains {
+            candidate.contains($0) && !wanted.contains($0)
+        }
+    }
+
+    /// A kana title in romaji, for matching a
+    /// catalog title that carries the romanised
+    /// original after its English rendering.
+    /// Returns empty when the title holds kanji or
+    /// other characters this cannot read, so a
+    /// partial reading never vouches for a match.
+    private static func romanizedKanaTitle(_ raw: String) -> String {
+        let digraphs: [String: String] = [
+            "きゃ": "kya", "きゅ": "kyu", "きょ": "kyo",
+            "しゃ": "sha", "しゅ": "shu", "しょ": "sho",
+            "ちゃ": "cha", "ちゅ": "chu", "ちょ": "cho",
+            "にゃ": "nya", "にゅ": "nyu", "にょ": "nyo",
+            "ひゃ": "hya", "ひゅ": "hyu", "ひょ": "hyo",
+            "みゃ": "mya", "みゅ": "myu", "みょ": "myo",
+            "りゃ": "rya", "りゅ": "ryu", "りょ": "ryo",
+            "ぎゃ": "gya", "ぎゅ": "gyu", "ぎょ": "gyo",
+            "じゃ": "ja", "じゅ": "ju", "じょ": "jo",
+            "ぢゃ": "ja", "ぢゅ": "ju", "ぢょ": "jo",
+            "びゃ": "bya", "びゅ": "byu", "びょ": "byo",
+            "ぴゃ": "pya", "ぴゅ": "pyu", "ぴょ": "pyo",
+            "ふぁ": "fa", "ふぃ": "fi", "ふぇ": "fe", "ふぉ": "fo",
+            "うぃ": "wi", "うぇ": "we", "うぉ": "wo",
+            "てぃ": "ti", "でぃ": "di", "とぅ": "tu", "どぅ": "du"
+        ]
+        let singles: [Character: String] = [
+            "あ": "a", "い": "i", "う": "u", "え": "e", "お": "o",
+            "か": "ka", "き": "ki", "く": "ku", "け": "ke", "こ": "ko",
+            "さ": "sa", "し": "shi", "す": "su", "せ": "se", "そ": "so",
+            "た": "ta", "ち": "chi", "つ": "tsu", "て": "te", "と": "to",
+            "な": "na", "に": "ni", "ぬ": "nu", "ね": "ne", "の": "no",
+            "は": "ha", "ひ": "hi", "ふ": "fu", "へ": "he", "ほ": "ho",
+            "ま": "ma", "み": "mi", "む": "mu", "め": "me", "も": "mo",
+            "や": "ya", "ゆ": "yu", "よ": "yo",
+            "ら": "ra", "り": "ri", "る": "ru", "れ": "re", "ろ": "ro",
+            "わ": "wa", "ゐ": "wi", "ゑ": "we", "を": "wo", "ん": "n",
+            "が": "ga", "ぎ": "gi", "ぐ": "gu", "げ": "ge", "ご": "go",
+            "ざ": "za", "じ": "ji", "ず": "zu", "ぜ": "ze", "ぞ": "zo",
+            "だ": "da", "ぢ": "ji", "づ": "zu", "で": "de", "ど": "do",
+            "ば": "ba", "び": "bi", "ぶ": "bu", "べ": "be", "ぼ": "bo",
+            "ぱ": "pa", "ぴ": "pi", "ぷ": "pu", "ぺ": "pe", "ぽ": "po",
+            "ぁ": "a", "ぃ": "i", "ぅ": "u", "ぇ": "e", "ぉ": "o",
+            "ゃ": "ya", "ゅ": "yu", "ょ": "yo", "ゎ": "wa"
+        ]
+        // Katakana reads as hiragana.
+        var kana = ""
+        for scalar in raw.unicodeScalars {
+            if (0x30A1...0x30F6).contains(scalar.value),
+               let shifted = UnicodeScalar(scalar.value - 0x60) {
+                kana.unicodeScalars.append(shifted)
+            } else {
+                kana.unicodeScalars.append(scalar)
+            }
+        }
+        var result = ""
+        var index = kana.startIndex
+        var doubleNext = false
+        while index < kana.endIndex {
+            let character = kana[index]
+            if character == "っ" {
+                doubleNext = true
+                index = kana.index(after: index)
+                continue
+            }
+            if character == "ー" {
+                // A long vowel: catalog romanisations
+                // write it either way, and the variant
+                // spellings below cover the readings.
+                if let last = result.last, "aiueo".contains(last) {
+                    result.append(last)
+                }
+                index = kana.index(after: index)
+                continue
+            }
+            let next = kana.index(after: index)
+            var reading: String?
+            if next < kana.endIndex,
+               let digraph = digraphs[String(kana[index...next])] {
+                reading = digraph
+                index = kana.index(after: next)
+            } else if let single = singles[character] {
+                reading = single
+                index = next
+            } else if character.isASCII
+                        || "、。・？！?!「」『』（）()[]【】〜~ー".contains(character)
+                        || character.isWhitespace {
+                if character.isASCII, character.isLetter {
+                    result.append(character)
+                }
+                index = next
+                continue
+            } else {
+                return ""
+            }
+            guard var syllable = reading else { return "" }
+            if doubleNext, let first = syllable.first,
+               !"aiueon".contains(first) {
+                syllable = String(first) + syllable
+            }
+            doubleNext = false
+            result += syllable
+        }
+        return LyricsClient.normalizedForMatch(result)
+    }
+
+    /// The spellings a catalog romanisation might
+    /// use for the same reading: ja/jya, shi/si,
+    /// long vowels written out or dropped.
+    private static func romanizationVariants(_ romaji: String) -> [String] {
+        let swaps = [("ja", "jya"), ("ju", "jyu"), ("jo", "jyo"),
+                     ("ji", "di"), ("zu", "du"), ("shi", "si"),
+                     ("chi", "ti"), ("tsu", "tu"), ("fu", "hu"),
+                     ("ou", "o"), ("oo", "o"), ("ei", "e"),
+                     ("aa", "a"), ("ii", "i"), ("uu", "u"),
+                     ("ee", "e")]
+        var variants: Set<String> = [romaji]
+        for (from, to) in swaps {
+            variants.insert(romaji.replacingOccurrences(of: from, with: to))
+            variants.insert(romaji.replacingOccurrences(of: to, with: from))
+        }
+        var combined = romaji
+        for (from, to) in swaps {
+            combined = combined.replacingOccurrences(of: from, with: to)
+        }
+        variants.insert(combined)
+        return Array(variants)
+    }
+
     /// The album-audio (ATV) version of the same
     /// song, from a song search. The old matching
     /// missed real counterparts several ways: the
@@ -688,9 +835,17 @@ final class InnertubeClient {
         // and search order alone picked a different
         // recording (the report).
         var confirmed: [(candidate: Track, order: Int)] = []
+        // Album audio whose catalog title is a
+        // localised (usually English) rendering of
+        // the song's name, so it can never pass the
+        // title gate below even though the search
+        // for the original title + artist surfaces
+        // it first. Kept apart and only used after
+        // every exact-title route has failed.
+        var localized: [(candidate: Track, strength: Int, order: Int)] = []
         var order = 0
         var checked = 0
-        for query in queries {
+        for (queryIndex, query) in queries.enumerated() {
             guard let candidates = try? await searchSongs(query: query) else { continue }
             // Album-art rows first: they are the album
             // versions, while video-still rows are MVs.
@@ -721,6 +876,11 @@ final class InnertubeClient {
                 return (albumRank, artRank, titleRank, lengthRank)
             }
             let ordered = candidates.sorted { preRank($0) < preRank($1) }
+            var resultIndexById: [String: Int] = [:]
+            for (index, candidate) in candidates.enumerated()
+            where resultIndexById[candidate.videoId] == nil {
+                resultIndexById[candidate.videoId] = index
+            }
             for candidate in ordered {
                 guard candidate.videoId != track.videoId,
                       candidate.videoId != excludedId,
@@ -747,16 +907,62 @@ final class InnertubeClient {
                         && abs(candidateTitle.count - title.count) <= 8
                         && (candidateTitle.contains(title)
                             || title.contains(candidateTitle)))
-                guard titleAgrees else { continue }
                 let candidateName = candidate.displayArtist.isEmpty ? candidate.artist : candidate.displayArtist
+                let candidateAlbum = LyricsClient.normalizedForMatch(
+                    Self.releaseBaseTitle(candidate.displayAlbum))
+                if !titleAgrees {
+                    // A localised catalog title: the
+                    // album version is listed under an
+                    // English rendering of the name
+                    // (often with the romanised original
+                    // riding after it), while the MV
+                    // keeps the original title, so the
+                    // two never compare equal and the
+                    // MV kept playing. The rescue is
+                    // narrow: first query only, the
+                    // artist must agree, the length
+                    // must agree, album art not a video
+                    // still, no variant or language
+                    // version the track itself is not,
+                    // and either the romanised original
+                    // title appears in the candidate's
+                    // title or album name, or the
+                    // candidate is the first result and
+                    // a self-titled single. It still
+                    // has to confirm as album audio
+                    // before it is taken.
+                    let candidateText = LyricsClient.normalizedForMatch(
+                        candidate.title + " " + candidate.displayAlbum)
+                    let romanized = Self.romanizedKanaTitle(cleanTitle)
+                    let romanizedMatch = romanized.count >= 6
+                        && Self.romanizationVariants(romanized)
+                            .contains { candidateText.contains($0) }
+                    let selfTitledSingle =
+                        resultIndexById[candidate.videoId] == 0
+                        && !candidateAlbum.isEmpty
+                        && candidateAlbum == candidateTitle
+                    if queryIndex == 0, lengthsAgree,
+                       artistMatches(candidateName),
+                       !candidate.thumbnailURLString.contains("ytimg.com"),
+                       !Self.carriesVariant(
+                           candidate.title + " " + candidate.displayAlbum,
+                           original: track.title + " " + track.displayAlbum),
+                       !Self.carriesLanguageVersion(
+                           candidate.title + " " + candidate.displayAlbum,
+                           original: track.title + " " + track.displayAlbum),
+                       romanizedMatch || selfTitledSingle {
+                        localized.append((candidate,
+                                          romanizedMatch ? 0 : 1,
+                                          resultIndexById[candidate.videoId] ?? Int.max))
+                    }
+                    continue
+                }
                 // The artist must agree, unless the
                 // candidate sits on the very album this
                 // track names -- then the album is the
                 // agreement, for tracks whose stored
                 // artist is a fragment that matches
                 // nothing.
-                let candidateAlbum = LyricsClient.normalizedForMatch(
-                    Self.releaseBaseTitle(candidate.displayAlbum))
                 // The album-name rescue also needs
                 // the exact title and a matching
                 // length: a same-titled song on a
@@ -846,6 +1052,16 @@ final class InnertubeClient {
         // own album page gave nothing.
         if let bestConfirmed {
             return bestConfirmed.candidate.videoId
+        }
+        // Localised-title album audio, confirmed the
+        // same way as every other substitute.
+        for entry in localized.sorted(by: {
+            ($0.strength, $0.order) < ($1.strength, $1.order)
+        }) {
+            if await musicVideoType(videoId: entry.candidate.videoId)
+                == "MUSIC_VIDEO_TYPE_ATV" {
+                return entry.candidate.videoId
+            }
         }
         // Nothing confirmed: play the track as it is
         // rather than guess at an unconfirmed row,

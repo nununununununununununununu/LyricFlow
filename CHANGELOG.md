@@ -1,5 +1,13 @@
 # Changelog
 
+## v17.31.3
+
+- ホームタブのアイコンをくっきりさせた。形・大きさ・位置は変えていない。今までは他のタブアイコンより低い解像度で描いていたため、並ぶと輪郭がぼやけて見えていた。今は他のタブアイコンと同じ解像度で描く。
+- アルバム音源が英語題で登録されている曲でも、MV音源から差し替えられるようにした。カタログ側の題名が英語表記（ローマ字の原題が添えられている場合を含む）だと元の題名と一致せず、差し替え先が見つからないままMV音源で再生されていた。今は、アーティストが一致し、長さが近く、アルバム音源と確認でき、ローマ字の原題が候補の題名やアルバム名に含まれる場合、または題名と同名のシングルが検索の先頭に来る場合に限って、その候補を採用する。韓国語版などの言語違いの別録音や、ライブ・リミックス等の別録音、同名の別曲は今まで通り除外し、確認できない候補は使わない。同期歌詞の動き、プレイヤーの配置、選択シート、プレイリスト作成は変えていない。
+
+- The home tab icon is sharper, with the same shape, size and position. It was drawn at a lower resolution than the other tab glyphs, so its edges looked soft beside them; it now renders at the same resolution as the rest.
+- Tracks whose album audio is catalogued under an English title now substitute away from the music-video edit. A localised catalog title never compared equal to the original name, so no substitute was found and the MV kept playing. The rescue is narrow: the artist must agree, the length must be close, the candidate must confirm as album audio, and either the romanised original title appears in the candidate's title or album name, or the candidate is a self-titled single at the top of the search. Language versions, live, remix and other variant recordings, and same-title songs by other artists stay excluded, and unconfirmed candidates are still never used. Synced-lyric motion, the player layout, the selection sheet and playlist creation are unchanged.
+
 ## v17.31.2
 
 - MV音源のまま再生される曲が残る問題を、経路全体で塞いだ。差し替え先はアルバム音源と確認できたものだけを採用し、種類が確認できない候補・アルバムページの行・別音源の候補は使わないようにした。以前の差し替えキャッシュは新しいキーで破棄して再解決する。候補の探索も広げ、曲検索の確認数を増やし、収録アルバムのページからも探し、フィーチャリング表記や短いアーティスト名、リリックビデオ等のタイトル表記でも一致できるようにした。同名の別曲やライブ・リミックス等の別録音は今まで通り除外する。先読み済みの音源はアルバム音源と確認できたときだけ使い、ダウンロード済みのコピーがMV音源の場合はアルバム音源を再生する。アルバム音源が見つからない曲は今まで通りそのまま再生し、理由をログに残す。同期歌詞の動き、プレイヤーの配置、選択シート、プレイリスト作成は変えていない。
