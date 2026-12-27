@@ -1947,7 +1947,14 @@ struct SyncedLyricsScroller: View, Equatable {
     /// and the chosen lines stay highlighted.
     /// Nil anchor means ordinary lyrics.
     @State private var selectionAnchor: Int? = nil
-    @State private var selectionEnd: Int? = nil
+    /// The chosen range's own bounds, kept apart
+    /// from the anchor the sheet opened on: the
+    /// range grows in both directions from where
+    /// it started, and either end can shrink
+    /// back, down to no lines at all while the
+    /// sheet stays open.
+    @State private var selectionLower: Int? = nil
+    @State private var selectionUpper: Int? = nil
     @State private var selectionPopupPresented: Bool = false
     @State private var cardSharePresented: Bool = false
     @State private var cardShareItem: LyricCardShareItem? = nil
@@ -2030,10 +2037,11 @@ struct SyncedLyricsScroller: View, Equatable {
     @Environment(\.openURL) private var openURL
 
     private var selectedRange: ClosedRange<Int>? {
-        guard let selectionAnchor, let selectionEnd,
-              lines.indices.contains(selectionAnchor),
-              lines.indices.contains(selectionEnd) else { return nil }
-        return min(selectionAnchor, selectionEnd)...max(selectionAnchor, selectionEnd)
+        guard let selectionLower, let selectionUpper,
+              lines.indices.contains(selectionLower),
+              lines.indices.contains(selectionUpper),
+              selectionLower <= selectionUpper else { return nil }
+        return selectionLower...selectionUpper
     }
 
     private var selectedTexts: [String] {
@@ -2045,25 +2053,42 @@ struct SyncedLyricsScroller: View, Equatable {
     }
 
     private func beginSelection(at lineIndex: Int) {
+        // The haptic lands the moment the press is
+        // recognised, before any state or sheet
+        // work, so the gesture answers at once.
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         settleTask?.cancel()
         interacting = true
         var transaction = Transaction()
         transaction.disablesAnimations = true
         withTransaction(transaction) {
             selectionAnchor = lineIndex
-            selectionEnd = lineIndex
+            selectionLower = lineIndex
+            selectionUpper = lineIndex
         }
         selectionPopupPresented = true
-        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
     }
 
+    /// One tap on a line while selecting. The
+    /// range is a pair of bounds, not an anchor
+    /// and a moving end, so it grows in both
+    /// directions: a tap above the range pulls
+    /// the top up to that line, a tap below
+    /// pulls the bottom down, and neither side
+    /// is given up for the other. Tapping the
+    /// top or bottom chosen line shrinks the
+    /// range from that end; tapping the only
+    /// chosen line clears the range entirely
+    /// (the sheet stays open with nothing
+    /// chosen, and the next tap starts a new
+    /// range there). Tapping a chosen line in
+    /// the middle deselects it and the nearer
+    /// side, keeping the larger part. Twelve
+    /// lines is already a tall card, so growth
+    /// stops at twelve.
     private func extendSelection(to lineIndex: Int) {
-        guard let selectionAnchor else { return }
-        // Twelve lines is already a tall card;
-        // the far end stops there instead of
-        // letting the card grow without bound.
-        let clamped = min(max(lineIndex, selectionAnchor - 11),
-                          selectionAnchor + 11)
+        guard selectionAnchor != nil,
+              lines.indices.contains(lineIndex) else { return }
         // The range change itself is never animated:
         // an implicit animation inherited from the
         // surrounding view interpolated the rows'
@@ -2074,15 +2099,79 @@ struct SyncedLyricsScroller: View, Equatable {
         var transaction = Transaction()
         transaction.disablesAnimations = true
         withTransaction(transaction) {
-            selectionEnd = min(max(clamped, 0), max(lines.count - 1, 0))
+            guard let lower = selectionLower,
+                  let upper = selectionUpper else {
+                selectionLower = lineIndex
+                selectionUpper = lineIndex
+                return
+            }
+            if lineIndex < lower {
+                selectionLower = max(lineIndex, upper - 11)
+            } else if lineIndex > upper {
+                selectionUpper = min(lineIndex, lower + 11)
+            } else if lower == upper {
+                selectionLower = nil
+                selectionUpper = nil
+            } else if lineIndex == lower {
+                selectionLower = nextChosenLine(after: lower,
+                                                upTo: upper)
+            } else if lineIndex == upper {
+                selectionUpper = previousChosenLine(before: upper,
+                                                    downTo: lower)
+            } else if lineIndex - lower <= upper - lineIndex {
+                selectionLower = nextChosenLine(after: lineIndex,
+                                                upTo: upper)
+            } else {
+                selectionUpper = previousChosenLine(before: lineIndex,
+                                                    downTo: lower)
+            }
+            if let newLower = selectionLower,
+               let newUpper = selectionUpper,
+               newLower > newUpper {
+                selectionLower = nil
+                selectionUpper = nil
+            }
         }
         interacting = true
+    }
+
+    /// The next line with text after `index`,
+    /// not past `limit`: shrinking an end steps
+    /// over blank lines, which have no row to
+    /// tap, so the new end is a visible row.
+    private func nextChosenLine(after index: Int,
+                                upTo limit: Int) -> Int? {
+        var candidate = index + 1
+        while candidate <= limit {
+            if !lines[candidate].text
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+                .isEmpty {
+                return candidate
+            }
+            candidate += 1
+        }
+        return nil
+    }
+
+    private func previousChosenLine(before index: Int,
+                                    downTo limit: Int) -> Int? {
+        var candidate = index - 1
+        while candidate >= limit {
+            if !lines[candidate].text
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+                .isEmpty {
+                return candidate
+            }
+            candidate -= 1
+        }
+        return nil
     }
 
     private func cancelSelection() {
         selectionPopupPresented = false
         selectionAnchor = nil
-        selectionEnd = nil
+        selectionLower = nil
+        selectionUpper = nil
         endInteractionNow()
     }
 
@@ -3196,7 +3285,15 @@ struct SyncedLyricsScroller: View, Equatable {
                             // to tap for the controls
                             // without jumping.
                         })
-                    .onLongPressGesture(minimumDuration: 0.45) {
+                    .onLongPressGesture(
+                        minimumDuration: 0.30,
+                        maximumDistance: 10,
+                        pressing: { pressing in
+                            if pressing {
+                                UIImpactFeedbackGenerator(
+                                    style: .medium).prepare()
+                            }
+                        }) {
                         beginSelection(at: lineIndex)
                     }
             } else if item.isCredits {
@@ -3608,7 +3705,8 @@ struct SyncedLyricsScroller: View, Equatable {
         .onChange(of: selectionPopupPresented) { _, presented in
             if !presented, selectionAnchor != nil {
                 selectionAnchor = nil
-                selectionEnd = nil
+                selectionLower = nil
+                selectionUpper = nil
                 endInteractionNow()
             }
         }

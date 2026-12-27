@@ -1,5 +1,13 @@
 # Changelog
 
+## v17.33.0
+
+- 歌詞カードの行選択で、選択範囲が上下どちらにも広げられるようになった。今までは上へ広げた後に下の行を押すと、上の選択が外れて下だけの範囲になっていた。今は範囲の上端と下端を別々に持つので、上を押せば上へ、下を押せば下へ広がり、反対側はそのまま残る。選択中の一番上か一番下の行を押すと、その端から1行ずつ選択が外れる。真ん中の行を押すと、その行と近い側が外れて、大きい側が残る。1行だけ選択しているときにその行を押すと選択がすべて外れ、次に押した行から選び直せる。選択が0行の間は歌詞カードのボタンは押せない。選べるのは今までどおり最大12行で、行数と文字数の表示も範囲に合わせて変わる。
+- 歌詞の長押しが反応するまでの時間を短くした。長押しの判定を0.45秒から0.30秒にし、触れた時点で触覚フィードバックの準備をして、判定した瞬間に振動と選択画面が出るようにした。指を動かせばスクロールになり、短く押せば今までどおりその行へ飛ぶので、誤って選択画面が開くことはない。
+
+- Lyric-card line selection now grows in both directions. Extending upward and then tapping a line below used to drop the upper part and keep only the lower range; the range now keeps its top and bottom bounds separately, so a tap above pulls the top up, a tap below pulls the bottom down, and the other side stays. Tapping the topmost or bottommost chosen line deselects from that end one line at a time. Tapping a chosen line in the middle deselects it and the nearer side, keeping the larger part. Tapping the only chosen line clears the selection, and the next tap starts choosing again from there; with nothing chosen the lyric-card button is disabled. The twelve-line maximum and the line/character counts follow the range as before.
+- Long-pressing a lyric line answers sooner: recognition is 0.30 seconds instead of 0.45, the haptic is prepared on touch-down, and the vibration and selection sheet land the moment the press is recognised. Moving the finger still scrolls and a short tap still seeks to the line, so the sheet does not open by accident.
+
 ## v17.32.9
 
 - 歌詞カードとそのプレビューの背景が、歌詞モードよりずっと暗く出る問題を直した。カード側に重ねていた黒いスクリムと全面の黒が歌詞モードより濃く、プレビュー画面にもさらに黒が重なっていたため、明るい背景の曲でもほぼ黒になっていた。今はスクリムも全面の黒も歌詞モードと同じ値で、プレビュー画面は歌詞モードの背景そのものの上にカードが乗る。背景のスタイルも実際に表示しているものにそろえたので、ハイブリッドではハイブリッドの色、ANTENNAのジャケ写では明るさ12%の現行色、単色のジャケ写ではその色の続きになる。明るさと彩度の設定もそのまま効く。ジャケ写の列は歌詞の列より濃いまま、カードの大きさや保存・共有の流れは変えていない。長押しの選択画面で選んだ行の背景も、同じ明るさで表示される。
