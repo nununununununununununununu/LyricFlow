@@ -1,5 +1,13 @@
 # Changelog
 
+## v17.32.7
+
+- ローカル曲の手動同期歌詞で、時刻付けの途中で間違えても上までスクロールせずに巻き戻せるようにした。画面下に固定のバーを出し、再生・一時停止、現在時刻、「10秒戻る」「5秒戻る」「直前の行に戻る」をいつでも押せる。「直前の行に戻る」は、直前に時刻を付けた行や文節の開始の2秒前まで戻り、その行が見える位置までスクロールする。巻き戻しても付けた時刻は消えず、もう一度タップすれば付け直せる。再生中でも一時停止中でも使える。
+- 再生の欄に「文節をすべて展開」を追加した。押すと全行の文節の欄が一度に開き、もう一度押すとすべて閉じる。行ごとに「文節の時刻を設定」を開く手間がなくなる。付けた時刻や区切りは変わらない。
+
+- Hand-timing synced lyrics for a local track no longer means scrolling back to the top to rewind after a mistimed stamp. A bar pinned under the list keeps play/pause, the current time, "10秒戻る", "5秒戻る" and "直前の行に戻る" reachable anywhere in the list. The last one seeks to two seconds before the most recently stamped line or phrase and scrolls that row into view. Rewinding never clears a stamp; tapping again re-stamps as before, and the controls work while playing or paused.
+- The playback section gains "文節をすべて展開": one press opens every line's phrase section at once, and pressing again closes them all, instead of opening "文節の時刻を設定" line by line. Stamps and splits are unchanged.
+
 ## v17.32.6
 
 - ローカル曲の手動同期歌詞で、行ごとに終了時刻を付けられるようにした。各行の右側の「終了」を、歌い終わる瞬間にタップするとその時刻が付く。再生の欄の「今の行に終了時刻を付ける」でも付けられて、0.1秒ずつの調整と削除もできる。終了時刻を付けた行は、ハイライトが次の行まで伸びずにそこで完了する。文節の時刻を付けた行でも同じで、最後の文節の後ろに終了時刻が来るよう保たれる。次の行が終了時刻より先に始まる場合は、次の行の開始で切り替わる。終了時刻を付けていない行は今までどおり次の行まで光る。終了時刻は歌詞と一緒に保存され、バックアップにも含まれる。

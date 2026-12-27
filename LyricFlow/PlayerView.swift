@@ -4142,6 +4142,10 @@ struct LocalLyricsSetupView: View {
     @State private var seekDrag: Double?
     @State private var confirmClear = false
     @State private var expandedPhraseRows: Set<UUID> = []
+    /// The most recent stamp made in this session,
+    /// so the rewind bar can jump back to just
+    /// before it for a re-stamp after a mistake.
+    @State private var lastStamp: (rowID: UUID, time: Double)?
 
     init(track: Track) {
         self.track = track
@@ -4201,6 +4205,7 @@ struct LocalLyricsSetupView: View {
 
     var body: some View {
         NavigationStack {
+            ScrollViewReader { proxy in
             List {
                 Section {
                     VStack(alignment: .leading, spacing: 2) {
@@ -4290,10 +4295,19 @@ struct LocalLyricsSetupView: View {
                                           queue: [track])
                         }
                     }
+                    Button {
+                        toggleAllPhraseRows()
+                    } label: {
+                        Label(allPhraseRowsExpanded
+                              ? "文節をすべて閉じる"
+                              : "文節をすべて展開",
+                              systemImage: "text.word.spacing")
+                    }
+                    .disabled(!rows.contains { !$0.isInterlude })
                 } header: {
                     Text("再生しながら時刻を付ける")
                 } footer: {
-                    Text("曲を再生しながら、歌い始める瞬間に行の時刻をタップしてください。付け直しも同じタップでできます。文節ごとの時刻は、各行の「文節の時刻を設定」から付けられます。行の右側の時刻は終了時刻で、歌い終わる瞬間にタップすると、ハイライトがそこで完了します。付けていない行は次の行まで光ります。間奏のところでは「間奏を入れる」を押してください。間奏は3点ドットで表示されます。")
+                    Text("曲を再生しながら、歌い始める瞬間に行の時刻をタップしてください。付け直しも同じタップでできます。文節ごとの時刻は、各行の「文節の時刻を設定」から付けられます。行の右側の時刻は終了時刻で、歌い終わる瞬間にタップすると、ハイライトがそこで完了します。付けていない行は次の行まで光ります。間奏のところでは「間奏を入れる」を押してください。間奏は3点ドットで表示されます。間違えたときは、画面下のバーから10秒・5秒戻ったり、直前に時刻を付けた行の少し前まで戻ったりできます。")
                 }
                 Section {
                     if rows.isEmpty {
@@ -4409,6 +4423,7 @@ struct LocalLyricsSetupView: View {
                             phraseControls($row)
                         }
                         }
+                        .id(row.id)
                     }
                     .onDelete { rows.remove(atOffsets: $0) }
                     Button {
@@ -4438,6 +4453,12 @@ struct LocalLyricsSetupView: View {
                         }
                     }
                 }
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if isCurrent {
+                    rewindBar(proxy)
+                }
+            }
             }
             .navigationTitle("同期歌詞を設定")
             .navigationBarTitleDisplayMode(.inline)
@@ -4501,6 +4522,135 @@ struct LocalLyricsSetupView: View {
             where: { $0.id == id }) else { return }
         rows.insert(Row(text: "", start: nil, partSide: nil),
                     at: index)
+    }
+
+    /// Rewind controls pinned under the list, so
+    /// a mistimed stamp can be redone without
+    /// scrolling back to the playback section at
+    /// the top. Seeking never clears a stamp;
+    /// stamping again after rewinding overwrites
+    /// the time as usual.
+    @ViewBuilder
+    private func rewindBar(
+        _ proxy: ScrollViewProxy) -> some View {
+        VStack(spacing: 0) {
+            Divider()
+            HStack(spacing: 18) {
+                Button {
+                    player.togglePlayPause()
+                } label: {
+                    Image(systemName: player.isPlaying
+                          ? "pause.fill" : "play.fill")
+                        .font(.title3)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(player.isPlaying
+                                    ? "一時停止" : "再生")
+                TimelineView(.periodic(from: .now,
+                                       by: 0.2)) { _ in
+                    Text(timeText(player.currentTime))
+                        .monospacedDigit()
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button {
+                    rewind(by: 10)
+                } label: {
+                    Label("10秒戻る",
+                          systemImage: "gobackward.10")
+                        .font(.subheadline)
+                }
+                .buttonStyle(.plain)
+                Button {
+                    rewind(by: 5)
+                } label: {
+                    Label("5秒戻る",
+                          systemImage: "gobackward.5")
+                        .font(.subheadline)
+                }
+                .buttonStyle(.plain)
+                Button {
+                    rewindToPreviousStamp(proxy)
+                } label: {
+                    Label("直前の行に戻る",
+                          systemImage: "arrow.uturn.backward")
+                        .font(.subheadline)
+                }
+                .buttonStyle(.plain)
+                .disabled(previousStampTarget == nil)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .background(.bar)
+        }
+    }
+
+    private func rewind(by seconds: Double) {
+        guard isCurrent else { return }
+        player.seek(to: max(0, player.livePlaybackTime()
+                            - seconds))
+    }
+
+    /// Where "直前の行に戻る" lands: just before
+    /// the most recently stamped line or phrase,
+    /// or, before anything is stamped this
+    /// session, just before the latest stamped
+    /// start at or before the playhead.
+    private var previousStampTarget:
+        (rowID: UUID, time: Double)? {
+        if let lastStamp,
+           rows.contains(where: { $0.id == lastStamp.rowID }) {
+            return lastStamp
+        }
+        let now = player.livePlaybackTime()
+        var best: (rowID: UUID, time: Double)?
+        for row in rows {
+            var starts: [Double] = []
+            if let start = row.start { starts.append(start) }
+            starts += row.phrases.compactMap(\.start)
+            for start in starts where start <= now {
+                if best == nil || start > best!.time {
+                    best = (row.id, start)
+                }
+            }
+        }
+        return best
+    }
+
+    private func rewindToPreviousStamp(
+        _ proxy: ScrollViewProxy) {
+        guard isCurrent,
+              let target = previousStampTarget else { return }
+        player.seek(to: max(0, target.time - 2))
+        withAnimation {
+            proxy.scrollTo(target.rowID, anchor: .center)
+        }
+    }
+
+    private func noteStamp(rowID: UUID, time: Double) {
+        lastStamp = (rowID, time)
+    }
+
+    private var allPhraseRowsExpanded: Bool {
+        let lyricRows = rows.filter { !$0.isInterlude }
+        return !lyricRows.isEmpty && lyricRows.allSatisfy {
+            expandedPhraseRows.contains($0.id)
+        }
+    }
+
+    /// Opens every line's phrase section at once
+    /// (or closes them all when every one is
+    /// already open), so phrase stamping does not
+    /// need each row opened by hand. Stamps and
+    /// splits are untouched.
+    private func toggleAllPhraseRows() {
+        if allPhraseRowsExpanded {
+            expandedPhraseRows = []
+        } else {
+            expandedPhraseRows = Set(
+                rows.filter { !$0.isInterlude }.map(\.id))
+        }
     }
 
     private var hasUnstampedPhrase: Bool {
@@ -4725,6 +4875,9 @@ struct LocalLyricsSetupView: View {
               !rows[index].isInterlude else { return }
         rows[index].end = max(player.livePlaybackTime(),
                               endFloor(rows[index]) + 0.1)
+        if let start = rows[index].start {
+            noteStamp(rowID: rows[index].id, time: start)
+        }
     }
 
     private var hasCurrentLine: Bool {
@@ -4749,6 +4902,9 @@ struct LocalLyricsSetupView: View {
             (rows[$0].start ?? 0) < (rows[$1].start ?? 0)
         }) else { return }
         rows[index].end = max(now, endFloor(rows[index]) + 0.1)
+        if let start = rows[index].start {
+            noteStamp(rowID: rows[index].id, time: start)
+        }
     }
 
     private func nudgeEnd(_ id: UUID, by delta: Double) {
@@ -4775,6 +4931,7 @@ struct LocalLyricsSetupView: View {
             rows[rowIndex].start = now
             rows[rowIndex].phrases[0].start = now
             normalizeEnd(rowIndex)
+            noteStamp(rowID: rows[rowIndex].id, time: now)
             return
         }
         if rows[rowIndex].start == nil {
@@ -4803,6 +4960,8 @@ struct LocalLyricsSetupView: View {
         rows[rowIndex].phrases[index].start =
             max(stamped, 0)
         normalizeEnd(rowIndex)
+        noteStamp(rowID: rows[rowIndex].id,
+                  time: max(stamped, 0))
     }
 
     private func stampNextPhrase(in id: UUID? = nil) {
@@ -4860,6 +5019,9 @@ struct LocalLyricsSetupView: View {
             rows[index].phrases[0].start = rows[index].start
         }
         normalizeEnd(index)
+        if let start = rows[index].start {
+            noteStamp(rowID: rows[index].id, time: start)
+        }
     }
 
     private func stampNext() {
@@ -4872,6 +5034,9 @@ struct LocalLyricsSetupView: View {
             rows[index].phrases[0].start = rows[index].start
         }
         normalizeEnd(index)
+        if let start = rows[index].start {
+            noteStamp(rowID: rows[index].id, time: start)
+        }
     }
 
     /// Puts an interlude row in: stamped with the
@@ -4898,9 +5063,10 @@ struct LocalLyricsSetupView: View {
                 break
             }
         }
-        rows.insert(Row(text: "", start: now,
-                        partSide: nil, isInterlude: true),
-                    at: index)
+        let interlude = Row(text: "", start: now,
+                            partSide: nil, isInterlude: true)
+        rows.insert(interlude, at: index)
+        noteStamp(rowID: interlude.id, time: now)
     }
 
     private func nudge(_ id: UUID, by delta: Double) {
