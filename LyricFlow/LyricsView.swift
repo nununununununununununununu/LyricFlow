@@ -1781,6 +1781,24 @@ struct SyncedLyricsScroller: View, Equatable {
         endInteractionNow()
     }
 
+    private var selectionFillColor: Color {
+        var red: CGFloat = 0
+        var green: CGFloat = 0
+        var blue: CGFloat = 0
+        var alpha: CGFloat = 0
+        guard player.dominantColor.getRed(&red, green: &green,
+                                          blue: &blue, alpha: &alpha) else {
+            return Color(uiColor: player.dominantColor)
+        }
+        let luminance = 0.2126 * red + 0.7152 * green + 0.0722 * blue
+        guard luminance > 0.60 else {
+            return Color(red: red, green: green, blue: blue)
+        }
+        let scale = 0.50 / luminance
+        return Color(red: red * scale, green: green * scale,
+                     blue: blue * scale)
+    }
+
     /// The selection screen a long press opens:
     /// the jacket and the selection count at the
     /// top, every line as a rounded card with the
@@ -1790,74 +1808,80 @@ struct SyncedLyricsScroller: View, Equatable {
     /// sheet as the rendered card image.
     @ViewBuilder
     private var selectionPopup: some View {
-        VStack(spacing: 0) {
+        GeometryReader { geo in
+            let compact = geo.size.height < 560
+            let inset: CGFloat = geo.size.width < 360 ? 20 : 28
+            let headerHeight: CGFloat = 60 + (compact ? 24 : 48)
+            let bottomHeight: CGFloat = (compact ? 10 : 16) + 50
+                + (compact ? 14 : 20) + 85 + (compact ? 10 : 18)
+                + (compact ? 8 : 24)
+            let listHeight = min(268, max(72, geo.size.height
+                                          - headerHeight - bottomHeight))
+            VStack(spacing: 0) {
                 HStack(spacing: 12) {
                     AsyncImage(url: cardArtworkURL) { image in
                         image.resizable().scaledToFill()
                     } placeholder: {
                         Color.gray.opacity(0.25)
                     }
-                    .frame(width: 48, height: 48)
-                    .clipShape(RoundedRectangle(cornerRadius: 10))
-                    VStack(alignment: .leading, spacing: 3) {
+                    .frame(width: 60, height: 60)
+                    .clipShape(RoundedRectangle(cornerRadius: 13))
+                    VStack(alignment: .leading, spacing: 2) {
                         Text("\(selectedTexts.count)行選択済み")
-                            .font(.system(size: 16, weight: .semibold))
+                            .font(.system(size: 14, weight: .semibold))
                             .foregroundStyle(.black)
                         Text("\(selectedTexts.joined().count) / 149 文字")
-                            .font(.system(size: 14))
+                            .font(.system(size: 12))
                             .foregroundStyle(.gray)
                     }
                     Spacer()
                     Button { cancelSelection() } label: {
                         Image(systemName: "xmark")
-                            .font(.system(size: 16, weight: .semibold))
+                            .font(.system(size: 17, weight: .semibold))
                             .foregroundStyle(.black)
-                            .frame(width: 40, height: 40)
+                            .frame(width: 44, height: 44)
                             .background(Color.gray.opacity(0.12), in: Circle())
                     }
                     .accessibilityLabel("閉じる")
                 }
-                .padding(.horizontal, 20)
-                .padding(.top, 10)
-                .padding(.bottom, 10)
+                .padding(.horizontal, inset)
+                .padding(.top, compact ? 12 : 24)
+                .padding(.bottom, compact ? 12 : 24)
                 ScrollViewReader { popupProxy in
                     ScrollView(.vertical, showsIndicators: false) {
-                        VStack(alignment: .leading, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 10) {
                             ForEach(lines.indices, id: \.self) { index in
                                 let text = lines[index].text
                                     .trimmingCharacters(in: .whitespacesAndNewlines)
                                 if !text.isEmpty {
                                     let chosen = selectedRange?.contains(index) ?? false
                                     Text(text)
-                                        .font(.system(size: 24, weight: .semibold))
-                                        .foregroundStyle(chosen ? .white : Color.black.opacity(0.78))
+                                        .font(.system(size: 16, weight: .semibold))
+                                        .foregroundStyle(chosen ? .white : Color.black.opacity(0.82))
                                         .frame(maxWidth: .infinity, alignment: .leading)
-                                        .padding(.horizontal, 20)
-                                        .padding(.vertical, 30)
+                                        .padding(.horizontal, 16)
+                                        .padding(.vertical, 10)
                                         .background {
                                             if chosen {
-                                                RoundedRectangle(cornerRadius: 18)
-                                                    .fill(LinearGradient(
-                                                        colors: [Color(uiColor: player.dominantColor),
-                                                                 Color.gray.opacity(0.75)],
-                                                        startPoint: .leading,
-                                                        endPoint: .trailing))
+                                                RoundedRectangle(cornerRadius: 13)
+                                                    .fill(selectionFillColor)
                                             } else {
-                                                RoundedRectangle(cornerRadius: 18)
+                                                RoundedRectangle(cornerRadius: 13)
                                                     .fill(Color.white)
-                                                    .shadow(color: .black.opacity(0.08),
-                                                            radius: 10, y: 3)
+                                                    .shadow(color: .black.opacity(0.06),
+                                                            radius: 6, y: 2)
                                             }
                                         }
-                                        .contentShape(RoundedRectangle(cornerRadius: 18))
+                                        .contentShape(RoundedRectangle(cornerRadius: 13))
                                         .onTapGesture { extendSelection(to: index) }
                                         .id(index)
                                 }
                             }
                         }
-                        .padding(.horizontal, 20)
-                        .padding(.vertical, 6)
+                        .padding(.horizontal, inset)
+                        .padding(.vertical, 4)
                     }
+                    .frame(height: listHeight)
                     .onAppear {
                         if let selectionAnchor {
                             popupProxy.scrollTo(selectionAnchor, anchor: .center)
@@ -1876,17 +1900,14 @@ struct SyncedLyricsScroller: View, Equatable {
                         }
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 44)
+                        .frame(height: 50)
                         .background(Color(red: 0.05, green: 0.45, blue: 1.0),
                                     in: RoundedRectangle(cornerRadius: 13))
                     }
                     .disabled(selectedTexts.isEmpty)
-                    .padding(.horizontal, 20)
-                    .padding(.top, 10)
-                    Divider()
-                        .padding(.horizontal, 20)
-                        .padding(.vertical, 9)
-                    HStack(alignment: .top, spacing: 26) {
+                    .padding(.horizontal, inset)
+                    .padding(.top, compact ? 10 : 16)
+                    HStack(alignment: .top, spacing: 28) {
                         circleAction(label: "曲を共有",
                                      symbol: "square.and.arrow.up") {
                             trackSharePresented = true
@@ -1897,15 +1918,19 @@ struct SyncedLyricsScroller: View, Equatable {
                         }
                         Spacer(minLength: 0)
                     }
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, 14)
+                    .padding(.horizontal, inset)
+                    .padding(.top, compact ? 14 : 20)
+                    .padding(.bottom, compact ? 10 : 18)
                 }
-                .background(Color.white)
+                Spacer(minLength: compact ? 8 : 24)
             }
-            .background(Color(red: 0.97, green: 0.97, blue: 0.97))
-            .presentationDetents([.large])
-            .presentationDragIndicator(.visible)
-            .presentationCornerRadius(32)
+            .frame(width: geo.size.width, height: geo.size.height,
+                   alignment: .top)
+        }
+        .background(Color(red: 0.97, green: 0.97, blue: 0.97))
+        .presentationDetents([.large])
+        .presentationDragIndicator(.hidden)
+        .presentationCornerRadius(32)
         .task(id: cardArtworkURL) {
             guard let cardArtworkURL,
                   cardArtworkLoadedURL != cardArtworkURL,
@@ -2127,16 +2152,17 @@ struct SyncedLyricsScroller: View, Equatable {
     private func circleAction(label: String, symbol: String,
                               action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            VStack(spacing: 5) {
+            VStack(spacing: 6) {
                 Image(systemName: symbol)
-                    .font(.system(size: 19, weight: .medium))
+                    .font(.system(size: 24, weight: .medium))
                     .foregroundStyle(.black)
-                    .frame(width: 48, height: 48)
-                    .background(Color.gray.opacity(0.14), in: Circle())
+                    .frame(width: 64, height: 64)
+                    .background(Color.gray.opacity(0.12), in: Circle())
                 Text(label)
                     .font(.system(size: 12))
                     .foregroundStyle(.black)
             }
+            .frame(width: 64)
         }
     }
 

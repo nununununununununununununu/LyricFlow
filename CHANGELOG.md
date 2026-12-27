@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.30.8
+
+- 歌詞の長押し選択シートの見た目をApple Musicの歌詞選択画面に合わせた。左右の余白、ジャケ写と選択数・文字数の大きさ、閉じるボタンをそろえ、歌詞行は16ptで1行あたりの高さを詰めて、5行と次の行が少しだけ見える形にした。選択中の行は灰色へのグラデーションをやめてジャケ写の色一色で塗り、明るい色のときは色味を保ったまま少し暗くして白文字が読めるようにした。下の「歌詞カードを共有」と丸いボタンも同じ左右の余白にそろえて大きくし、ボタンの下には余白を残した。画面が低いときは一覧の高さと余白が縮んで、下のボタンが隠れない。選択の仕組み、最大12行、文字数表示、プレビュー・保存・共有の流れ、歌詞カードの背景は変えていない。
+
+- The long-press lyrics selection sheet now matches Apple Music's lyrics selection screen. The side margins, the jacket with the selection and character counts, and the close button follow the same proportions, and the lyric lines are 16pt in tighter rows so about five lines and a glimpse of the next are visible. A selected line is filled with the jacket's colour alone instead of fading to grey, darkened a little in the same hue when that colour is light so the white text stays readable. The share button and the round actions below share the same side margins and are larger, with blank space left beneath them; on shorter screens the list and spacing shrink so the actions stay visible. Selection, the twelve-line limit, the character count, the preview, save and share flow, and the lyric card background are unchanged.
+
 ## v17.30.7
 
 - 歌詞カードの背景を現行色ハイブリッド背景そのものにした。今までは色の池を図形で近似して描いていたため、ぼかしとうねる模様と素材の処理が抜けて、歌詞モードより暗く青く出ていた。今は歌詞モードの背景と同じ描画を静止画として取り出し、その上に歌詞モードと同じ覆い・明るさ・彩度・暗さを重ねるので、プレビュー・保存・共有の全部で歌詞モードと色も明るさもそろう。プレビューのシートの背景も現行色ハイブリッドにした。カードの透け感、選択画面の大きさ、曲名・アーティスト名・ジャケ写は変えていない。
