@@ -6323,11 +6323,10 @@ struct PlayerBackgroundView: View {
     /// lyrics mode -- the page wants the generated
     /// pattern itself full-bleed behind the header,
     /// the way Apple Music's album page spreads the
-    /// jacket's colours over the whole screen even
-    /// when the album has no motion artwork (the
-    /// request, 2026-12-23). Only the pools (or the
-    /// blurred-artwork fallback) show; colours, style
-    /// choice and brightness still follow the
+    /// when the album has no motion artwork. Only
+    /// the pools (or the blurred-artwork fallback)
+    /// show; colours and brightness follow the
+    /// normal-mode settings.
     /// normal-mode settings.
     var pageBackground: Bool = false
     /// Whether the album page is in its light theme
@@ -6335,12 +6334,9 @@ struct PlayerBackgroundView: View {
     /// stays light enough for that text instead of
     /// the dark treatment white text needs.
     var pageLight: Bool = false
-    /// Forces one background style whatever the
-    /// mode setting says. The lyric-card preview
-    /// sits on the current-colours hybrid, the
-    /// same background the card picture itself
-    /// carries, so the sheet and the card read
-    /// as one surface.
+    /// Forces one background style instead of
+    /// the fixed per-mode style. No caller sets
+    /// it today.
     var styleOverride: String? = nil
     /// Forces the background brightness whatever
     /// the mode setting says, for surfaces that
@@ -6351,16 +6347,16 @@ struct PlayerBackgroundView: View {
     @AppStorage("bgBrightnessLyrics") private var bgBrightnessLyrics: Double = 0
     @AppStorage("bgBrightnessNormal") private var bgBrightnessNormal: Double = 0
     @AppStorage("bgSaturation") private var bgSaturation: Double = 1
-    /// Background style per mode: "current" (the pool /
-    /// gradient background), "lyricify" (modern),
-    /// "lyricifyClassic", "hybrid" (mesh warp over
-    /// scattered pools), "currentHybrid" (the
-    /// current background's colours in the hybrid
-    /// pattern), or "amll" (the artwork itself
-    /// warped by a drifting mesh). Both default to
-    /// current.
-    @AppStorage("bgStyleLyrics") private var bgStyleLyrics = "current"
-    @AppStorage("bgStyleNormal") private var bgStyleNormal = "current"
+    /// Background style is fixed per mode: lyrics
+    /// mode uses "hybrid" (mesh warp over scattered
+    /// pools), normal mode uses "auto" (colourful,
+    /// high-contrast covers keep the current pool
+    /// background, everything else uses hybrid).
+    /// Values saved by older versions under the old
+    /// style keys are not read.
+    private var fixedStyle: String {
+        softened ? "auto" : "hybrid"
+    }
     @AppStorage("bgLyricifyPulse") private var bgLyricifyPulse = false
     /// "auto" measures the cover: a colourful,
     /// high-contrast cover keeps the current
@@ -6376,13 +6372,10 @@ struct PlayerBackgroundView: View {
     /// +12% brightness: its many hues average
     /// into brown and pink in the hybrid's
     /// sampled pools. Every other jacket keeps
-    /// the hybrid exactly as selected,
-    /// brightness setting included, and no
-    /// other style is affected.
+    /// the hybrid, brightness setting included.
     private var antennaHybridOverride: Bool {
         !pageBackground
-            && (styleOverride
-                ?? (softened ? bgStyleNormal : bgStyleLyrics)) == "hybrid"
+            && (styleOverride ?? fixedStyle) == "hybrid"
             && Track.isAntennaJacket(album: albumName,
                                      artist: artistName)
             && !palette.isEmpty
@@ -6391,13 +6384,11 @@ struct PlayerBackgroundView: View {
     private var lyricifyVariant: LyricifyBackgroundVariant? {
         // The album page background is the generated
         // colour pools alone (no extended background), so no
-        // artwork-warping style runs there whatever
-        // the normal-mode style setting says. Tall
+        // artwork-warping style runs there. Tall
         // artwork and motion albums still show that
         // artwork over these pools, as before.
         if pageBackground { return nil }
-        switch styleOverride
-            ?? (softened ? bgStyleNormal : bgStyleLyrics) {
+        switch styleOverride ?? fixedStyle {
         case "lyricify": return .modern
         case "lyricifyClassic": return .classic
         case "hybrid":

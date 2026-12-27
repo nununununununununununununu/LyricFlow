@@ -10,8 +10,6 @@ struct SettingsView: View {
     @AppStorage("bgBrightnessLyrics") private var bgBrightnessLyrics: Double = 0
     @AppStorage("bgBrightnessNormal") private var bgBrightnessNormal: Double = 0
     @AppStorage("bgSaturation") private var bgSaturation: Double = 1
-    @AppStorage("bgStyleLyrics") private var bgStyleLyrics = "current"
-    @AppStorage("bgStyleNormal") private var bgStyleNormal = "current"
     @AppStorage("bgLyricifyPulse") private var bgLyricifyPulse = false
     @AppStorage("motionArtwork") private var motionArtwork = "wifi"
     @AppStorage("spatialAudio") private var spatialAudio = false
@@ -130,24 +128,6 @@ struct SettingsView: View {
                     Text("常に分ける").tag("always")
                     Text("分けない").tag("never")
                 }
-                Picker("背景（歌詞モード）", selection: $bgStyleLyrics) {
-                    Text("今の背景").tag("current")
-                    Text("Lyricify現行").tag("lyricify")
-                    Text("Lyricify Classic").tag("lyricifyClassic")
-                    Text("ハイブリッド").tag("hybrid")
-                    Text("現行色ハイブリッド").tag("currentHybrid")
-                    Text("AMLL風").tag("amll")
-                    Text("自動").tag("auto")
-                }
-                Picker("背景（通常）", selection: $bgStyleNormal) {
-                    Text("今の背景").tag("current")
-                    Text("Lyricify現行").tag("lyricify")
-                    Text("Lyricify Classic").tag("lyricifyClassic")
-                    Text("ハイブリッド").tag("hybrid")
-                    Text("現行色ハイブリッド").tag("currentHybrid")
-                    Text("AMLL風").tag("amll")
-                    Text("自動").tag("auto")
-                }
                 Toggle("背景の鼓動（歌詞モード）", isOn: $bgLyricifyPulse)
                 VStack(alignment: .leading) {
                     Text("背景の明るさ（歌詞モード）: \(Int(bgBrightnessLyrics * 100))%")
@@ -189,7 +169,7 @@ struct SettingsView: View {
             } header: {
                 Text("見た目")
             } footer: {
-                Text("アクセントカラーはタブ・ボタン・スライダー・お気に入り・歌詞のハイライトに使われます。背景は歌詞モードと通常で別々に選べます。「自動」は、色が多くコントラストの強いジャケットでは今の背景を、それ以外ではハイブリッド背景を使います。背景の鼓動は、歌詞モードでLyricify背景、ハイブリッド背景、現行色ハイブリッド背景、AMLL風背景のいずれかを選んだときに音に合わせて背景が脈打つ設定です。ハイブリッド背景は、Lyricifyのうねる模様のまま、色を今の背景のように散らして配置する背景です。現行色ハイブリッド背景は、模様はハイブリッドのまま、色味だけを今の背景の色にそろえた背景です。AMLL風背景は、ジャケット自体をゆっくりうねるメッシュでゆがませる背景です。外観は「システム」のとき端末の設定に従います。")
+                Text("アクセントカラーはタブ・ボタン・スライダー・お気に入り・歌詞のハイライトに使われます。背景は歌詞モードではハイブリッド背景、通常では自動に固定されています。自動では、色が多くコントラストの強いジャケットでは今の背景を、それ以外ではハイブリッド背景を使います。背景の鼓動は、歌詞モードで音に合わせて背景が脈打つ設定です。ハイブリッド背景は、Lyricifyのうねる模様のまま、色を散らして配置する背景です。外観は「システム」のとき端末の設定に従います。")
             }
         }
         .navigationTitle("見た目")

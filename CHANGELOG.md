@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.1
+
+- 背景スタイルを固定した。歌詞モードは常にハイブリッド背景、通常モードは常に自動で、設定の「背景（歌詞モード）」「背景（通常）」の選択項目はなくなった。自動では今までどおり、色が多くコントラストの強いジャケットでは今の背景、それ以外ではハイブリッド背景になる。ANTENNAのジャケ写だけ明るさ12%の現行色になる扱いと、単色のジャケ写で色が下まで続く扱いはそのまま。明るさ（歌詞モード・通常）と彩度のスライダー、背景の鼓動は今までどおり使える。以前選んでいた背景スタイルは読み込まれず、固定のスタイルで表示される。歌詞カード・プレビュー・長押し選択画面の背景は歌詞モードのハイブリッドにそろい、アルバム・プレイリストページの背景は今までどおり色のプールで表示される。
+
+- Background styles are now fixed: lyrics mode always uses the hybrid background and normal mode always uses automatic, and the background style pickers for lyrics and normal mode are gone from Settings. Automatic behaves as before: colour-rich, high-contrast jackets keep the current background and everything else uses the hybrid. The ANTENNA jacket alone still takes the current colours at +12% brightness, and single-colour jackets still carry their colour to the bottom. The brightness sliders (lyrics and normal), the saturation slider and the background pulse work as before. A style chosen in an older version is no longer read; the fixed styles show instead. The lyric card, its preview and the long-press selection rows follow the lyrics-mode hybrid, and album and playlist pages keep their colour-pool background as before.
+
 ## v17.33.0
 
 - 歌詞カードの行選択で、選択範囲が上下どちらにも広げられるようになった。今までは上へ広げた後に下の行を押すと、上の選択が外れて下だけの範囲になっていた。今は範囲の上端と下端を別々に持つので、上を押せば上へ、下を押せば下へ広がり、反対側はそのまま残る。選択中の一番上か一番下の行を押すと、その端から1行ずつ選択が外れる。真ん中の行を押すと、その行と近い側が外れて、大きい側が残る。1行だけ選択しているときにその行を押すと選択がすべて外れ、次に押した行から選び直せる。選択が0行の間は歌詞カードのボタンは押せない。選べるのは今までどおり最大12行で、行数と文字数の表示も範囲に合わせて変わる。
