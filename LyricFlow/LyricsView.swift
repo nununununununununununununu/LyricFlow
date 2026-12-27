@@ -2281,6 +2281,12 @@ struct SyncedLyricsScroller: View, Equatable {
                 styleOverride: "currentHybrid"
             )
             .ignoresSafeArea()
+            // The card itself is darkened toward
+            // black; the sheet around the preview
+            // takes the same darkening so the two
+            // read as one surface.
+            Color.black.opacity(0.55)
+                .ignoresSafeArea()
         }
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
@@ -6947,15 +6953,21 @@ private struct LyricCardExportView: View {
                     }
                     .scaleEffect(1.0 + player.clock.audioLevel * 0.05)
                 }
+                // The card reads blackish: the
+                // jacket colours stay as the base,
+                // but a heavy black scrim pulls the
+                // whole background toward black so
+                // the white lyrics sit on a dark
+                // surface.
                 LinearGradient(
                     colors: single == nil ? [
-                        Color.black.opacity(0.10),
-                        Color.black.opacity(0.18),
-                        Color.black.opacity(0.36)
+                        Color.black.opacity(0.38),
+                        Color.black.opacity(0.46),
+                        Color.black.opacity(0.58)
                     ] : [
-                        Color.black.opacity(0.06),
-                        Color.black.opacity(0.10),
-                        Color.black.opacity(0.18)
+                        Color.black.opacity(0.34),
+                        Color.black.opacity(0.42),
+                        Color.black.opacity(0.54)
                     ],
                     startPoint: .top,
                     endPoint: .bottom
@@ -6963,7 +6975,7 @@ private struct LyricCardExportView: View {
             }
             .brightness(bgBrightnessLyrics)
             .saturation(bgSaturation)
-            Color.black.opacity(single == nil ? 0.24 : 0.10)
+            Color.black.opacity(single == nil ? 0.42 : 0.34)
             LyricCardView(texts: texts, title: title,
                           artist: artist, artwork: artwork)
                 .frame(width: 440)
@@ -7040,8 +7052,17 @@ private struct LyricCardView: View {
                 }
             }
             .padding(22)
+            // The lyric area keeps a lighter wash
+            // than the jacket row below, so the
+            // jacket row reads deeper in colour.
+            .background(LinearGradient(
+                colors: [Color.white.opacity(0.10),
+                         Color.white.opacity(0.05)],
+                startPoint: .top,
+                endPoint: .bottom))
+            .background(Color.black.opacity(0.20))
             Divider().overlay(Color.white.opacity(0.22))
-            HStack(spacing: 14) {
+            HStack(spacing: 16) {
                 Group {
                     if let artwork {
                         Image(uiImage: artwork)
@@ -7051,34 +7072,31 @@ private struct LyricCardView: View {
                         Color.white.opacity(0.18)
                     }
                 }
-                .frame(width: 58, height: 58)
-                .clipShape(RoundedRectangle(cornerRadius: 7))
-                VStack(alignment: .leading, spacing: 2) {
+                .frame(width: 76, height: 76)
+                .clipShape(RoundedRectangle(cornerRadius: 9))
+                VStack(alignment: .leading, spacing: 3) {
                     Text(title)
-                        .font(.system(size: 17, weight: .semibold))
+                        .font(.system(size: 22, weight: .semibold))
                         .foregroundStyle(.white)
                         .lineLimit(1)
                     Text(artist)
-                        .font(.system(size: 15))
+                        .font(.system(size: 19))
                         .foregroundStyle(.white.opacity(0.85))
                         .lineLimit(1)
                 }
                 Spacer(minLength: 0)
             }
-            .padding(18)
+            .padding(20)
+            // The jacket row sits on a deeper,
+            // darker band than the lyric area
+            // above it, while both stay blackish
+            // over the darkened background.
+            .background(Color.black.opacity(0.48))
         }
-        // Translucent, so the lyrics-mode
-        // background shows through the card: a
-        // light wash over a slight darkening
-        // keeps the white text readable over
-        // bright pools, and the hairline edge
-        // keeps the card's shape over dark ones.
-        .background(LinearGradient(
-            colors: [Color.white.opacity(0.20),
-                     Color.white.opacity(0.10)],
-            startPoint: .top,
-            endPoint: .bottom))
-        .background(Color.black.opacity(0.08))
+        // Translucent, so the darkened
+        // lyrics-mode background shows through
+        // the card, and the hairline edge keeps
+        // the card's shape over dark pools.
         .clipShape(RoundedRectangle(cornerRadius: 24))
         .overlay(RoundedRectangle(cornerRadius: 24)
             .stroke(Color.white.opacity(0.20)))

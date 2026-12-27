@@ -1,5 +1,13 @@
 # Changelog
 
+## v17.31.7
+
+- 歌詞カードを黒っぽい色にした。ジャケ写から作る背景はそのままに、黒のスクリムを強くして全体を黒寄りに落とし、白い歌詞がはっきり読めるようにした。プレビューのシート背景も同じ暗さにそろえたので、プレビューと保存・共有される画像がつながって見える。
+- カードのジャケ写の列を大きくした。ジャケ写・曲名・アーティスト名を約1.3倍にし、ジャケ写の列は歌詞の列よりも色の濃い暗い帯の上に置いた。カードの比率、選べる歌詞の上限、プレビュー・保存・共有の流れ、選択シート、同期歌詞の動き、プレイヤーの配置は変えていない。
+
+- The lyric card is now blackish. The jacket-derived background stays as the base, but a heavier black scrim pulls the whole card toward black so the white lyrics read clearly on a dark surface. The preview sheet background takes the same darkening, so the preview and the saved or shared image connect.
+- The card's jacket row is larger, with the artwork, title and artist about 1.3x their previous size, and the jacket row sits on a deeper, darker band than the lyric rows above it. The card ratio, selection limits, the preview, save and share flow, the selection sheet, synced-lyric motion and the player layout are unchanged.
+
 ## v17.31.6
 
 - カラオケハイライト（音節ごとのタイミング）がある歌詞を同期歌詞の編集で直しても、カラオケハイライトのままになるようにした。今までは編集した行の音節タイミングが捨てられ、行単位のハイライトに落ちていた。変わっていない文字は元のタイミングそのままで、改行を入れただけなら全ての文字が元の時刻で光る。文字を変えたり足したりした部分は、前後の変わっていない文字の間の時間を分け合って光り、次の行にはみ出さない。以前に保存した編集も、編集し直さなくてもカラオケハイライトに戻る。手で追加した行と手動でタイミングを付けた歌詞は、その行の時間を文字数で均等に分けてハイライトが進む。編集していない行のタイミング、ハイライトの浮きと太さ、スクロール、間奏ドット、プレイヤーの配置は変えていない。
