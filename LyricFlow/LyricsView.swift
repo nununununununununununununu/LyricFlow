@@ -605,7 +605,19 @@ private func phraseSegments(text: String, syllables: [LyricSyllable]?) -> (segme
     for syllable in syllables {
         let length = (syllable.text as NSString).length
         if sweepCharCount(syllable.text) == 0 {
-            closeSegment(upTo: offset)
+            // Whitespace ends the phrase but stays
+            // inside its segment: dropping it here
+            // joined the words either side together
+            // when rows were packed from segments
+            // (Don't you turn your -> Don'tyouturnyour).
+            // Leading whitespace opens the next
+            // segment instead, so no character of
+            // the line falls between segments.
+            if segStart != nil {
+                closeSegment(upTo: offset + length)
+            } else {
+                segStart = offset
+            }
             offset += length
             continue
         }

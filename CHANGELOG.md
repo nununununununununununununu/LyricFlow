@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.32.8
+
+- 英語の歌詞行で単語の間の空白が消えて表示される問題を直した。音節タイミングのある行を文節ごとに折り返すとき、空白だけの音節がどの文節にも入らず、行を組み立てると単語同士がくっついていた。空白は文節の末尾に残るようになったので、表示・折り返しの幅・ハイライト・長押し選択・歌詞カードのすべてで空白が保たれる。保存された歌詞データ自体は元から空白を持っていたため、既存の曲もそのまま直る。手動の改行や日本語行の折り返しは変えていない。
+
+- Spaces between words in an English lyric line no longer vanish. When a syllable-timed line folded at phrase boundaries, a whitespace-only syllable fell between segments, so packing the segments into rows joined the words together. The space now stays at the end of its phrase segment, preserving it in display, wrap measurement, highlight progression, long-press selection and the lyric card. The stored lyric data always carried the spaces, so existing tracks are fixed as they are. Manual line breaks and Japanese wrapping are unchanged.
+
 ## v17.32.7
 
 - ローカル曲の手動同期歌詞で、時刻付けの途中で間違えても上までスクロールせずに巻き戻せるようにした。画面下に固定のバーを出し、再生・一時停止、現在時刻、「10秒戻る」「5秒戻る」「直前の行に戻る」をいつでも押せる。「直前の行に戻る」は、直前に時刻を付けた行や文節の開始の2秒前まで戻り、その行が見える位置までスクロールする。巻き戻しても付けた時刻は消えず、もう一度タップすれば付け直せる。再生中でも一時停止中でも使える。
