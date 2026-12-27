@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.30.9
+
+- プレイヤーのシークバーと音量バーを、触れたらすぐ膨らむようにした。今までは0.5秒押し続けてから7ptから14ptに太くなっていたが、今は触れた瞬間に太くなり始め、指を離すと7ptに戻る。シークと音量の値、塗りの幅、配置、時間表示は変えていない。
+
+- The player's seek bar and volume bar now swell as soon as they are touched. They used to wait for a half-second hold before growing from 7pt to 14pt; now the growth starts on touch and the bars return to 7pt on release. Seek and volume values, fill widths, layout, and the time labels are unchanged.
+
 ## v17.30.8
 
 - 歌詞の長押し選択シートの見た目をApple Musicの歌詞選択画面に合わせた。左右の余白、ジャケ写と選択数・文字数の大きさ、閉じるボタンをそろえ、歌詞行は16ptで1行あたりの高さを詰めて、5行と次の行が少しだけ見える形にした。選択中の行は灰色へのグラデーションをやめてジャケ写の色一色で塗り、明るい色のときは色味を保ったまま少し暗くして白文字が読めるようにした。下の「歌詞カードを共有」と丸いボタンも同じ左右の余白にそろえて大きくし、ボタンの下には余白を残した。画面が低いときは一覧の高さと余白が縮んで、下のボタンが隠れない。選択の仕組み、最大12行、文字数表示、プレビュー・保存・共有の流れ、歌詞カードの背景は変えていない。

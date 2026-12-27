@@ -220,7 +220,6 @@ struct PlayerView: View {
     /// second; a quick scrub keeps
     /// them thin.
     @State private var volumeBarThick: Bool = false
-    @State private var volumePressTask: Task<Void, Never>?
     @State private var volumeDragFraction: Double? = nil
     @State private var outputName: String = "iPhone"
     @AppStorage(AppSettings.airPodsNameKey) private var airPodsCustomName: String = ""
@@ -1645,13 +1644,7 @@ struct PlayerView: View {
                 .gesture(
                     DragGesture(minimumDistance: 0)
                         .onChanged { value in
-                            if !isVolumeScrubbing {
-                                volumePressTask?.cancel()
-                                volumePressTask = Task { @MainActor in
-                                    try? await Task.sleep(for: .milliseconds(500))
-                                    if isVolumeScrubbing { volumeBarThick = true }
-                                }
-                            }
+                            volumeBarThick = true
                             isVolumeScrubbing = true
                             let fraction = min(max(value.location.x / geo.size.width, 0), 1)
                             // The system volume moves in
@@ -1676,8 +1669,6 @@ struct PlayerView: View {
                         }
                         .onEnded { _ in
                             pokeControls()
-                            volumePressTask?.cancel()
-                            volumePressTask = nil
                             volumeBarThick = false
                             isVolumeScrubbing = false
                             // Hand the fill back to the (stepped)
@@ -3820,7 +3811,6 @@ private struct ProgressSection: View {
 
     @State private var isScrubbing: Bool = false
     @State private var seekBarThick: Bool = false
-    @State private var seekPressTask: Task<Void, Never>?
     @State private var scrubValue: Double = 0
 
     private var displayTime: Double {
@@ -3844,9 +3834,9 @@ private struct ProgressSection: View {
                         .frame(height: barHeight)
                     // The fill is a plain rectangle clipped
                     // by the track's capsule shape: the
-                    // playhead edge stays flat. Held for half a second or
-                    // more, the bar grows to twice its
-                    // resting thickness (also requested).
+                    // playhead edge stays flat. While
+                    // touched, the bar grows to twice
+                    // its resting thickness.
                     Rectangle()
                         .fill(Color.white.opacity(0.95))
                         .frame(width: progressFraction > 0
@@ -3861,13 +3851,7 @@ private struct ProgressSection: View {
                 .gesture(
                     DragGesture(minimumDistance: 0)
                         .onChanged { value in
-                            if !isScrubbing {
-                                seekPressTask?.cancel()
-                                seekPressTask = Task { @MainActor in
-                                    try? await Task.sleep(for: .milliseconds(500))
-                                    if isScrubbing { seekBarThick = true }
-                                }
-                            }
+                            seekBarThick = true
                             isScrubbing = true
                             let fraction = min(max(value.location.x / geo.size.width, 0), 1)
                             scrubValue = fraction * max(duration, 0)
@@ -3877,8 +3861,6 @@ private struct ProgressSection: View {
                             let target = fraction * max(duration, 0)
                             onSeek(target)
                             scrubValue = target
-                            seekPressTask?.cancel()
-                            seekPressTask = nil
                             seekBarThick = false
                             isScrubbing = false
                         }
