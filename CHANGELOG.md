@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.31.6
+
+- カラオケハイライト（音節ごとのタイミング）がある歌詞を同期歌詞の編集で直しても、カラオケハイライトのままになるようにした。今までは編集した行の音節タイミングが捨てられ、行単位のハイライトに落ちていた。変わっていない文字は元のタイミングそのままで、改行を入れただけなら全ての文字が元の時刻で光る。文字を変えたり足したりした部分は、前後の変わっていない文字の間の時間を分け合って光り、次の行にはみ出さない。以前に保存した編集も、編集し直さなくてもカラオケハイライトに戻る。手で追加した行と手動でタイミングを付けた歌詞は、その行の時間を文字数で均等に分けてハイライトが進む。編集していない行のタイミング、ハイライトの浮きと太さ、スクロール、間奏ドット、プレイヤーの配置は変えていない。
+
+- Editing synced lyrics that carry karaoke (syllable-level) timing now keeps the karaoke highlight. An edited line used to lose its syllable timing and fall back to line-level highlight. Unchanged characters keep their exact original timings, so inserting only a line break leaves every character lighting at its original moment; changed or added characters share out the time between the neighbouring unchanged characters and never run into the next line. Edits saved before this version regain karaoke highlight without being redone. Hand-added lines and hand-timed lyrics share their span evenly across their characters so the highlight travels through them. Unedited lines keep their exact timing, and the highlight lift and weight, scrolling, interlude dots and the player layout are unchanged.
+
 ## v17.31.5
 
 - 歌詞の長押し選択シートから、AirDrop・Instagram・メッセージ・その他のアプリのタイルと区切り線をなくし、その分の高さを歌詞一覧に回した。表示される歌詞行が増え、次の行が少しだけ見える形はそのまま。歌詞カードのプレビュー・保存・共有は、下の丸い「歌詞カード」から今まで通り開ける。「曲を共有」と「問題を報告」も今まで通り。

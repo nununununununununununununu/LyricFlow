@@ -6326,10 +6326,14 @@ final class CustomLyricsStore: ObservableObject {
     /// The pure application step, shared by the
     /// display and the editor's preview of where
     /// dots would be generated. A corrected line
-    /// loses its syllable timing and AI breaks: both
-    /// were measured against the original text and
-    /// would highlight and fold the new text in the
-    /// wrong places.
+    /// loses its AI breaks, which were measured
+    /// against the original text, but keeps karaoke
+    /// highlight: its syllable timing is remapped
+    /// onto the corrected text (see
+    /// remappedSyllables), so an edit saved before
+    /// that remapping existed regains the highlight
+    /// here, where the fetched original timing is
+    /// still at hand.
     static func apply(lines: [LyricLine],
                       edits: [String: CustomLyricEdit]) -> AppliedCustomLyrics {
         // One surviving row before renumbering: the
@@ -6358,8 +6362,27 @@ final class CustomLyricsStore: ObservableObject {
                 .trimmingCharacters(in: .whitespacesAndNewlines),
                !text.isEmpty, text != line.text {
                 applied.text = text
-                applied.syllables = nil
                 applied.aiBreaks = []
+                if let syllables = line.syllables,
+                   !syllables.isEmpty {
+                    let limit = edit?.endTime
+                        ?? (offset + 1 < lines.count
+                            ? lines[offset + 1].time : nil)
+                    let remapped = remappedSyllables(
+                        originalText: line.text,
+                        syllables: syllables,
+                        editedText: text,
+                        lineStart: line.time,
+                        limit: limit)
+                    applied.syllables = remapped.syllables
+                    applied.backgroundRanges =
+                        remappedBackgroundRanges(
+                            line.backgroundRanges,
+                            charMap: remapped.charMap)
+                } else {
+                    applied.syllables = nil
+                    applied.backgroundRanges = []
+                }
             }
             if let raw = edit?.partSide,
                let side = LyricPartSide(rawValue: raw) {
@@ -6397,6 +6420,16 @@ final class CustomLyricsStore: ObservableObject {
             guard !text.isEmpty else { continue }
             let start = max(0, pair.value.startTime ?? 0)
             var synthetic = LyricLine(index: 0, time: start, text: text)
+            // A hand-added line has no fetched timing
+            // to preserve, so its span is shared out
+            // evenly across its characters and the
+            // highlight travels through it the same
+            // way; the end override below keeps the
+            // span the editor set.
+            synthetic.syllables = evenlyTimedSyllables(
+                text: text, start: start,
+                end: max(start + 0.1,
+                         pair.value.endTime ?? start + 3))
             if let raw = pair.value.partSide,
                let side = LyricPartSide(rawValue: raw) {
                 synthetic.partSideOverride = side
@@ -6477,6 +6510,216 @@ final class CustomLyricsStore: ObservableObject {
                                    addedKeys: addedKeys,
                                    forcedDotsBefore: forcedDots,
                                    outroDotsStart: outroStart)
+    }
+
+    /// Syllable timing remapped from a line's
+    /// original text onto its corrected text, plus
+    /// the original-to-edited character map for the
+    /// background-vocal ranges. Unchanged character
+    /// runs (the longest common subsequence) keep
+    /// their exact original timings, grouped back
+    /// into their original syllables where they
+    /// survive whole; a hand-entered line break is
+    /// just an inserted whitespace character there,
+    /// so every sung character keeps its timing.
+    /// Changed or inserted runs share out the time
+    /// between the neighbouring unchanged
+    /// characters evenly, a leading run from the
+    /// line's start and a trailing run to the sung
+    /// end (stretching a little into the gap before
+    /// the next line, never past it, when the edit
+    /// added characters at the very end). Starts
+    /// stay monotonic inside the line.
+    private static func remappedSyllables(
+        originalText: String,
+        syllables: [LyricSyllable],
+        editedText: String,
+        lineStart: Double,
+        limit: Double?
+    ) -> (syllables: [LyricSyllable], charMap: [Int: Int]) {
+        let original = Array(originalText)
+        let edited = Array(editedText)
+        // Each original character's sung span and
+        // the syllable it came from, interpolated
+        // evenly inside its syllable. Syllables that
+        // do not tile the text still map by their
+        // cumulative length; characters past the
+        // last syllable share its end.
+        var charStart: [Double] = []
+        var charEnd: [Double] = []
+        var charSyllable: [Int] = []
+        for (syllableIndex, syllable) in syllables.enumerated() {
+            let count = max(syllable.text.count, 1)
+            for offset in 0..<count {
+                charStart.append(syllable.time
+                    + syllable.duration * Double(offset) / Double(count))
+                charEnd.append(syllable.time
+                    + syllable.duration * Double(offset + 1) / Double(count))
+                charSyllable.append(syllableIndex)
+            }
+        }
+        let sungEnd = syllables.map { $0.time + $0.duration }.max()
+            ?? lineStart
+        while charStart.count < original.count {
+            charStart.append(sungEnd)
+            charEnd.append(sungEnd)
+            charSyllable.append(max(syllables.count - 1, 0))
+        }
+        // Longest common subsequence alignment.
+        let n = original.count
+        let m = edited.count
+        var lengths = [[Int]](
+            repeating: [Int](repeating: 0, count: m + 1),
+            count: n + 1)
+        if n > 0, m > 0 {
+            for i in stride(from: n - 1, through: 0, by: -1) {
+                for j in stride(from: m - 1, through: 0, by: -1) {
+                    lengths[i][j] = original[i] == edited[j]
+                        ? lengths[i + 1][j + 1] + 1
+                        : max(lengths[i + 1][j], lengths[i][j + 1])
+                }
+            }
+        }
+        var matchOfEdited: [Int: Int] = [:]
+        var charMap: [Int: Int] = [:]
+        var i = 0
+        var j = 0
+        while i < n, j < m {
+            if original[i] == edited[j] {
+                matchOfEdited[j] = i
+                charMap[i] = j
+                i += 1
+                j += 1
+            } else if lengths[i + 1][j] >= lengths[i][j + 1] {
+                i += 1
+            } else {
+                j += 1
+            }
+        }
+        // Every edited character's span: exact for a
+        // matched character, an even share of the
+        // gap for an inserted or changed run.
+        var starts = [Double](repeating: lineStart, count: m)
+        var ends = [Double](repeating: lineStart, count: m)
+        var cursor = 0
+        while cursor < m {
+            if let originalIndex = matchOfEdited[cursor] {
+                starts[cursor] = charStart[originalIndex]
+                ends[cursor] = charEnd[originalIndex]
+                cursor += 1
+                continue
+            }
+            var runEnd = cursor
+            while runEnd < m, matchOfEdited[runEnd] == nil {
+                runEnd += 1
+            }
+            let count = runEnd - cursor
+            let from = cursor > 0 ? ends[cursor - 1] : lineStart
+            var to: Double
+            if runEnd < m, let next = matchOfEdited[runEnd] {
+                to = charStart[next]
+            } else {
+                to = sungEnd
+                if to <= from, let limit, limit > to {
+                    to = min(limit, to + Double(count) * 0.15)
+                }
+            }
+            for offset in 0..<count {
+                if to > from {
+                    starts[cursor + offset] = from
+                        + (to - from) * Double(offset) / Double(count)
+                    ends[cursor + offset] = from
+                        + (to - from) * Double(offset + 1) / Double(count)
+                } else {
+                    starts[cursor + offset] = from
+                        + Double(offset) * 0.001
+                    ends[cursor + offset] = starts[cursor + offset] + 0.001
+                }
+            }
+            cursor = runEnd
+        }
+        // Group back into syllables: consecutive
+        // matched characters from one original
+        // syllable stay one syllable with its exact
+        // span; an inserted run is one syllable,
+        // with whitespace split out so it breaks
+        // the phrase like any other space.
+        var result: [LyricSyllable] = []
+        var index = 0
+        while index < m {
+            var groupEnd = index + 1
+            if let originalIndex = matchOfEdited[index] {
+                let syllable = charSyllable[originalIndex]
+                while groupEnd < m,
+                      let next = matchOfEdited[groupEnd],
+                      charSyllable[next] == syllable,
+                      next == originalIndex + (groupEnd - index) {
+                    groupEnd += 1
+                }
+            } else if edited[index].isWhitespace {
+                while groupEnd < m,
+                      matchOfEdited[groupEnd] == nil,
+                      edited[groupEnd].isWhitespace {
+                    groupEnd += 1
+                }
+            } else {
+                while groupEnd < m,
+                      matchOfEdited[groupEnd] == nil,
+                      !edited[groupEnd].isWhitespace {
+                    groupEnd += 1
+                }
+            }
+            result.append(LyricSyllable(
+                time: starts[index],
+                duration: max(ends[groupEnd - 1] - starts[index], 0.001),
+                text: String(edited[index..<groupEnd])))
+            index = groupEnd
+        }
+        return (result, charMap)
+    }
+
+    /// Background-vocal ranges carried through the
+    /// same alignment: a range survives where its
+    /// characters do, rebased to the edited text.
+    private static func remappedBackgroundRanges(
+        _ ranges: [Range<Int>],
+        charMap: [Int: Int]
+    ) -> [Range<Int>] {
+        ranges.compactMap { range in
+            let mapped = range.compactMap { charMap[$0] }
+            guard let first = mapped.min(),
+                  let last = mapped.max() else { return nil }
+            return first..<(last + 1)
+        }
+    }
+
+    /// One syllable per character run, sharing a
+    /// hand-added line's span out evenly, with
+    /// whitespace split out as its own syllable.
+    private static func evenlyTimedSyllables(
+        text: String, start: Double, end: Double
+    ) -> [LyricSyllable] {
+        let chars = Array(text)
+        guard !chars.isEmpty else { return [] }
+        let span = max(end - start, 0.1)
+        var result: [LyricSyllable] = []
+        var index = 0
+        while index < chars.count {
+            var groupEnd = index + 1
+            if chars[index].isWhitespace {
+                while groupEnd < chars.count,
+                      chars[groupEnd].isWhitespace {
+                    groupEnd += 1
+                }
+            }
+            let from = start + span * Double(index) / Double(chars.count)
+            let to = start + span * Double(groupEnd) / Double(chars.count)
+            result.append(LyricSyllable(
+                time: from, duration: max(to - from, 0.001),
+                text: String(chars[index..<groupEnd])))
+            index = groupEnd
+        }
+        return result
     }
 
     /// Start/end overrides, clamped so the flow can
