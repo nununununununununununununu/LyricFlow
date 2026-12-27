@@ -1272,10 +1272,56 @@ final class PlayerController: ObservableObject {
         // cannot loop forever.
         if streamRetryCount == 0,
            let downloadedURL = DownloadManager.shared.fileURL(for: track) {
-            usedDownloadFallback = true
-            AppLog.log("ダウンロード済みのため即再生")
-            install(AVPlayerItem(url: downloadedURL), localURL: downloadedURL, videoId: track.videoId)
-            return
+            // A kept copy fetched before the
+            // substitution was confirmed can hold
+            // the MV edit itself, and playing it
+            // blindly kept those tracks on the MV
+            // for good. When the track's own type
+            // is known not to be album audio, only
+            // a copy recorded as coming from the
+            // confirmed substitution is trusted;
+            // otherwise resolve the substitution
+            // first and fall through to it when one
+            // exists. With no album version found,
+            // the kept copy still plays, so offline
+            // playback is not lost.
+            let downloadSource = DownloadManager.shared
+                .sourceVideoId(for: track)
+            var ownType = InnertubeClient.shared
+                .cachedMusicVideoType(videoId: track.videoId)
+            if ownType == nil, downloadSource == nil {
+                // A kept copy of unknown origin: learn
+                // the track's type once (it is cached
+                // afterwards) before trusting it.
+                ownType = await InnertubeClient.shared
+                    .musicVideoType(videoId: track.videoId)
+            }
+            var trustDownload = true
+            if let ownType, ownType != "MUSIC_VIDEO_TYPE_ATV" {
+                if let substitute = InnertubeClient.shared
+                    .cachedSubstitution(for: track) {
+                    trustDownload = downloadSource == substitute
+                } else if downloadSource == nil
+                            || downloadSource == track.videoId {
+                    let resolvedId = await InnertubeClient.shared
+                        .playbackVideoId(for: track)
+                    trustDownload = resolvedId == track.videoId
+                        || downloadSource == resolvedId
+                    if !trustDownload {
+                        AppLog.log("ダウンロード済みがMV音源のためアルバム音源を再生: \(track.videoId) -> \(resolvedId)")
+                    }
+                } else if let downloadSource {
+                    trustDownload = await InnertubeClient.shared
+                        .musicVideoType(videoId: downloadSource)
+                        == "MUSIC_VIDEO_TYPE_ATV"
+                }
+            }
+            if trustDownload {
+                usedDownloadFallback = true
+                AppLog.log("ダウンロード済みのため即再生")
+                install(AVPlayerItem(url: downloadedURL), localURL: downloadedURL, videoId: downloadSource ?? track.videoId)
+                return
+            }
         }
         // Prefetched while the previous track played:
         // the file is already on disk with its length
@@ -1297,13 +1343,18 @@ final class PlayerController: ObservableObject {
             // the substitution entirely at switch
             // time. Drop that record and resolve
             // afresh below.
-            if let prefetched = prefetchedTracks[track.videoId],
-               prefetched.playId == track.videoId,
-               let ownType = await InnertubeClient.shared
-                   .musicVideoType(videoId: track.videoId),
-               ownType != "MUSIC_VIDEO_TYPE_ATV" {
-                prefetchedTracks[track.videoId] = nil
-                AppLog.log("先読みがMV音源のため破棄して差し替えを再解決")
+            if let prefetched = prefetchedTracks[track.videoId] {
+                // The prefetched file is only trusted
+                // once its source is confirmed album
+                // audio: an unknown type used to pass
+                // here, and a substituted id was never
+                // checked at all.
+                let prefetchedType = await InnertubeClient.shared
+                    .musicVideoType(videoId: prefetched.playId)
+                if prefetchedType != "MUSIC_VIDEO_TYPE_ATV" {
+                    prefetchedTracks[track.videoId] = nil
+                    AppLog.log("先読みがアルバム音源と確認できないため破棄して差し替えを再解決: \(prefetched.playId) (type=\(prefetchedType ?? "不明"))")
+                }
             }
             if currentTrack?.videoId == track.videoId,
                let prefetched = prefetchedTracks[track.videoId],
@@ -2928,6 +2979,16 @@ final class DownloadManager: ObservableObject {
         return Self.fileSize(at: url) >= 50_000 ? url : nil
     }
 
+    /// The video id a kept copy was fetched
+    /// from, recorded at download time so a
+    /// copy holding the MV edit can be told
+    /// apart from the album-audio version.
+    func sourceVideoId(for track: Track) -> String? {
+        let saved = UserDefaults.standard.string(
+            forKey: "downloadSource5:" + track.videoId)
+        return (saved?.isEmpty == false) ? saved : nil
+    }
+
     func isDownloaded(_ track: Track) -> Bool {
         fileURL(for: track) != nil
     }
@@ -2976,6 +3037,8 @@ final class DownloadManager: ObservableObject {
         pendingIds.removeAll { $0 == track.videoId }
         progress[track.videoId] = nil
         downloadedTracks.removeAll { $0.videoId == track.videoId }
+        UserDefaults.standard.removeObject(
+            forKey: "downloadSource5:" + track.videoId)
         try? FileManager.default.removeItem(
             at: Self.directory
                 .appendingPathComponent("\(track.videoId).m4a"))
@@ -3049,5 +3112,7 @@ final class DownloadManager: ObservableObject {
             progress: { [weak self] fraction in
                 self?.progress[track.videoId] = fraction
             })
+        UserDefaults.standard.set(
+            playId, forKey: "downloadSource5:" + track.videoId)
     }
 }

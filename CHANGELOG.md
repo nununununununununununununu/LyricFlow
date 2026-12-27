@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.31.2
+
+- MV音源のまま再生される曲が残る問題を、経路全体で塞いだ。差し替え先はアルバム音源と確認できたものだけを採用し、種類が確認できない候補・アルバムページの行・別音源の候補は使わないようにした。以前の差し替えキャッシュは新しいキーで破棄して再解決する。候補の探索も広げ、曲検索の確認数を増やし、収録アルバムのページからも探し、フィーチャリング表記や短いアーティスト名、リリックビデオ等のタイトル表記でも一致できるようにした。同名の別曲やライブ・リミックス等の別録音は今まで通り除外する。先読み済みの音源はアルバム音源と確認できたときだけ使い、ダウンロード済みのコピーがMV音源の場合はアルバム音源を再生する。アルバム音源が見つからない曲は今まで通りそのまま再生し、理由をログに残す。同期歌詞の動き、プレイヤーの配置、選択シート、プレイリスト作成は変えていない。
+
+- Tracks still playing from the music-video edit are closed off across every route. A substitute is now adopted only once confirmed as album audio; candidates, album-page rows and stand-in uploads whose type cannot be confirmed are no longer used, and earlier substitution caches are discarded under new keys and re-resolved. Candidate discovery is wider: more song-search candidates are type-checked, the containing album's page is searched too, and featuring credits, short artist names and lyric-video style title suffixes now match, while same-title songs by other artists and live, remix and other variant recordings stay excluded. Prefetched audio is used only once confirmed as album audio, and a downloaded copy holding the MV edit gives way to the album version. A song with no album version still plays as it is, with the reason kept in the log. Synced-lyric motion, the player layout, the selection sheet and playlist creation are unchanged.
+
 ## v17.31.1
 
 - 歌詞の長押し選択シートをApple Musicの歌詞選択画面にさらに合わせた。シートの背景を白にして歌詞行は薄い灰色にし、行の影をなくした。見出しは少し上へ寄せて最初の行までの間隔を広げ、閉じるボタンは灰色の丸から白地に細い枠線の丸にした。歌詞行の文字を18ptに大きくし、行の高さと余白も広げて、5行と次の行が少しだけ見える形にした。青い「歌詞カードを共有」ボタンは、AirDrop・Instagram・メッセージ・その他の4つのタイルに置き換えた。AirDropは歌詞カードをAirDropで送る画面、Instagramはストーリーズへ背景画像として渡し、開けないときは通常の共有シート、メッセージは歌詞カードを添付したメッセージ作成画面で、使えないときは通常の共有シート、その他は今までのプレビューで保存と共有ができる。タイルの下には区切り線を入れ、「曲を共有」と「問題を報告」はその下に置いた。選択の仕組み、最大12行、文字数表示、歌詞カードの見た目と背景、プレビュー・保存・共有の流れは変えていない。

@@ -435,8 +435,13 @@ final class InnertubeClient {
         body["videoId"] = videoId
         body["contentCheckOk"] = true
         body["racyCheckOk"] = true
-        for attempt in 0..<2 {
-            if attempt == 1 {
+        for attempt in 0..<3 {
+            if attempt == 2 {
+                body["context"] = ["client": [
+                    "clientName": "ANDROID_MUSIC",
+                    "clientVersion": "7.27.52",
+                    "hl": "ja", "gl": "JP"]]
+            } else if attempt == 1 {
                 // The metadata lookup can fail on its
                 // own (a refused or empty player
                 // response) while playback itself
@@ -480,16 +485,19 @@ final class InnertubeClient {
         // a cached id is only trusted once its type
         // is confirmed album audio (or still unknown,
         // for a page row accepted without an answer).
-        let key = "atvVersion4:" + track.videoId
+        let key = "atvVersion5:" + track.videoId
         if let saved = UserDefaults.standard.string(forKey: key),
            !saved.isEmpty, saved != excludedId {
             let savedType = await musicVideoType(videoId: saved)
-            if savedType == nil
-                || savedType == "MUSIC_VIDEO_TYPE_ATV" {
+            if savedType == "MUSIC_VIDEO_TYPE_ATV" {
                 return saved
             }
+            // An unknown type is not confirmation:
+            // accepting it here let a possibly-MV
+            // cached id play for good. Drop it and
+            // resolve afresh below.
             UserDefaults.standard.removeObject(forKey: key)
-            AppLog.log("キャッシュされた差し替え先がMV音源のため破棄: \(saved) (type=\(savedType ?? "不明"))")
+            AppLog.log("キャッシュされた差し替え先がアルバム音源と確認できないため破棄: \(saved) (type=\(savedType ?? "不明"))")
         }
         // Only the album audio (ATV) is known-good.
         // Every other type -- OMV, UGC and
@@ -539,7 +547,7 @@ final class InnertubeClient {
     /// resolves afresh instead of retrying the same
     /// dead id from the cache.
     func forgetSubstitution(for track: Track) {
-        UserDefaults.standard.removeObject(forKey: "atvVersion4:" + track.videoId)
+        UserDefaults.standard.removeObject(forKey: "atvVersion5:" + track.videoId)
     }
 
     /// Greyed-out (Premium-only) tracks cannot play
@@ -570,7 +578,7 @@ final class InnertubeClient {
         let y = LyricsClient.normalizedForMatch(b)
         guard !x.isEmpty, !y.isEmpty else { return false }
         if x == y { return true }
-        guard min(x.count, y.count) >= 4 else { return false }
+        guard min(x.count, y.count) >= 3 else { return false }
         return x.contains(y) || y.contains(x)
     }
 
@@ -622,8 +630,13 @@ final class InnertubeClient {
         // album name) in the artist slot and the one
         // name checked before rejected every real
         // counterpart.
-        var artistNames = [artistName]
-        artistNames += track.artist.components(separatedBy: " \u{2022} ")
+        var artistNames = [artistName, track.artist]
+        for separator in [" \u{2022} ", " & ", ", ", "、",
+                          " feat. ", " feat ", " featuring ",
+                          " ft. ", " × ", " x "] {
+            artistNames += artistName.components(separatedBy: separator)
+            artistNames += track.artist.components(separatedBy: separator)
+        }
         let artists = Array(Set(artistNames
             .map { LyricsClient.normalizedForMatch($0) }
             .filter { $0.count >= 2 }))
@@ -638,7 +651,15 @@ final class InnertubeClient {
                 // must not pass on title alone.
                 return false
             }
-            return artists.contains { Self.artistAgrees(candidate, $0) }
+            var segments = [candidate]
+            for separator in [" \u{2022} ", " & ", ", ", "、",
+                              " feat. ", " feat ", " featuring ",
+                              " ft. ", " × ", " x "] {
+                segments += candidate.components(separatedBy: separator)
+            }
+            return segments.contains { segment in
+                artists.contains { Self.artistAgrees(segment, $0) }
+            }
         }
         var queries = ["\(cleanTitle) \(artistName)"]
         if artists.isEmpty { queries = [cleanTitle] }
@@ -652,6 +673,7 @@ final class InnertubeClient {
             queries.append("\(storedAlbum) \(artistName)")
             queries.append("\(cleanTitle) \(storedAlbum)")
         }
+        queries.append("\(cleanTitle) \(artistName) official audio")
         var dedupedQueries: [String] = []
         for query in queries where !dedupedQueries.contains(query) {
             dedupedQueries.append(query)
@@ -753,7 +775,7 @@ final class InnertubeClient {
                     original: track.title + " " + track.displayAlbum)
                 else { continue }
                 checked += 1
-                if checked > 40 { break }
+                if checked > 80 { break }
                 order += 1
                 let type = await musicVideoType(videoId: candidate.videoId)
                 if type == "MUSIC_VIDEO_TYPE_ATV" {
@@ -766,7 +788,7 @@ final class InnertubeClient {
                 // fallback was cached as the
                 // substitution, so the MV kept playing.
             }
-            if checked > 40 { break }
+            if checked > 80 { break }
         }
         // Rank the confirmed candidates: the track's
         // own album first, then a title that matches
@@ -806,6 +828,19 @@ final class InnertubeClient {
             excluding: excludedId) {
             return pageVersion
         }
+        // The containing album (the release the
+        // artwork resolution already verifies) can
+        // hold the album audio even when neither
+        // search above surfaced it. Its rows still
+        // have to confirm as album audio, match the
+        // title and artist, and carry no variant
+        // the track itself does not.
+        if let containing = await containingAlbumAudioVersion(
+            of: track, title: title,
+            artistMatches: artistMatches,
+            excluding: excludedId) {
+            return containing
+        }
         // A confirmed album version on another
         // release still beats the MV when the track's
         // own album page gave nothing.
@@ -816,7 +851,61 @@ final class InnertubeClient {
         // rather than guess at an unconfirmed row,
         // which could be the MV itself. The miss is
         // not cached, so the next play tries again.
-        _ = requireConfirmed
+        return nil
+    }
+
+    /// The type already known for an id without
+    /// asking the network, for callers deciding
+    /// whether a kept copy can be trusted.
+    func cachedMusicVideoType(videoId: String) -> String? {
+        UserDefaults.standard.string(forKey: "mvType:" + videoId)
+    }
+
+    /// The cached album-audio substitution for a
+    /// track, if one was confirmed earlier.
+    func cachedSubstitution(for track: Track) -> String? {
+        let saved = UserDefaults.standard.string(
+            forKey: "atvVersion5:" + track.videoId)
+        return (saved?.isEmpty == false) ? saved : nil
+    }
+
+    /// The album-audio row on the containing
+    /// album's page, confirmed as album audio.
+    private func containingAlbumAudioVersion(
+        of track: Track, title: String,
+        artistMatches: (String) -> Bool,
+        excluding excludedId: String? = nil
+    ) async -> String? {
+        guard let item = await albumPageItem(for: track),
+              let page = try? await fetchAlbumPage(item),
+              page.artist.isEmpty || artistMatches(page.artist)
+        else { return nil }
+        let rows = page.tracks.filter { row in
+            row.videoId != track.videoId
+                && row.videoId != excludedId
+                && Self.baseTitleForMatch(
+                    Self.titleWithoutVideoSuffix(row.title),
+                    artistName: row.displayArtist) == title
+                && (row.displayArtist.isEmpty
+                    || artistMatches(row.displayArtist)
+                    || (!page.artist.isEmpty
+                        && artistMatches(page.artist)))
+                && !Self.carriesVariant(
+                    row.title + " " + item.title,
+                    original: track.title + " " + track.displayAlbum)
+        }.sorted {
+            let a = track.durationSeconds > 0 && $0.durationSeconds > 0
+                ? abs($0.durationSeconds - track.durationSeconds) : Int.max
+            let b = track.durationSeconds > 0 && $1.durationSeconds > 0
+                ? abs($1.durationSeconds - track.durationSeconds) : Int.max
+            return a < b
+        }
+        for row in rows {
+            if await musicVideoType(videoId: row.videoId)
+                == "MUSIC_VIDEO_TYPE_ATV" {
+                return row.videoId
+            }
+        }
         return nil
     }
 
@@ -844,7 +933,7 @@ final class InnertubeClient {
             else { continue }
             let nameNorm = LyricsClient.normalizedForMatch(
                 Self.releaseBaseTitle(name))
-            for candidate in candidates.prefix(8) {
+            for candidate in candidates.prefix(12) {
                 guard LyricsClient.normalizedForMatch(
                         Self.releaseBaseTitle(candidate.title)) == nameNorm,
                       seenPages.insert(candidate.browseId).inserted
@@ -909,13 +998,13 @@ final class InnertubeClient {
                 // cached the MV as its own substitute.
                 // Confirm the type, and keep looking at
                 // the other releases when a row turns
-                // out to be a video. An unknown type is
-                // accepted from a page row only, since
-                // the row sits on the release itself.
+                // out to be a video or its type cannot
+                // be confirmed: an unknown type accepted
+                // here cached a possible MV as the
+                // substitution.
                 for row in ranked {
                     let rowType = await musicVideoType(videoId: row.videoId)
-                    if rowType == nil
-                        || rowType == "MUSIC_VIDEO_TYPE_ATV" {
+                    if rowType == "MUSIC_VIDEO_TYPE_ATV" {
                         return row.videoId
                     }
                 }
@@ -979,7 +1068,10 @@ final class InnertubeClient {
         var title = raw.trimmingCharacters(in: .whitespaces)
         let markers = ["official music video", "official video",
                        "music video", "ミュージックビデオ",
-                       "official mv", "mv"]
+                       "official mv", "mv", "lyric video",
+                       "リリックビデオ", "visualizer",
+                       "ビジュアライザー", "official audio",
+                       "audio only", "オフィシャルオーディオ"]
         for _ in 0..<2 {
             let lower = title.lowercased()
             var stripped = false
@@ -1015,13 +1107,12 @@ final class InnertubeClient {
     /// duration wins; the official channel beats
     /// everything. Cached; a miss is not.
     func premiumSubstitute(for track: Track) async -> String? {
-        // v3 for the same reason as atvVersion3: a
+        // v3 for the same reason as atvVersion5: a
         // cached stand-in could be the MV itself.
-        let key = "altVersion4:" + track.videoId
+        let key = "altVersion5:" + track.videoId
         if let saved = UserDefaults.standard.string(forKey: key), !saved.isEmpty {
             let savedType = await musicVideoType(videoId: saved)
-            if savedType == nil
-                || savedType == "MUSIC_VIDEO_TYPE_ATV" {
+            if savedType == "MUSIC_VIDEO_TYPE_ATV" {
                 return saved
             }
             UserDefaults.standard.removeObject(forKey: key)
@@ -1092,20 +1183,25 @@ final class InnertubeClient {
         }
         // A video search surfaces the MV first, so
         // score alone handed back the MV edit. Check
-        // the leading candidates and take confirmed
-        // album audio ahead of any video; a video is
-        // only the last resort for a track that
-        // cannot play from its own id at all.
+        // the leading candidates and take only
+        // confirmed album audio.
         let ranked = scored.sorted { $0.score > $1.score }
-        var best = ranked.first
-        for entry in ranked.prefix(8) {
+        var best: (videoId: String, score: Int)? = nil
+        for entry in ranked.prefix(20) {
             if await musicVideoType(videoId: entry.videoId)
                 == "MUSIC_VIDEO_TYPE_ATV" {
                 best = entry
                 break
             }
         }
-        guard let best else { return nil }
+        // No confirmed album audio among the
+        // uploads: hand back nothing rather than
+        // the MV itself, which used to be cached
+        // here as the substitute.
+        guard let best else {
+            AppLog.log("別音源の候補にアルバム音源が確認できず差し替えなし: \(track.videoId)")
+            return nil
+        }
         UserDefaults.standard.set(best.videoId, forKey: key)
         AppLog.log("Premium限定のため別音源に差し替え: \(track.videoId) -> \(best.videoId)")
         return best.videoId
