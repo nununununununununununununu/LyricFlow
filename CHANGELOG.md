@@ -1,5 +1,15 @@
 # Changelog
 
+## v17.32.3
+
+- 歌詞を長押ししてから選択画面が出るまでの待ちをなくした。背景の静止画生成が画面表示を止めていたため、選択画面はまず表示して、背景は裏で作ってから差し替える形にした。静止画は曲ごとにキャッシュされるので、開き直しや選択の変更で作り直すことはない。歌詞カードのプレビューも先に表示して、カード画像は裏で作ってから差し替える。
+- 歌詞カードの背景が歌詞モードと違う色になる問題を直した。現行色ハイブリッドの色のプールが弱く、ジャケ写の平均色が全体を支配して、オレンジや赤の背景がオリーブ色や緑寄りに出ていた。プールの広がりを現行背景にそろえたので、色の系統が歌詞モードと合う。静止画のプールの位置も今の時刻にそろえた。
+- 歌詞カードで歌詞部分の明るい帯がカードの幅いっぱいに届かず、右側に濃い帯と縦の継ぎ目が残る問題を直した。帯はジャケ写の列と同じくカードの全幅に広がる。カードの黒っぽさ、ジャケ写の列の大きさと濃さ、透け感、プレビュー・保存・共有の流れは変えていない。
+
+- Long-pressing lyrics no longer waits before the selection screen appears. Rendering the background still was blocking presentation; the sheet now presents first and the background swaps in when its render finishes off the main actor. The still is cached per track, so reopening the sheet and changing the selection never render it again. The lyric-card preview also presents first, with the card image rendering behind a live placeholder.
+- The lyric card background no longer comes out a different colour from lyrics mode. The current-colours hybrid pools were too weak, so the jacket's average colour dominated the field and an orange/red background read olive or green. The pools now cover the field the way the current background's blobs do, so the colour family matches lyrics mode, and the still's pool phase follows the current time.
+- The lyric area's lighter wash on the card now spans the card's full width, like the jacket row's band below it, instead of stopping short and leaving a darker strip with a vertical seam on the right. The card's blackish tone, the jacket row's size and depth, its translucency, and the preview/save/share flow are unchanged.
+
 ## v17.32.2
 
 - 同期歌詞の行が表示領域を超えて右端で切れる問題を直した。折り返しは拡大前の幅で計算されていたため、現在の行が少し大きく表示されると行が表示領域からはみ出していた。今は現在の行の大きさで収まる幅に折り返すので、英語と日本語が混ざった長い行でも右端で切れない。あわせて、折り返しの途中で残りが1行に収まらないまま最後の行にまとめられてしまう場合と、英字部分の太さが計測に反映されていない場合も直し、どの経路で折り返しても表示領域を超える行が残らないようにした。日本語だけの行の9文字・10文字のルール、改行、パート分け、カラオケハイライトの浮きと太さ、スクロール、間奏ドット、プレイヤーの配置は変えていない。

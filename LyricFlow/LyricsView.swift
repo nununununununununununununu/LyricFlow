@@ -1279,6 +1279,27 @@ private struct WrappedRowsKey: Hashable {
     var maxCharacters: Int?
 }
 
+/// Rendered hybrid-background stills, keyed by
+/// track and palette, so the selection sheet and
+/// the lyric card share one render per track
+/// instead of each rendering their own.
+private final class HybridStillCache {
+    static let shared = HybridStillCache()
+    private let lock = NSLock()
+    private var images: [String: UIImage] = [:]
+
+    func image(for key: String) -> UIImage? {
+        lock.lock(); defer { lock.unlock() }
+        return images[key]
+    }
+
+    func store(_ image: UIImage, for key: String) {
+        lock.lock(); defer { lock.unlock() }
+        if images.count > 8 { images.removeAll() }
+        images[key] = image
+    }
+}
+
 private final class WrappedRowsCache {
     static let shared = WrappedRowsCache()
     private let lock = NSLock()
@@ -1920,6 +1941,7 @@ struct SyncedLyricsScroller: View, Equatable {
     @State private var cardShareItem: LyricCardShareItem? = nil
     @State private var cardPreviewPresented: Bool = false
     @State private var cardPreviewImage: UIImage? = nil
+    @State private var cardRendering: Bool = false
     @State private var cardSaved: Bool = false
     @State private var cardSaveFailed: Bool = false
     @State private var cardArtwork: UIImage? = nil
@@ -2137,9 +2159,28 @@ struct SyncedLyricsScroller: View, Equatable {
         .presentationDragIndicator(.hidden)
         .presentationCornerRadius(32)
         .task(id: selectionBackgroundRenderKey) {
+            // The still renders off the main actor at
+            // display resolution, so the sheet presents
+            // at once on the gradient/blurred-artwork
+            // placeholder and the background swaps in
+            // when ready. It is cached per track and
+            // palette, so reopening and selection
+            // changes never render it again.
             let key = selectionBackgroundRenderKey
-            guard selectionBackgroundKey != key else { return }
-            selectionBackgroundStill = renderHybridStill()
+            if selectionBackgroundKey == key,
+               selectionBackgroundStill != nil { return }
+            if let cached = HybridStillCache.shared.image(for: key) {
+                selectionBackgroundStill = cached
+                selectionBackgroundKey = key
+                return
+            }
+            guard let request = hybridStillRequest() else { return }
+            let image = await Task.detached(priority: .userInitiated) {
+                Self.renderHybridStill(request, width: 540, height: 960)
+            }.value
+            guard !Task.isCancelled, let image else { return }
+            HybridStillCache.shared.store(image, for: key)
+            selectionBackgroundStill = image
             selectionBackgroundKey = key
         }
         .task(id: cardArtworkURL) {
@@ -2168,45 +2209,75 @@ struct SyncedLyricsScroller: View, Equatable {
     /// rendered from: the track and whether its
     /// palette and artwork had landed yet.
     private var selectionBackgroundRenderKey: String {
-        "\(player.currentTrack?.videoId ?? "")|\(player.backgroundPalette.count)|\(player.backgroundImage != nil)"
+        let paletteMark = player.backgroundPalette.first.map {
+            var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+            $0.getRed(&r, green: &g, blue: &b, alpha: &a)
+            return "\(Int(r * 255)),\(Int(g * 255)),\(Int(b * 255))"
+        } ?? "none"
+        let imageMark = player.backgroundImage.map {
+            String(ObjectIdentifier($0).hashValue)
+        } ?? "none"
+        return "\(player.currentTrack?.videoId ?? "")|\(player.backgroundPalette.count)|\(paletteMark)|\(imageMark)"
+    }
+
+    /// Everything one hybrid still render reads,
+    /// gathered on the main actor so the render
+    /// itself can run off it.
+    private struct HybridStillRequest {
+        var image: UIImage
+        var trackId: String
+        var poolColors: [UIColor]
+        var baseColor: UIColor
+        var baseTopColor: UIColor
+        var baseBottomColor: UIColor
+        var pulse: Bool
+        var audioLevel: Double
+        var logicalWidth: Float
+    }
+
+    private func hybridStillRequest() -> HybridStillRequest? {
+        let palette = player.backgroundPalette
+        guard !palette.isEmpty, let image = player.backgroundImage
+        else { return nil }
+        let base = player.dominantColor
+        return HybridStillRequest(
+            image: image,
+            trackId: player.currentTrack?.videoId ?? "",
+            poolColors: [0, 1, 2, 3, 4, 0, 1].map { index in
+                index < palette.count
+                    ? palette[index].backgroundPoolColor()
+                    : UIColor(white: 0, alpha: 0)
+            },
+            baseColor: base,
+            baseTopColor: base.darkened(by: 0.08),
+            baseBottomColor: base.darkened(by: 0.45),
+            pulse: UserDefaults.standard.bool(forKey: "bgLyricifyPulse"),
+            audioLevel: player.clock.audioLevel,
+            logicalWidth: Float(UIScreen.main.bounds.width))
     }
 
     /// The lyrics-mode background as one still frame,
     /// through the live background's own passes, or
     /// nil when no palette or artwork is available
-    /// yet (the row then falls back to the blurred
-    /// artwork over the base gradient).
-    @MainActor
-    private func renderHybridStill() -> UIImage? {
-        let palette = player.backgroundPalette
-        let base = player.dominantColor
-        return player.backgroundImage.flatMap { image in
-            palette.isEmpty ? nil
-                : LyricifyBackgroundRenderer
-                    .renderCurrentHybridStill(
-                        image: image,
-                        trackId: player.currentTrack?
-                            .videoId ?? "",
-                        poolColors: [0, 1, 2, 3, 4, 0, 1]
-                            .map { index in
-                                index < palette.count
-                                    ? palette[index]
-                                        .backgroundPoolColor()
-                                    : UIColor(white: 0,
-                                              alpha: 0)
-                            },
-                        baseColor: base,
-                        baseTopColor:
-                            base.darkened(by: 0.08),
-                        baseBottomColor:
-                            base.darkened(by: 0.45),
-                        pulse: UserDefaults.standard.bool(
-                            forKey: "bgLyricifyPulse"),
-                        audioLevel: player.clock.audioLevel,
-                        width: 1080, height: 1920,
-                        logicalWidth: Float(
-                            UIScreen.main.bounds.width))
-        }
+    /// yet (the caller then falls back to the
+    /// blurred artwork over the base gradient).
+    /// Runs off the main actor: the Metal passes and
+    /// the pixel readback must never block a sheet
+    /// presentation.
+    private nonisolated static func renderHybridStill(
+        _ request: HybridStillRequest, width: Int, height: Int
+    ) -> UIImage? {
+        LyricifyBackgroundRenderer.renderCurrentHybridStill(
+            image: request.image,
+            trackId: request.trackId,
+            poolColors: request.poolColors,
+            baseColor: request.baseColor,
+            baseTopColor: request.baseTopColor,
+            baseBottomColor: request.baseBottomColor,
+            pulse: request.pulse,
+            audioLevel: request.audioLevel,
+            width: width, height: height,
+            logicalWidth: request.logicalWidth)
     }
 
     /// A selected row's background: the cached
@@ -2274,6 +2345,24 @@ struct SyncedLyricsScroller: View, Equatable {
                             (geo.size.height - 96) * 9 / 16)
             VStack(spacing: 0) {
                 Spacer(minLength: 0)
+                if cardPreviewImage == nil, cardRendering {
+                    // The preview presents at once with
+                    // the card itself live on screen;
+                    // the rendered image swaps in when
+                    // it is ready, identical in look.
+                    LyricCardExportView(
+                        texts: selectedTexts, title: cardTitle,
+                        artist: cardArtist, artwork: cardArtwork,
+                        player: player,
+                        backgroundStill: selectionBackgroundStill)
+                        .frame(width: 540, height: 960)
+                        .scaleEffect(width / 540, anchor: .topLeading)
+                        .frame(width: width, height: width * 16 / 9,
+                               alignment: .topLeading)
+                        .clipShape(RoundedRectangle(cornerRadius: 20))
+                        .shadow(color: .black.opacity(0.25),
+                                radius: 18, y: 8)
+                }
                 if let cardPreviewImage {
                     Image(uiImage: cardPreviewImage)
                         .resizable()
@@ -2396,49 +2485,64 @@ struct SyncedLyricsScroller: View, Equatable {
     }
 
     /// Renders the chosen lines as the lyric
-    /// card image once for the preview, where
-    /// saving to Photos and the system share
-    /// sheet sit side by side. The share sheet
-    /// keeps its stock preview header and
-    /// destinations.
+    /// card image for the preview, where saving
+    /// to Photos and the system share sheet sit
+    /// side by side. The full-resolution still
+    /// renders off the main actor (reusing the
+    /// selection sheet's cached still when it is
+    /// already there at card size); only the
+    /// final ImageRenderer pass runs on the main
+    /// actor, after the preview is already up.
     @MainActor
-    @discardableResult
-    private func renderLyricCard() -> Bool {
-        guard !selectedTexts.isEmpty else { return false }
-        // The card background is the
-        // current-colours hybrid itself, rendered
-        // as one still frame through the live
-        // background's own passes, so its colours
-        // and brightness match lyrics mode
-        // instead of a plain-shape approximation
-        // of the pools. The pool order and base
-        // stops are the lyrics-mode ones the
-        // player hands the live background.
-        let backgroundStill = renderHybridStill()
+    private func renderLyricCard() async {
+        guard !selectedTexts.isEmpty else { return }
+        let texts = selectedTexts
+        let title = cardTitle
+        let artist = cardArtist
+        let artwork = cardArtwork
+        let key = selectionBackgroundRenderKey + "|card"
+        var backgroundStill = HybridStillCache.shared.image(for: key)
+        if backgroundStill == nil, let request = hybridStillRequest() {
+            backgroundStill = await Task.detached(
+                priority: .userInitiated) {
+                Self.renderHybridStill(request, width: 1080, height: 1920)
+            }.value
+            if let backgroundStill {
+                HybridStillCache.shared.store(backgroundStill, for: key)
+            }
+        }
         let renderer = ImageRenderer(content:
-            LyricCardExportView(texts: selectedTexts, title: cardTitle,
-                                artist: cardArtist, artwork: cardArtwork,
+            LyricCardExportView(texts: texts, title: title,
+                                artist: artist, artwork: artwork,
                                 player: player,
                                 backgroundStill: backgroundStill)
                 .frame(width: 540, height: 960))
         renderer.scale = 2
-        guard let image = renderer.uiImage else { return false }
+        guard let image = renderer.uiImage else {
+            cardRendering = false
+            return
+        }
         cardPreviewImage = image
         cardSaved = false
         cardSaveFailed = false
         cardShareItem = LyricCardShareItem(image: image,
-                                           title: cardTitle,
-                                           artist: cardArtist,
-                                           artwork: cardArtwork)
-        return true
+                                           title: title,
+                                           artist: artist,
+                                           artwork: artwork)
+        cardRendering = false
     }
 
     /// The card preview, where saving to Photos
     /// and the system share sheet sit side by side.
+    /// It presents immediately; the card image
+    /// renders behind the live placeholder.
     @MainActor
     private func shareLyricCard() {
-        guard renderLyricCard() else { return }
+        guard !selectedTexts.isEmpty else { return }
+        cardPreviewImage = nil
+        cardRendering = true
         cardPreviewPresented = true
+        Task { await renderLyricCard() }
     }
 
     /// One round action under the lyric list,
@@ -7273,6 +7377,11 @@ private struct LyricCardView: View {
                 }
             }
             .padding(22)
+            // The wash spans the card's full width,
+            // like the jacket row's band below; sized
+            // to the longest line it stopped short
+            // and left a darker strip at the right.
+            .frame(maxWidth: .infinity, alignment: .leading)
             // The lyric area keeps a lighter wash
             // than the jacket row below, so the
             // jacket row reads deeper in colour.

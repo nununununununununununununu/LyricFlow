@@ -503,6 +503,12 @@ final class LyricifyBackgroundRenderer: NSObject, MTKViewDelegate {
         width: Int, height: Int, logicalWidth: Float
     ) -> UIImage? {
         let renderer = LyricifyBackgroundRenderer()
+        // The still stands where the current pools
+        // stand now: their drift runs on wall-clock
+        // time, so the still's phase does too,
+        // instead of the renderer's own zero.
+        renderer.animationTime =
+            Date().timeIntervalSinceReferenceDate
         renderer.update(
             image: image, trackId: trackId,
             variant: .currentHybrid,
@@ -1425,7 +1431,18 @@ final class LyricifyBackgroundRenderer: NSObject, MTKViewDelegate {
                 // and pools composite in the current
                 // background's order over the base
                 // gradient, later over earlier.
-                float alpha = 0.9 * weight * mix(
+                // The falloff is squared for the
+                // hybrid's own sampled pools; at that
+                // strength the current colours barely
+                // covered the base gradient, so a
+                // jacket whose average is olive read
+                // olive-green here while the current
+                // background's broad translucent blobs
+                // read orange-red over the same base.
+                // A gentler power gives the pools the
+                // current blobs' coverage, so the
+                // colour family matches.
+                float alpha = 0.9 * pow(weight, 0.35) * mix(
                     previousColor.a, currentColor.a,
                     uniforms.transitionMix);
                 color = mix(color, poolColor, alpha);
