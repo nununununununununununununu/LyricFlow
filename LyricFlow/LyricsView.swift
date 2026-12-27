@@ -5898,6 +5898,70 @@ final class ManualTranslationStore: ObservableObject {
     }
 }
 
+/// One phrase (bunsetsu) of a hand-timed line,
+/// with the moment it starts being sung when the
+/// user stamped it. The phrases of a line join
+/// back into the line's text exactly.
+struct HandmadePhrase: Codable, Equatable {
+    var text: String
+    var start: Double?
+
+    /// A starting split of a line into phrases:
+    /// after spaces and punctuation, after common
+    /// particles once a phrase has some length, and
+    /// never letting a phrase run very long. It is
+    /// only a starting point; the editor lets the
+    /// split be adjusted freely.
+    static func autoSplit(_ text: String) -> [String] {
+        let chars = Array(text)
+        guard !chars.isEmpty else { return [] }
+        let particles: Set<Character> = [
+            "は", "が", "を", "に", "へ", "と",
+            "も", "で", "や", "の", "ね", "よ", "か",
+        ]
+        let punctuation: Set<Character> = [
+            "。", "、", "！", "？", "!", "?",
+            "・", "…", ",", ".", "〜", "~",
+        ]
+        var phrases: [String] = []
+        var current = ""
+        for (index, char) in chars.enumerated() {
+            current.append(char)
+            let isLast = index == chars.count - 1
+            guard !isLast else { break }
+            let next = chars[index + 1]
+            var boundary = false
+            if char.isWhitespace || char.isNewline {
+                boundary = true
+            } else if punctuation.contains(char) {
+                boundary = true
+            } else if particles.contains(char),
+                      current.count >= 2,
+                      !particles.contains(next),
+                      !next.isWhitespace {
+                boundary = true
+            } else if current.count >= 7,
+                      !particles.contains(next) {
+                boundary = true
+            }
+            if boundary {
+                phrases.append(current)
+                current = ""
+            }
+        }
+        if !current.isEmpty { phrases.append(current) }
+        // A one-character tail reads better joined
+        // to the phrase before it.
+        if phrases.count > 1,
+           let last = phrases.last, last.count == 1,
+           !last.first!.isWhitespace {
+            phrases[phrases.count - 2] += last
+            phrases.removeLast()
+        }
+        return phrases.filter { !$0.isEmpty }
+    }
+}
+
 /// One line's hand-made correction to the synced
 /// lyrics: the line
 /// is deleted, its text is replaced, and/or the
@@ -5959,6 +6023,12 @@ struct CustomLyricEdit: Codable, Equatable {
     /// unchanged.
     var creatorName: String?
     var creatorNameSet: Bool?
+    /// Phrase timings stamped by hand for a
+    /// hand-timed line: the phrases join into the
+    /// line's text, and a stamped phrase carries
+    /// the moment it starts. Optional, so older
+    /// records and backups decode unchanged.
+    var phrases: [HandmadePhrase]?
 
     var isEmpty: Bool {
         added != true
@@ -5970,6 +6040,7 @@ struct CustomLyricEdit: Codable, Equatable {
             && partSide == nil
             && interlude != true
             && creatorNameSet != true
+            && (phrases?.isEmpty ?? true)
             && (creatorName?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
     }
 }
@@ -6191,7 +6262,8 @@ final class CustomLyricsStore: ObservableObject {
     func replaceHandmadeLines(
         videoId: String,
         lines: [(text: String, start: Double, end: Double,
-                 partSide: String?, interlude: Bool)]
+                 partSide: String?, interlude: Bool,
+                 phrases: [HandmadePhrase])]
     ) {
         guard !videoId.isEmpty else { return }
         var trackEntries = entries[videoId] ?? [:]
@@ -6214,7 +6286,9 @@ final class CustomLyricsStore: ObservableObject {
                 added: true, insertAfter: previousKey,
                 partSide: line.interlude ? nil : line.partSide,
                 handmadeSet: true,
-                interlude: line.interlude ? true : nil)
+                interlude: line.interlude ? true : nil,
+                phrases: line.interlude || line.phrases.isEmpty
+                    ? nil : line.phrases)
             previousKey = key
         }
         if trackEntries.isEmpty {
@@ -6432,10 +6506,13 @@ final class CustomLyricsStore: ObservableObject {
             // highlight travels through it the same
             // way; the end override below keeps the
             // span the editor set.
-            synthetic.syllables = evenlyTimedSyllables(
-                text: text, start: start,
-                end: max(start + 0.1,
-                         pair.value.endTime ?? start + 3))
+            let lineEnd = max(start + 0.1,
+                              pair.value.endTime ?? start + 3)
+            synthetic.syllables = phraseTimedSyllables(
+                text: text, start: start, end: lineEnd,
+                phrases: pair.value.phrases)
+                ?? evenlyTimedSyllables(
+                    text: text, start: start, end: lineEnd)
             if let raw = pair.value.partSide,
                let side = LyricPartSide(rawValue: raw) {
                 synthetic.partSideOverride = side
@@ -6696,6 +6773,79 @@ final class CustomLyricsStore: ObservableObject {
             guard let first = mapped.min(),
                   let last = mapped.max() else { return nil }
             return first..<(last + 1)
+        }
+    }
+
+    /// Syllable timing from hand-stamped phrases:
+    /// one syllable per phrase, starting at its
+    /// stamped moment. The first phrase starts at
+    /// the line's start; unstamped phrases share
+    /// the time between the stamped neighbours
+    /// around them in proportion to their length,
+    /// and trailing unstamped phrases share the
+    /// rest of the line. Returns nil when there
+    /// are no stamped phrases or the phrases no
+    /// longer join into the line's text, so the
+    /// caller falls back to even timing.
+    private static func phraseTimedSyllables(
+        text: String, start: Double, end: Double,
+        phrases: [HandmadePhrase]?
+    ) -> [LyricSyllable]? {
+        guard let phrases, phrases.count > 1,
+              phrases.map(\.text).joined() == text,
+              phrases.contains(where: { $0.start != nil })
+        else { return nil }
+        let lineEnd = max(end, start + 0.1)
+        // Anchors: phrase index -> start moment,
+        // clamped into the line and monotonic.
+        var anchors: [Int: Double] = [0: start]
+        var floor = start
+        for (index, phrase) in phrases.enumerated()
+        where index > 0 {
+            guard let stamped = phrase.start else { continue }
+            let clamped = min(max(stamped, floor + 0.001),
+                              lineEnd - 0.001)
+            anchors[index] = clamped
+            floor = clamped
+        }
+        var starts = [Double](repeating: start,
+                              count: phrases.count)
+        let anchorIndices = anchors.keys.sorted()
+        for (position, anchor) in anchorIndices.enumerated() {
+            starts[anchor] = anchors[anchor]!
+            let nextAnchor = position + 1 < anchorIndices.count
+                ? anchorIndices[position + 1] : phrases.count
+            let spanEnd = nextAnchor < phrases.count
+                ? anchors[nextAnchor]! : lineEnd
+            let spanStart = anchors[anchor]!
+            // Unstamped phrases between this anchor
+            // and the next share the span by length.
+            let between = Array((anchor + 1)..<nextAnchor)
+            guard !between.isEmpty else { continue }
+            let weights = ([anchor] + between).map {
+                Double(max(phrases[$0].text.count, 1))
+            }
+            let total = weights.reduce(0, +)
+            var elapsed = weights[0]
+            for (offset, index) in between.enumerated() {
+                starts[index] = spanStart
+                    + (spanEnd - spanStart) * elapsed / total
+                elapsed += weights[offset + 1]
+            }
+        }
+        // Strictly increasing, whatever was stamped.
+        for index in phrases.indices where index > 0 {
+            if starts[index] <= starts[index - 1] {
+                starts[index] = starts[index - 1] + 0.001
+            }
+        }
+        return phrases.enumerated().map { index, phrase in
+            let phraseEnd = index + 1 < phrases.count
+                ? starts[index + 1] : lineEnd
+            return LyricSyllable(
+                time: starts[index],
+                duration: max(phraseEnd - starts[index], 0.001),
+                text: phrase.text)
         }
     }
 

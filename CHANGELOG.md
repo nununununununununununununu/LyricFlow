@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.32.0
+
+- ローカル曲の手動同期歌詞で、文節ごとの時刻を付けられるようにした。各行の「文節の時刻を設定」を開くと、行が文節に分かれて表示される。分かれ方は「/」を入れて直せて、再生しながら文節の歌い始める瞬間に時刻をタップすると、その文節からカラオケハイライトが進む。「次の文節に今の時刻を付ける」でも順番に付けられて、付け直しと削除もできる。時刻を付けていない文節は前後の時刻から自動で割り振られ、文節の時刻を付けていない行は今までどおり行の時間を均等に分けて光る。文節の時刻は歌詞と一緒に保存され、バックアップにも含まれる。行の文字を直すと文節は分かれ直し、変わっていない文節の時刻は引き継がれる。改行、パート分け、間奏、同期歌詞の動きと配置、プレイヤーの配置は変えていない。
+
+- Hand-timed lyrics for local tracks can now carry phrase-by-phrase timing. Opening "文節の時刻を設定" under a line shows it split into phrases; the split can be adjusted with "/" between phrases, and tapping a phrase's time as it starts being sung makes the karaoke highlight advance from that phrase. The next-phrase button stamps phrases in order, and stamps can be redone or cleared. Unstamped phrases share the time between their stamped neighbours, and lines without phrase stamps keep the even timing they had. Phrase timings are saved with the lyrics and included in backup. Editing a line's text re-splits it, carrying stamps over to unchanged phrases. Line breaks, part split, interludes, synced-lyric motion and layout, and the player layout are unchanged.
+
 ## v17.31.9
 
 - 歌詞モードからキューモードに切り替えたとき、上のジャケ写の列が少し広がってガクッと動く問題を直した。キューのヘッダー行だけ間隔と余白の配分で位置が決まっていたため、ジャケ写と星・三点リーダーの間隔が歌詞モードよりわずかに広くなっていた。今は歌詞モードと同じ座標に固定して置くので、切り替えの途中でも終わった後でも、ジャケ写・曲名・アーティスト名・星・三点リーダーの位置は変わらない。キューの履歴と引っかかり、シークバー上端の境界とグラデーション、歌詞の表示と動き、プレイヤーの配置は変えていない。

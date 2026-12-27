@@ -4125,6 +4125,8 @@ struct LocalLyricsSetupView: View {
         var start: Double?
         var partSide: String?
         var isInterlude: Bool = false
+        var phrases: [HandmadePhrase] = []
+        var phraseDraft: String = ""
     }
 
     @State private var rows: [Row]
@@ -4133,6 +4135,7 @@ struct LocalLyricsSetupView: View {
     @State private var pasteText = ""
     @State private var seekDrag: Double?
     @State private var confirmClear = false
+    @State private var expandedPhraseRows: Set<UUID> = []
 
     init(track: Track) {
         self.track = track
@@ -4142,10 +4145,21 @@ struct LocalLyricsSetupView: View {
         _rows = State(initialValue:
             CustomLyricsStore.shared
                 .handmadeLines(videoId: track.videoId)
-                .map { Row(text: $0.edit.text ?? "",
-                           start: $0.edit.startTime,
-                           partSide: $0.edit.partSide,
-                           isInterlude: $0.edit.interlude == true) })
+                .map { pair in
+                    let text = pair.edit.text ?? ""
+                    let phrases = pair.edit.phrases
+                        ?? HandmadePhrase.autoSplit(text)
+                            .map { HandmadePhrase(text: $0,
+                                                  start: nil) }
+                    return Row(
+                        text: text,
+                        start: pair.edit.startTime,
+                        partSide: pair.edit.partSide,
+                        isInterlude: pair.edit.interlude == true,
+                        phrases: phrases,
+                        phraseDraft: phrases.map(\.text)
+                            .joined(separator: "/"))
+                })
     }
 
     private var isCurrent: Bool {
@@ -4248,6 +4262,10 @@ struct LocalLyricsSetupView: View {
                             stampNext()
                         }
                         .disabled(untimedCount == 0)
+                        Button("次の文節に今の時刻を付ける") {
+                            stampNextPhrase()
+                        }
+                        .disabled(!hasUnstampedPhrase)
                         Button {
                             insertInterlude(stamped: true)
                         } label: {
@@ -4263,7 +4281,7 @@ struct LocalLyricsSetupView: View {
                 } header: {
                     Text("再生しながら時刻を付ける")
                 } footer: {
-                    Text("曲を再生しながら、歌い始める瞬間に行の時刻をタップしてください。付け直しも同じタップでできます。間奏のところでは「間奏を入れる」を押してください。間奏は3点ドットで表示されます。")
+                    Text("曲を再生しながら、歌い始める瞬間に行の時刻をタップしてください。付け直しも同じタップでできます。文節ごとの時刻は、各行の「文節の時刻を設定」から付けられます。間奏のところでは「間奏を入れる」を押してください。間奏は3点ドットで表示されます。")
                 }
                 Section {
                     if rows.isEmpty {
@@ -4297,7 +4315,7 @@ struct LocalLyricsSetupView: View {
                                 .frame(maxWidth: .infinity,
                                        alignment: .leading)
                             } else {
-                                TextField("歌詞", text: $row.text)
+                                TextField("歌詞", text: rowTextBinding($row))
                             }
                             Button {
                                 nudge(row.id, by: -0.1)
@@ -4324,6 +4342,7 @@ struct LocalLyricsSetupView: View {
                             .pickerStyle(.segmented)
                             .font(.subheadline)
                             .padding(.vertical, 2)
+                            phraseControls($row)
                         }
                         }
                     }
@@ -4383,13 +4402,255 @@ struct LocalLyricsSetupView: View {
         }
     }
 
+    private var hasUnstampedPhrase: Bool {
+        rows.contains { row in
+            !row.isInterlude && row.start != nil
+                && row.phrases.dropFirst().contains {
+                    $0.start == nil
+                }
+        }
+    }
+
+    /// The phrase-timing controls under one row:
+    /// the split itself, edited with "/" between
+    /// phrases, and one stamp button per phrase.
+    @ViewBuilder
+    private func phraseControls(
+        _ row: Binding<Row>) -> some View {
+        let expanded = expandedPhraseRows
+            .contains(row.wrappedValue.id)
+        Button {
+            if expanded {
+                expandedPhraseRows.remove(row.wrappedValue.id)
+            } else {
+                expandedPhraseRows.insert(row.wrappedValue.id)
+            }
+        } label: {
+            Label(expanded ? "文節の時刻を閉じる"
+                           : "文節の時刻を設定",
+                  systemImage: "text.word.spacing")
+                .font(.subheadline)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Color.accentColor)
+        if expanded {
+            TextField("文節を「/」で区切ってください",
+                      text: phraseDraftBinding(row))
+                .font(.subheadline)
+                .autocorrectionDisabled()
+            ForEach(Array(row.wrappedValue.phrases
+                .enumerated()), id: \.offset) { index, phrase in
+                HStack(spacing: 10) {
+                    Button {
+                        stampPhrase(row.wrappedValue.id,
+                                    index: index)
+                    } label: {
+                        Text(phraseStartText(row.wrappedValue,
+                                             index: index))
+                            .monospacedDigit()
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(
+                                phrase.start == nil && index > 0
+                                    ? Color.secondary
+                                    : Color.accentColor)
+                            .frame(width: 64, alignment: .leading)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!isCurrent)
+                    Text(phrase.text)
+                        .font(.subheadline)
+                        .frame(maxWidth: .infinity,
+                               alignment: .leading)
+                    if phrase.start != nil, index > 0 {
+                        Button {
+                            clearPhraseStamp(
+                                row.wrappedValue.id, index: index)
+                        } label: {
+                            Image(systemName: "xmark.circle")
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            HStack(spacing: 16) {
+                Button("次の文節に今の時刻を付ける") {
+                    stampNextPhrase(in: row.wrappedValue.id)
+                }
+                .font(.subheadline)
+                .disabled(!isCurrent
+                          || row.wrappedValue.start == nil
+                          || !row.wrappedValue.phrases
+                              .dropFirst()
+                              .contains { $0.start == nil })
+                Button("文節の時刻をすべて消す") {
+                    clearPhraseStamps(row.wrappedValue.id)
+                }
+                .font(.subheadline)
+                .disabled(!row.wrappedValue.phrases
+                    .contains { $0.start != nil })
+            }
+            Text("再生しながら、文節の歌い始める瞬間に時刻をタップしてください。最初の文節は行の開始時刻から始まります。時刻を付けていない文節は、前後の時刻から自動で割り振られます。")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private func phraseStartText(_ row: Row,
+                                 index: Int) -> String {
+        if index == 0, let start = row.start {
+            return timeText(start)
+        }
+        return row.phrases[index].start.map(timeText)
+            ?? "未設定"
+    }
+
+    /// Editing the line text re-splits it into
+    /// phrases, carrying stamps over to phrases
+    /// whose text survives unchanged.
+    private func rowTextBinding(
+        _ row: Binding<Row>) -> Binding<String> {
+        Binding(
+            get: { row.wrappedValue.text },
+            set: { newText in
+                row.wrappedValue.text = newText
+                resplitPhrases(row.wrappedValue.id)
+            })
+    }
+
+    private func resplitPhrases(_ id: UUID) {
+        guard let index = rows.firstIndex(
+            where: { $0.id == id }) else { return }
+        let old = rows[index].phrases
+        if old.map(\.text).joined() == rows[index].text {
+            return
+        }
+        var stamps: [String: [Double]] = [:]
+        for phrase in old {
+            if let start = phrase.start {
+                stamps[phrase.text, default: []].append(start)
+            }
+        }
+        rows[index].phrases = HandmadePhrase
+            .autoSplit(rows[index].text)
+            .map { text in
+                var start: Double? = nil
+                if var queue = stamps[text], !queue.isEmpty {
+                    start = queue.removeFirst()
+                    stamps[text] = queue
+                }
+                return HandmadePhrase(text: text, start: start)
+            }
+        rows[index].phraseDraft = rows[index].phrases
+            .map(\.text).joined(separator: "/")
+    }
+
+    /// The split as typed, "/" between phrases.
+    /// Typing re-splits the line and joins back
+    /// into its text; stamps stay with their
+    /// phrase position where the text is unchanged.
+    private func phraseDraftBinding(
+        _ row: Binding<Row>) -> Binding<String> {
+        Binding(
+            get: { row.wrappedValue.phraseDraft },
+            set: { draft in
+                row.wrappedValue.phraseDraft = draft
+                let segments = draft
+                    .split(separator: "/",
+                           omittingEmptySubsequences: true)
+                    .map { String($0) }
+                guard !segments.isEmpty else { return }
+                let old = row.wrappedValue.phrases
+                row.wrappedValue.phrases =
+                    segments.enumerated().map { index, text in
+                        HandmadePhrase(
+                            text: text,
+                            start: index < old.count
+                                && old[index].text == text
+                                ? old[index].start : nil)
+                    }
+                row.wrappedValue.text = segments.joined()
+            })
+    }
+
+    private func stampPhrase(_ id: UUID, index: Int) {
+        guard isCurrent,
+              let rowIndex = rows.firstIndex(
+                where: { $0.id == id }),
+              rows[rowIndex].phrases.indices.contains(index)
+        else { return }
+        let now = player.livePlaybackTime()
+        if index == 0 {
+            rows[rowIndex].start = now
+            rows[rowIndex].phrases[0].start = now
+            return
+        }
+        if rows[rowIndex].start == nil {
+            rows[rowIndex].start = rows[rowIndex].phrases
+                .first?.start ?? now
+        }
+        var stamped = now
+        let phrases = rows[rowIndex].phrases
+        for earlier in phrases[..<index] {
+            if let start = earlier.start {
+                stamped = max(stamped, start + 0.1)
+            }
+        }
+        if let lineStart = rows[rowIndex].start {
+            stamped = max(stamped, lineStart + 0.1)
+        }
+        for later in phrases[(index + 1)...] {
+            if let start = later.start {
+                stamped = min(stamped, start - 0.1)
+                break
+            }
+        }
+        rows[rowIndex].phrases[index].start =
+            max(stamped, 0)
+    }
+
+    private func stampNextPhrase(in id: UUID? = nil) {
+        guard isCurrent else { return }
+        for row in rows where !row.isInterlude
+            && row.start != nil
+            && (id == nil || row.id == id) {
+            if let index = row.phrases.indices
+                .dropFirst()
+                .first(where: { row.phrases[$0].start == nil }) {
+                stampPhrase(row.id, index: index)
+                return
+            }
+        }
+    }
+
+    private func clearPhraseStamp(_ id: UUID, index: Int) {
+        guard let rowIndex = rows.firstIndex(
+            where: { $0.id == id }),
+              rows[rowIndex].phrases.indices.contains(index)
+        else { return }
+        rows[rowIndex].phrases[index].start = nil
+    }
+
+    private func clearPhraseStamps(_ id: UUID) {
+        guard let rowIndex = rows.firstIndex(
+            where: { $0.id == id }) else { return }
+        for index in rows[rowIndex].phrases.indices {
+            rows[rowIndex].phrases[index].start = nil
+        }
+    }
+
     private func splitPasted() {
         let lines = pasteText
             .components(separatedBy: .newlines)
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty }
-        rows.append(contentsOf: lines.map {
-            Row(text: $0, start: nil, partSide: nil)
+        rows.append(contentsOf: lines.map { line in
+            let phrases = HandmadePhrase.autoSplit(line)
+                .map { HandmadePhrase(text: $0, start: nil) }
+            return Row(text: line, start: nil, partSide: nil,
+                       phrases: phrases,
+                       phraseDraft: phrases.map(\.text)
+                           .joined(separator: "/"))
         })
         pasteText = ""
     }
@@ -4399,6 +4660,9 @@ struct LocalLyricsSetupView: View {
               let index = rows.firstIndex(where: { $0.id == id })
         else { return }
         rows[index].start = player.livePlaybackTime()
+        if !rows[index].phrases.isEmpty {
+            rows[index].phrases[0].start = rows[index].start
+        }
     }
 
     private func stampNext() {
@@ -4407,6 +4671,9 @@ struct LocalLyricsSetupView: View {
                   $0.start == nil && isSavable($0)
               }) else { return }
         rows[index].start = player.livePlaybackTime()
+        if !rows[index].phrases.isEmpty {
+            rows[index].phrases[0].start = rows[index].start
+        }
     }
 
     /// Puts an interlude row in: stamped with the
@@ -4462,7 +4729,8 @@ struct LocalLyricsSetupView: View {
             .filter { $0.start != nil && isSavable($0) }
             .sorted { ($0.start ?? 0) < ($1.start ?? 0) }
         var lines: [(text: String, start: Double, end: Double,
-                     partSide: String?, interlude: Bool)] = []
+                     partSide: String?, interlude: Bool,
+                     phrases: [HandmadePhrase])] = []
         for (index, row) in timed.enumerated() {
             // Consecutive interlude rows are one
             // interlude; the earliest stamp stands.
@@ -4481,10 +4749,36 @@ struct LocalLyricsSetupView: View {
             } else if duration > start {
                 end = min(end, duration)
             }
+            let lineEnd = max(end, start + 0.1)
+            var phrases: [HandmadePhrase] = []
+            if !row.isInterlude,
+               row.phrases.count > 1,
+               row.phrases.map(\.text).joined() == row.text,
+               row.phrases.dropFirst()
+                   .contains(where: { $0.start != nil }) {
+                var floor = start
+                phrases = row.phrases.enumerated()
+                    .map { index, phrase in
+                        if index == 0 {
+                            return HandmadePhrase(
+                                text: phrase.text, start: start)
+                        }
+                        guard let stamped = phrase.start,
+                              stamped > floor,
+                              stamped < lineEnd else {
+                            return HandmadePhrase(
+                                text: phrase.text, start: nil)
+                        }
+                        floor = stamped
+                        return HandmadePhrase(
+                            text: phrase.text, start: stamped)
+                    }
+            }
             lines.append((text: row.text, start: start,
-                          end: max(end, start + 0.1),
+                          end: lineEnd,
                           partSide: row.partSide,
-                          interlude: row.isInterlude))
+                          interlude: row.isInterlude,
+                          phrases: phrases))
         }
         if creatorEdited {
             store.setLocalCreatorName(creatorName,
