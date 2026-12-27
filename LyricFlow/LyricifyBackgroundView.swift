@@ -479,8 +479,8 @@ final class LyricifyBackgroundRenderer: NSObject, MTKViewDelegate {
         }
     }
 
-    /// One still frame of the current-colours
-    /// hybrid background, rendered through the
+    /// One still frame of a background variant,
+    /// rendered through the
     /// same passes the live view draws with, for
     /// the lyric card picture: a plain-shape
     /// approximation of the pools came out far
@@ -500,7 +500,8 @@ final class LyricifyBackgroundRenderer: NSObject, MTKViewDelegate {
         poolColors: [UIColor], baseColor: UIColor,
         baseTopColor: UIColor, baseBottomColor: UIColor,
         pulse: Bool, audioLevel: Double,
-        width: Int, height: Int, logicalWidth: Float
+        width: Int, height: Int, logicalWidth: Float,
+        variant: LyricifyBackgroundVariant = .currentHybrid
     ) -> UIImage? {
         let renderer = LyricifyBackgroundRenderer()
         // The still stands where the current pools
@@ -511,7 +512,7 @@ final class LyricifyBackgroundRenderer: NSObject, MTKViewDelegate {
             Date().timeIntervalSinceReferenceDate
         renderer.update(
             image: image, trackId: trackId,
-            variant: .currentHybrid,
+            variant: variant,
             poolColors: poolColors, baseColor: baseColor,
             baseTopColor: baseTopColor,
             baseBottomColor: baseBottomColor,

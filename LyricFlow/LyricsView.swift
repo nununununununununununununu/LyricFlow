@@ -1955,6 +1955,8 @@ struct SyncedLyricsScroller: View, Equatable {
     @State private var cardPreviewImage: UIImage? = nil
     @State private var cardRendering: Bool = false
     @AppStorage("bgStyleLyrics") private var bgStyleLyrics = "current"
+    @AppStorage("bgBrightnessLyrics") private var bgBrightnessLyrics: Double = 0
+    @AppStorage("bgSaturation") private var bgSaturation: Double = 1
 
     /// The ANTENNA-jacket hybrid override (see
     /// PlayerBackgroundView): the card and its
@@ -1967,6 +1969,48 @@ struct SyncedLyricsScroller: View, Equatable {
             && !player.backgroundPalette.isEmpty
             && (player.currentTrack?.hasAntennaJacket ?? false)
     }
+    /// The background variant lyrics mode is
+    /// actually showing, for the selection rows
+    /// and the card still: the hybrid style
+    /// renders the hybrid material (the ANTENNA
+    /// jacket alone takes the current colours),
+    /// the other material styles render
+    /// themselves, and the current background
+    /// keeps the current-colours still, whose
+    /// colours are its own.
+    private var cardBackgroundVariant: LyricifyBackgroundVariant {
+        switch bgStyleLyrics {
+        case "lyricify": return .modern
+        case "lyricifyClassic": return .classic
+        case "amll": return .amll
+        case "hybrid":
+            return antennaHybridOverride ? .currentHybrid : .hybrid
+        case "auto":
+            if let image = player.backgroundImage,
+               PlayerBackgroundView.coverIsColourful(image) {
+                return .currentHybrid
+            }
+            return .hybrid
+        default: return .currentHybrid
+        }
+    }
+
+    /// Whether that variant carries its own
+    /// material scrim, so the player lays no
+    /// scrim or darkening overlay over it in
+    /// lyrics mode. The current-colours variant
+    /// keeps the current background's scrim and
+    /// overlay, exactly as on screen.
+    private var cardMaterialScrim: Bool {
+        cardBackgroundVariant != .currentHybrid
+    }
+
+    /// The brightness lyrics mode renders at,
+    /// ANTENNA override included.
+    private var cardEffectiveBrightness: Double {
+        antennaHybridOverride ? 0.12 : bgBrightnessLyrics
+    }
+
     @State private var cardSaved: Bool = false
     @State private var cardSaveFailed: Bool = false
     @State private var cardArtwork: UIImage? = nil
@@ -2242,7 +2286,7 @@ struct SyncedLyricsScroller: View, Equatable {
         let imageMark = player.backgroundImage.map {
             String(ObjectIdentifier($0).hashValue)
         } ?? "none"
-        return "\(player.currentTrack?.videoId ?? "")|\(player.backgroundPalette.count)|\(paletteMark)|\(imageMark)"
+        return "\(player.currentTrack?.videoId ?? "")|\(player.backgroundPalette.count)|\(paletteMark)|\(imageMark)|\(bgStyleLyrics)|\(antennaHybridOverride)"
     }
 
     /// Everything one hybrid still render reads,
@@ -2258,6 +2302,7 @@ struct SyncedLyricsScroller: View, Equatable {
         var pulse: Bool
         var audioLevel: Double
         var logicalWidth: Float
+        var variant: LyricifyBackgroundVariant
     }
 
     private func hybridStillRequest() -> HybridStillRequest? {
@@ -2278,7 +2323,8 @@ struct SyncedLyricsScroller: View, Equatable {
             baseBottomColor: base.darkened(by: 0.45),
             pulse: UserDefaults.standard.bool(forKey: "bgLyricifyPulse"),
             audioLevel: player.clock.audioLevel,
-            logicalWidth: Float(UIScreen.main.bounds.width))
+            logicalWidth: Float(UIScreen.main.bounds.width),
+            variant: cardBackgroundVariant)
     }
 
     /// The lyrics-mode background as one still frame,
@@ -2302,7 +2348,8 @@ struct SyncedLyricsScroller: View, Equatable {
             pulse: request.pulse,
             audioLevel: request.audioLevel,
             width: width, height: height,
-            logicalWidth: request.logicalWidth)
+            logicalWidth: request.logicalWidth,
+            variant: request.variant)
     }
 
     /// A selected row's background: the cached
@@ -2347,8 +2394,35 @@ struct SyncedLyricsScroller: View, Equatable {
                         .saturation(1.25)
                         .brightness(-0.08)
                 }
-                Color.black.opacity(0.22)
-                    .frame(width: geo.size.width, height: canvasHeight)
+                if !cardMaterialScrim {
+                    // The same scrim lyrics mode lays
+                    // over this background, so the
+                    // selected rows read at its
+                    // brightness, not darker.
+                    LinearGradient(
+                        colors: player.backgroundPalette
+                            .singleHueColor == nil ? [
+                            Color.black.opacity(0.10),
+                            Color.black.opacity(0.18),
+                            Color.black.opacity(0.36)
+                        ] : [
+                            Color.black.opacity(0.06),
+                            Color.black.opacity(0.10),
+                            Color.black.opacity(0.18)
+                        ],
+                        startPoint: .top, endPoint: .bottom)
+                        .frame(width: geo.size.width,
+                               height: canvasHeight)
+                }
+            }
+            .brightness(cardEffectiveBrightness)
+            .saturation(bgSaturation)
+            .overlay {
+                if !cardMaterialScrim {
+                    Color.black.opacity(
+                        player.backgroundPalette
+                            .singleHueColor == nil ? 0.24 : 0.10)
+                }
             }
             .offset(y: -CGFloat(max(position, 0)) * pitch)
             .frame(width: geo.size.width, height: geo.size.height,
@@ -2453,9 +2527,10 @@ struct SyncedLyricsScroller: View, Equatable {
         }
         .background {
             // The preview sits on the lyrics-mode
-            // background itself, so the card image
+            // background itself, at its own style
+            // and brightness, so the card image
             // and the sheet around it read as one
-            // surface.
+            // surface at the same brightness.
             PlayerBackgroundView(
                 audioLevels: player.clock.audioLevels,
                 palette: player.backgroundPalette,
@@ -2464,17 +2539,9 @@ struct SyncedLyricsScroller: View, Equatable {
                 trackId: player.currentTrack?.videoId ?? "",
                 albumName: player.currentTrack?.displayAlbum ?? "",
                 artistName: player.currentTrack?.artist ?? "",
-                softened: false,
-                styleOverride: "currentHybrid",
-                brightnessOverride: antennaHybridOverride ? 0.12 : nil
+                softened: false
             )
             .ignoresSafeArea()
-            // The card itself is darkened toward
-            // black; the sheet around the preview
-            // takes the same darkening so the two
-            // read as one surface.
-            Color.black.opacity(0.55)
-                .ignoresSafeArea()
         }
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
@@ -7240,6 +7307,28 @@ private struct LyricCardExportView: View {
     @AppStorage("bgSaturation") private var bgSaturation: Double = 1
     @AppStorage("bgStyleLyrics") private var bgStyleLyrics = "current"
 
+    /// Whether the effective variant carries
+    /// its own material scrim, so lyrics mode
+    /// lays no scrim or darkening overlay over
+    /// it and the card must not either.
+    private var materialScrim: Bool {
+        switch bgStyleLyrics {
+        case "lyricify", "lyricifyClassic", "amll":
+            return true
+        case "hybrid":
+            return !(player.currentTrack?.hasAntennaJacket == true
+                     && !player.backgroundPalette.isEmpty)
+        case "auto":
+            if let image = player.backgroundImage,
+               PlayerBackgroundView.coverIsColourful(image) {
+                return false
+            }
+            return true
+        default:
+            return false
+        }
+    }
+
     private var effectiveBrightness: Double {
         // The ANTENNA jacket under the hybrid
         // style renders at a fixed +12% in lyrics
@@ -7297,7 +7386,7 @@ private struct LyricCardExportView: View {
         // colour through lyrics mode as one
         // gradient; the card background follows
         // the same stops.
-        let single = palette.singleHueColor
+        let single = materialScrim ? nil : palette.singleHueColor
         // The pools stand where the live
         // background has them at this moment, so
         // the card and lyrics mode show the same
@@ -7345,29 +7434,33 @@ private struct LyricCardExportView: View {
                     }
                     .scaleEffect(1.0 + player.clock.audioLevel * 0.05)
                 }
-                // The card reads blackish: the
-                // jacket colours stay as the base,
-                // but a heavy black scrim pulls the
-                // whole background toward black so
-                // the white lyrics sit on a dark
-                // surface.
-                LinearGradient(
-                    colors: single == nil ? [
-                        Color.black.opacity(0.38),
-                        Color.black.opacity(0.46),
-                        Color.black.opacity(0.58)
-                    ] : [
-                        Color.black.opacity(0.34),
-                        Color.black.opacity(0.42),
-                        Color.black.opacity(0.54)
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
+                // The scrim lyrics mode lays over
+                // this background, at the same
+                // values, so the card reads at
+                // lyrics mode's brightness. A
+                // material variant carries its own
+                // scrim and takes none here.
+                if !materialScrim {
+                    LinearGradient(
+                        colors: single == nil ? [
+                            Color.black.opacity(0.10),
+                            Color.black.opacity(0.18),
+                            Color.black.opacity(0.36)
+                        ] : [
+                            Color.black.opacity(0.06),
+                            Color.black.opacity(0.10),
+                            Color.black.opacity(0.18)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                }
             }
             .brightness(effectiveBrightness)
             .saturation(bgSaturation)
-            Color.black.opacity(single == nil ? 0.42 : 0.34)
+            if !materialScrim {
+                Color.black.opacity(single == nil ? 0.24 : 0.10)
+            }
             LyricCardView(texts: texts, title: title,
                           artist: artist, artwork: artwork)
                 .frame(width: 440)
@@ -7457,7 +7550,7 @@ private struct LyricCardView: View {
                          Color.white.opacity(0.05)],
                 startPoint: .top,
                 endPoint: .bottom))
-            .background(Color.black.opacity(0.20))
+            .background(Color.black.opacity(0.12))
             Divider().overlay(Color.white.opacity(0.22))
             HStack(spacing: 16) {
                 Group {
@@ -7486,12 +7579,12 @@ private struct LyricCardView: View {
             .padding(20)
             // The jacket row sits on a deeper,
             // darker band than the lyric area
-            // above it, while both stay blackish
-            // over the darkened background.
-            .background(Color.black.opacity(0.48))
+            // above it, over the same background
+            // at lyrics mode's brightness.
+            .background(Color.black.opacity(0.32))
         }
-        // Translucent, so the darkened
-        // lyrics-mode background shows through
+        // Translucent, so the lyrics-mode
+        // background shows through
         // the card, and the hairline edge keeps
         // the card's shape over dark pools.
         .clipShape(RoundedRectangle(cornerRadius: 24))

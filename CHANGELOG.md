@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.32.9
+
+- 歌詞カードとそのプレビューの背景が、歌詞モードよりずっと暗く出る問題を直した。カード側に重ねていた黒いスクリムと全面の黒が歌詞モードより濃く、プレビュー画面にもさらに黒が重なっていたため、明るい背景の曲でもほぼ黒になっていた。今はスクリムも全面の黒も歌詞モードと同じ値で、プレビュー画面は歌詞モードの背景そのものの上にカードが乗る。背景のスタイルも実際に表示しているものにそろえたので、ハイブリッドではハイブリッドの色、ANTENNAのジャケ写では明るさ12%の現行色、単色のジャケ写ではその色の続きになる。明るさと彩度の設定もそのまま効く。ジャケ写の列は歌詞の列より濃いまま、カードの大きさや保存・共有の流れは変えていない。長押しの選択画面で選んだ行の背景も、同じ明るさで表示される。
+
+- The lyric card and its preview no longer come out far darker than lyrics mode. The card carried a heavier black scrim and full-card black overlay than lyrics mode, and the preview sheet added another black layer on top, so even a bright background read near-black. The scrim and overlay now use lyrics mode's own values, and the preview sits on the lyrics-mode background itself. The background style also follows the one actually showing: hybrid colours under the hybrid style, the current colours at +12% brightness for the ANTENNA jacket, and the colour continuation for a single-colour jacket, with the brightness and saturation settings applying as set. The jacket row stays deeper than the lyric rows, and the card's size and save/share flow are unchanged. Selected rows in the long-press selection sheet show at the same brightness too.
+
 ## v17.32.8
 
 - 英語の歌詞行で単語の間の空白が消えて表示される問題を直した。音節タイミングのある行を文節ごとに折り返すとき、空白だけの音節がどの文節にも入らず、行を組み立てると単語同士がくっついていた。空白は文節の末尾に残るようになったので、表示・折り返しの幅・ハイライト・長押し選択・歌詞カードのすべてで空白が保たれる。保存された歌詞データ自体は元から空白を持っていたため、既存の曲もそのまま直る。手動の改行や日本語行の折り返しは変えていない。
