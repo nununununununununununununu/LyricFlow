@@ -1854,6 +1854,11 @@ struct SyncedLyricsScroller: View, Equatable {
     @State private var cardArtwork: UIImage? = nil
     @State private var cardArtworkLoadedURL: URL? = nil
     @State private var trackSharePresented: Bool = false
+    /// The lyrics-mode background rendered once as a
+    /// still for the selected rows, cached per track
+    /// so selection changes never regenerate it.
+    @State private var selectionBackgroundStill: UIImage? = nil
+    @State private var selectionBackgroundKey: String? = nil
     /// The line just tapped to seek: a faint rounded
     /// card flashes behind it while its text shrinks
     /// a little, then both settle back.
@@ -1917,24 +1922,6 @@ struct SyncedLyricsScroller: View, Equatable {
         selectionAnchor = nil
         selectionEnd = nil
         endInteractionNow()
-    }
-
-    private var selectionFillColor: Color {
-        var red: CGFloat = 0
-        var green: CGFloat = 0
-        var blue: CGFloat = 0
-        var alpha: CGFloat = 0
-        guard player.dominantColor.getRed(&red, green: &green,
-                                          blue: &blue, alpha: &alpha) else {
-            return Color(uiColor: player.dominantColor)
-        }
-        let luminance = 0.2126 * red + 0.7152 * green + 0.0722 * blue
-        guard luminance > 0.60 else {
-            return Color(red: red, green: green, blue: blue)
-        }
-        let scale = 0.50 / luminance
-        return Color(red: red * scale, green: green * scale,
-                     blue: blue * scale)
     }
 
     /// The selection screen a long press opens:
@@ -2014,12 +2001,22 @@ struct SyncedLyricsScroller: View, Equatable {
                                             // lifted by a soft shadow;
                                             // the shadow is on every row
                                             // so selecting never pops it
-                                            // in or out.
-                                            RoundedRectangle(cornerRadius: 14)
-                                                .fill(chosen ? selectionFillColor
-                                                      : Color(uiColor: .systemBackground))
-                                                .shadow(color: .black.opacity(0.10),
-                                                        radius: 8, x: 0, y: 2)
+                                            // in or out. A selected row
+                                            // carries the lyrics-mode
+                                            // background itself, offset
+                                            // by its place in the chosen
+                                            // range so the block reads
+                                            // as one continuous surface.
+                                            if chosen {
+                                                selectedRowBackground(
+                                                    position: index
+                                                        - (selectedRange?.lowerBound ?? index))
+                                            } else {
+                                                RoundedRectangle(cornerRadius: 14)
+                                                    .fill(Color(uiColor: .systemBackground))
+                                                    .shadow(color: .black.opacity(0.10),
+                                                            radius: 8, x: 0, y: 2)
+                                            }
                                         }
                                         .contentShape(RoundedRectangle(cornerRadius: 14))
                                         .animation(nil, value: chosen)
@@ -2068,6 +2065,12 @@ struct SyncedLyricsScroller: View, Equatable {
         .presentationDetents([.large])
         .presentationDragIndicator(.hidden)
         .presentationCornerRadius(32)
+        .task(id: selectionBackgroundRenderKey) {
+            let key = selectionBackgroundRenderKey
+            guard selectionBackgroundKey != key else { return }
+            selectionBackgroundStill = renderHybridStill()
+            selectionBackgroundKey = key
+        }
         .task(id: cardArtworkURL) {
             guard let cardArtworkURL,
                   cardArtworkLoadedURL != cardArtworkURL,
@@ -2087,6 +2090,105 @@ struct SyncedLyricsScroller: View, Equatable {
         }
         .sheet(isPresented: $cardPreviewPresented) {
             cardPreview
+        }
+    }
+
+    /// What the cached selected-row background was
+    /// rendered from: the track and whether its
+    /// palette and artwork had landed yet.
+    private var selectionBackgroundRenderKey: String {
+        "\(player.currentTrack?.videoId ?? "")|\(player.backgroundPalette.count)|\(player.backgroundImage != nil)"
+    }
+
+    /// The lyrics-mode background as one still frame,
+    /// through the live background's own passes, or
+    /// nil when no palette or artwork is available
+    /// yet (the row then falls back to the blurred
+    /// artwork over the base gradient).
+    @MainActor
+    private func renderHybridStill() -> UIImage? {
+        let palette = player.backgroundPalette
+        let base = player.dominantColor
+        return player.backgroundImage.flatMap { image in
+            palette.isEmpty ? nil
+                : LyricifyBackgroundRenderer
+                    .renderCurrentHybridStill(
+                        image: image,
+                        trackId: player.currentTrack?
+                            .videoId ?? "",
+                        poolColors: [0, 1, 2, 3, 4, 0, 1]
+                            .map { index in
+                                index < palette.count
+                                    ? palette[index]
+                                        .backgroundPoolColor()
+                                    : UIColor(white: 0,
+                                              alpha: 0)
+                            },
+                        baseColor: base,
+                        baseTopColor:
+                            base.darkened(by: 0.08),
+                        baseBottomColor:
+                            base.darkened(by: 0.45),
+                        pulse: UserDefaults.standard.bool(
+                            forKey: "bgLyricifyPulse"),
+                        audioLevel: player.clock.audioLevel,
+                        width: 1080, height: 1920,
+                        logicalWidth: Float(
+                            UIScreen.main.bounds.width))
+        }
+    }
+
+    /// A selected row's background: the cached
+    /// lyrics-mode still on a fixed-height canvas,
+    /// shifted up by the row's place in the chosen
+    /// range (one row pitch per step), clipped to
+    /// the card shape with the same soft shadow as
+    /// the white cards. The canvas height never
+    /// changes with the selection size, so the
+    /// background does not rescale or jump while
+    /// the range changes; a light scrim keeps the
+    /// white text readable over bright pools.
+    @ViewBuilder
+    private func selectedRowBackground(position: Int) -> some View {
+        GeometryReader { geo in
+            let pitch: CGFloat = 56
+            let canvasHeight: CGFloat = 720
+            ZStack(alignment: .topLeading) {
+                LinearGradient(
+                    colors: [
+                        Color(player.dominantColor.darkened(by: 0.08)),
+                        Color(player.dominantColor),
+                        Color(player.dominantColor.darkened(by: 0.45))
+                    ],
+                    startPoint: .top, endPoint: .bottom)
+                    .frame(width: geo.size.width, height: canvasHeight)
+                if let selectionBackgroundStill {
+                    Image(uiImage: selectionBackgroundStill)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: geo.size.width,
+                               height: canvasHeight)
+                        .clipped()
+                } else if let fallback = player.backgroundImage {
+                    Image(uiImage: fallback)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: geo.size.width,
+                               height: canvasHeight)
+                        .clipped()
+                        .blur(radius: 40)
+                        .saturation(1.25)
+                        .brightness(-0.08)
+                }
+                Color.black.opacity(0.22)
+                    .frame(width: geo.size.width, height: canvasHeight)
+            }
+            .offset(y: -CGFloat(max(position, 0)) * pitch)
+            .frame(width: geo.size.width, height: geo.size.height,
+                   alignment: .topLeading)
+            .clipShape(RoundedRectangle(cornerRadius: 14))
+            .shadow(color: .black.opacity(0.10),
+                    radius: 8, x: 0, y: 2)
         }
     }
 
@@ -2217,12 +2319,11 @@ struct SyncedLyricsScroller: View, Equatable {
     }
 
     /// Renders the chosen lines as the lyric
-    /// card image once, for whichever route
-    /// takes it next: the preview with saving
-    /// to Photos and the system share sheet,
-    /// or one of the destination tiles. The
-    /// share sheet keeps its stock preview
-    /// header and destinations.
+    /// card image once for the preview, where
+    /// saving to Photos and the system share
+    /// sheet sit side by side. The share sheet
+    /// keeps its stock preview header and
+    /// destinations.
     @MainActor
     @discardableResult
     private func renderLyricCard() -> Bool {
@@ -2236,37 +2337,7 @@ struct SyncedLyricsScroller: View, Equatable {
         // of the pools. The pool order and base
         // stops are the lyrics-mode ones the
         // player hands the live background.
-        let palette = player.backgroundPalette
-        let base = player.dominantColor
-        let backgroundStill: UIImage? =
-            player.backgroundImage.flatMap {
-            image in
-            palette.isEmpty ? nil
-                : LyricifyBackgroundRenderer
-                    .renderCurrentHybridStill(
-                        image: image,
-                        trackId: player.currentTrack?
-                            .videoId ?? "",
-                        poolColors: [0, 1, 2, 3, 4, 0, 1]
-                            .map { index in
-                                index < palette.count
-                                    ? palette[index]
-                                        .backgroundPoolColor()
-                                    : UIColor(white: 0,
-                                              alpha: 0)
-                            },
-                        baseColor: base,
-                        baseTopColor:
-                            base.darkened(by: 0.08),
-                        baseBottomColor:
-                            base.darkened(by: 0.45),
-                        pulse: UserDefaults.standard.bool(
-                            forKey: "bgLyricifyPulse"),
-                        audioLevel: player.clock.audioLevel,
-                        width: 1080, height: 1920,
-                        logicalWidth: Float(
-                            UIScreen.main.bounds.width))
-        }
+        let backgroundStill = renderHybridStill()
         let renderer = ImageRenderer(content:
             LyricCardExportView(texts: selectedTexts, title: cardTitle,
                                 artist: cardArtist, artwork: cardArtwork,

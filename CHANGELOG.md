@@ -3,11 +3,11 @@
 ## v17.31.5
 
 - 歌詞の長押し選択シートから、AirDrop・Instagram・メッセージ・その他のアプリのタイルと区切り線をなくし、その分の高さを歌詞一覧に回した。表示される歌詞行が増え、次の行が少しだけ見える形はそのまま。歌詞カードのプレビュー・保存・共有は、下の丸い「歌詞カード」から今まで通り開ける。「曲を共有」と「問題を報告」も今まで通り。
-- 選択していない歌詞カードを灰色から白にし、柔らかい影を付けた。白いシートの上でカードとして浮いて見える。選択中の行は今まで通りジャケ写の色で塗られる。
+- 選択していない歌詞カードを灰色から白にし、柔らかい影を付けた。白いシートの上でカードとして浮いて見える。選択中の行は単色の塗りつぶしではなく、歌詞モードの背景そのものがカードの形に切り取られて表示され、複数行選んだときは一続きの背景としてつながる。
 - 選択範囲を変えたときに、行が暗く点滅して文字が薄くにじんで見える問題を直した。選択の切り替えにアニメーションが付いていたため、背景色と文字色が互いを通り抜ける途中の色が見えていた。今はアニメーションなしで即座に切り替わり、文字は常にはっきり表示される。選択の仕組み、上限、行数・文字数表示、同期歌詞の動き、プレイヤーの配置は変えていない。
 
 - The long-press lyrics selection sheet no longer shows the AirDrop, Instagram, Messages and Other app tiles or the divider under them; that height now goes to the lyric list, so more rows show with a glimpse of the next row as before. The lyric card preview, save and share open from the round 歌詞カード action at the bottom, exactly as before, and 曲を共有 and 問題を報告 are unchanged.
-- Unselected lyric cards are white with a soft shadow instead of grey, reading as cards lifted on the white sheet. Selected rows keep their solid jacket-colour fill.
+- Unselected lyric cards are white with a soft shadow instead of grey, reading as cards lifted on the white sheet. Selected rows carry the lyrics-mode background itself, clipped to the card shape and continuous across a multi-row selection, instead of a solid colour fill.
 - Changing the selection no longer flashes rows dark with washed-out text. An implicit animation was interpolating the rows' background and text colours through each other; selection now switches instantly with no animation and the text stays fully visible. Selection behaviour, limits, the line and character counts, synced-lyric motion and the player layout are unchanged.
 
 ## v17.31.4
