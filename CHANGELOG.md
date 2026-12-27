@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.30.4
+
+- 歌詞の長押し選択シートの表示を大きくした。選択する歌詞行の文字を18ptから28ptにし、カードの余白と行間も広げたので、選択画面では4行と少しだけが見えて、続きはスクロールで見る形になった。選択の仕組み、最大12行、文字数表示、下のボタン、プレビュー・保存・共有の流れは変えていない。
+
+- The long-press lyrics selection sheet is larger throughout its list. The selectable lines went from 18pt to 28pt with roomier card padding and spacing, so about four lines and a glimpse of the next fit on screen at once and the rest scroll. Selection, the twelve-line limit, the character count, the actions along the bottom, and the preview, save and share flow are unchanged.
+
 ## v17.30.3
 
 - 同期歌詞の動きの処理を軽くした。アニメーションと配置、浮き・太さ・ハイライト・スクロールの数値は変えていない。今までは関係ない更新のたびに歌詞のレイアウトと文字の描画をやり直し、毎フレーム、ハイライトの曲線の計算と文字画像の包み直しもしていた。今は行ごとに一度だけ用意して使い回すので、同じ見た目のまま処理が軽くなる。
