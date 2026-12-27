@@ -1305,6 +1305,66 @@ private func wrappedRows(text: String, syllables: [LyricSyllable]?, maxWidth: CG
 }
 
 private func wrappedRowsUncached(text: String, syllables: [LyricSyllable]?, maxWidth: CGFloat, fontSize: Double, weightName: String, aiBreaks: [Int] = [], maxCharacters: Int? = nil) -> [String] {
+    // A hand-entered line break inside the line is an
+    // explicit row break: each side wraps on its own
+    // and the rows join in order. Without this the
+    // newline stayed inside a single wrapped row,
+    // whose one-row rendering (lineLimit 1 in the
+    // plain layer, one glyph row in the sweep) showed
+    // only the part before the break and left the
+    // rest undrawn while the row height was still
+    // reserved. Runs of breaks and breaks at either
+    // end collapse away, so they open no blank row;
+    // the stored text itself is untouched and stays
+    // editable as entered. The newline is in no row,
+    // so it is never a countable character and the
+    // sweep front crosses straight from the last
+    // glyph above the break to the first below it.
+    if text.contains(where: { $0.isNewline }) {
+        let chars = Array(text)
+        var paragraphs: [(range: Range<Int>, text: String)] = []
+        var start = 0
+        var index = 0
+        func emit(upTo end: Int) {
+            var lo = start
+            var hi = end
+            while lo < hi, chars[lo].isWhitespace { lo += 1 }
+            while hi > lo, chars[hi - 1].isWhitespace { hi -= 1 }
+            guard lo < hi else { return }
+            paragraphs.append((lo..<hi, String(chars[lo..<hi])))
+        }
+        while index < chars.count {
+            if chars[index].isNewline {
+                emit(upTo: index)
+                // A CRLF pair is one break, not two.
+                if chars[index] == "\r", index + 1 < chars.count,
+                   chars[index + 1] == "\n" {
+                    index += 1
+                }
+                index += 1
+                start = index
+            } else {
+                index += 1
+            }
+        }
+        emit(upTo: chars.count)
+        guard !paragraphs.isEmpty else { return [""] }
+        var rows: [String] = []
+        for paragraph in paragraphs {
+            let paragraphBreaks = aiBreaks
+                .filter { paragraph.range.contains($0) }
+                .map { $0 - paragraph.range.lowerBound }
+                .filter { $0 > 0 && $0 < paragraph.text.count }
+            rows.append(contentsOf: wrappedRowsUncached(
+                text: paragraph.text,
+                syllables: slicedSyllables(syllables, text: text,
+                                           range: paragraph.range),
+                maxWidth: maxWidth, fontSize: fontSize,
+                weightName: weightName, aiBreaks: paragraphBreaks,
+                maxCharacters: maxCharacters))
+        }
+        return rows.isEmpty ? [""] : rows
+    }
     // A character cap (nine, on Japanese-only lines)
     // folds the whole line under both limits at once,
     // scoring every break for word and phrase

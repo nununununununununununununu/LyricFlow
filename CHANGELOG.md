@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.31.4
+
+- 同期歌詞の編集で歌詞の途中に改行を入れた行が、その改行の位置で空いて表示され、改行より後ろが見えなくなっていた問題を直した。改行は行の折り返し位置として扱い、改行の前後が連続した行として表示される。すでに保存されている改行入りの編集も、編集し直さなくてもそのまま表示される。連続した改行や行頭・行末の改行は空行を作らない。ハイライトは改行をまたいで前後の文字を順に進み、改行自体は歌う文字として数えない。左右のパート分け、小さく付くコーラス行、翻訳行、長押し選択と歌詞カードは今まで通りで、改行のない行の折り返しや同期歌詞の動き、プレイヤーの配置は変えていない。
+
+- A lyric line edited to contain a hand-entered line break no longer opens a blank gap at the break with the text after it missing. The break is now an explicit row break, and the text before and after it renders on consecutive rows. Edits already saved with breaks display correctly without re-editing, and repeated breaks or breaks at either end open no blank row. The highlight crosses the break in reading order and the break itself is not counted as a sung character. Left/right part alignment, the small attached background-vocal line, the translation row, long-press selection and the lyric card work as before, and wrapping for lines without hand-entered breaks, synced-lyric motion and the player layout are unchanged.
+
 ## v17.31.3
 
 - ホームタブのアイコンをくっきりさせた。形・大きさ・位置は変えていない。今までは他のタブアイコンより低い解像度で描いていたため、並ぶと輪郭がぼやけて見えていた。今は他のタブアイコンと同じ解像度で描く。
