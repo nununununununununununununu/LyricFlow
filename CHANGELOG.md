@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.32.2
+
+- 同期歌詞の行が表示領域を超えて右端で切れる問題を直した。折り返しは拡大前の幅で計算されていたため、現在の行が少し大きく表示されると行が表示領域からはみ出していた。今は現在の行の大きさで収まる幅に折り返すので、英語と日本語が混ざった長い行でも右端で切れない。あわせて、折り返しの途中で残りが1行に収まらないまま最後の行にまとめられてしまう場合と、英字部分の太さが計測に反映されていない場合も直し、どの経路で折り返しても表示領域を超える行が残らないようにした。日本語だけの行の9文字・10文字のルール、改行、パート分け、カラオケハイライトの浮きと太さ、スクロール、間奏ドット、プレイヤーの配置は変えていない。
+
+- Synced lyric rows no longer run past the display area and get cut off at the right edge. Rows were folded for the unscaled width, so the current line, drawn slightly larger, could grow beyond the area. Rows now fold to the width the current line is drawn at, so long mixed English/Japanese lines stay inside. Two related paths are fixed as well: a remainder that no longer fit one row being joined into an overwide last row, and Latin runs being measured lighter than they render; whichever path folds a line, no row wider than the display area remains. The nine/ten-character rule for Japanese-only lines, manual line breaks, part split, karaoke lift and weight, scrolling, interlude dots and the player layout are unchanged.
+
 ## v17.32.1
 
 - ローカル曲の手動同期歌詞で、歌詞を貼り付けて時刻を付けた後でも行を追加できるようにした。今までは行の追加は一覧の最後だけだった。今は行と行の間の「＋」で新しい行を間に入れられ、最後への追加も今までどおりできる。保存して開き直した後でも追加でき、既存の行・時刻・文節の時刻・間奏・パート分け・作成者名はそのまま残る。追加した行は時刻未設定で入り、文字を入れて時刻と文節の時刻を付けてから保存する。保存の仕方は今までどおりで、時刻の付いた行だけが保存される。

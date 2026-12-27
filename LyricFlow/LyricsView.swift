@@ -529,11 +529,22 @@ private func lyricUIFont(fontSize: Double, weightName: String) -> UIFont {
                       weight: lyricUIFontWeight(weightName: weightName))
 }
 
+/// The focused line renders at this scale (see
+/// lineView), so wrapping must fit inside the
+/// display width divided by it: a row folded to the
+/// full unscaled width grows past the display area
+/// the moment it becomes the current line.
+private let lyricLitScale: CGFloat = 1.05
+
 /// Plain TextKit wrapping of a string at a fixed width —
 /// the fallback fold, used for lines with no syllable data
 /// and for single phrases longer than a whole row.
-private func textKitRows(text: String, font: UIFont, effectiveWidth: CGFloat) -> [String] {
-    let storage = NSTextStorage(string: text, attributes: [.font: font])
+private func textKitRows(text: String, fontSize: Double, weightName: String, effectiveWidth: CGFloat) -> [String] {
+    // Measured with the per-run weights the row
+    // renders with (Latin runs one step up), so a
+    // folded row can never be wider drawn than it
+    // was measured.
+    let storage = NSTextStorage(attributedString: mixedLyricAttributed(text, fontSize: fontSize, baseWeightName: weightName))
     let manager = NSLayoutManager()
     let container = NSTextContainer(size: CGSize(width: effectiveWidth, height: .greatestFiniteMagnitude))
     container.lineFragmentPadding = 0
@@ -655,12 +666,12 @@ private func startsWithParticle(_ row: String) -> Bool {
     return false
 }
 
-private func particleFixed(_ rows: [String], font: UIFont, effectiveWidth: CGFloat) -> [String] {
+private func particleFixed(_ rows: [String], fontSize: Double, weightName: String, effectiveWidth: CGFloat) -> [String] {
     guard rows.count > 1 else { return rows }
     let singles = rowStartParticleSingles
     let doubles = rowStartParticleDoubles
     func width(of string: String) -> CGFloat {
-        (string as NSString).size(withAttributes: [.font: font]).width
+        mixedLyricAttributed(string, fontSize: fontSize, baseWeightName: weightName).size().width
     }
     var result = rows
     for i in 0..<(result.count - 1) {
@@ -683,7 +694,7 @@ private func particleFixed(_ rows: [String], font: UIFont, effectiveWidth: CGFlo
     return result
 }
 
-private func widowFixed(_ rows: [String], text: String, font: UIFont, effectiveWidth: CGFloat) -> [String] {
+private func widowFixed(_ rows: [String], text: String, fontSize: Double, weightName: String, effectiveWidth: CGFloat) -> [String] {
     // Repair triggers: an orphan row of one or two
     // characters ANYWHERE in the rows — the middle
     // counts too (されど / by / my side 不安 喝采 連帯,
@@ -707,7 +718,7 @@ private func widowFixed(_ rows: [String], text: String, font: UIFont, effectiveW
     let particleStart = rows.dropFirst().contains { startsWithParticle($0) }
     let midWord = breaksMidWord(rows: rows, text: text)
     guard orphanRow || particleStart || midWord,
-          let balanced = wordBalancedRows(text: text, font: font, effectiveWidth: effectiveWidth),
+          let balanced = wordBalancedRows(text: text, fontSize: fontSize, weightName: weightName, effectiveWidth: effectiveWidth),
           balanced.count > 1
     else { return rows }
     if !midWord {
@@ -798,18 +809,18 @@ private func breaksMidWord(rows: [String], text: String) -> Bool {
 /// と・へ・も) wins ties. Returns nil when the tokenizer
 /// cannot segment the text, so the caller can fall back
 /// to plain TextKit folding.
-private func wordBalancedRows(text: String, font: UIFont, effectiveWidth: CGFloat) -> [String]? {
+private func wordBalancedRows(text: String, fontSize: Double, weightName: String, effectiveWidth: CGFloat) -> [String]? {
     let tokens = wordTokens(text)
     guard tokens.count > 1, tokens.joined() == text else { return nil }
     func width(of string: String) -> CGFloat {
-        (string as NSString).size(withAttributes: [.font: font]).width
+        mixedLyricAttributed(string, fontSize: fontSize, baseWeightName: weightName).size().width
     }
     // A single token wider than a row is folded by
     // TextKit into pieces that then act as tokens.
     var units: [String] = []
     for token in tokens {
         if width(of: token) > effectiveWidth {
-            units.append(contentsOf: textKitRows(text: token, font: font, effectiveWidth: effectiveWidth))
+            units.append(contentsOf: textKitRows(text: token, fontSize: fontSize, weightName: weightName, effectiveWidth: effectiveWidth))
         } else {
             units.append(token)
         }
@@ -825,8 +836,17 @@ private func wordBalancedRows(text: String, font: UIFont, effectiveWidth: CGFloa
     var rowsLeft = rowCount
     while index < units.count {
         if rowsLeft <= 1 {
-            rows.append(units[index...].joined())
-            break
+            // The estimated row count can run out
+            // while the remainder is still wider than
+            // one row (the earlier rows underfilled
+            // at word boundaries): keep folding
+            // instead of joining the rest into a row
+            // that runs past the display area.
+            if remaining <= effectiveWidth {
+                rows.append(units[index...].joined())
+                break
+            }
+            rowsLeft = max(2, Int((remaining / effectiveWidth).rounded(.up)))
         }
         let target = remaining / CGFloat(rowsLeft)
         var bestEnd = index + 1
@@ -1292,12 +1312,65 @@ private func wrappedRows(text: String, syllables: [LyricSyllable]?, maxWidth: CG
     if let cached = WrappedRowsCache.shared.get(key) {
         return cached
     }
+    // Rows are folded for the focused line's scale:
+    // every line uses the same rows lit or not, and
+    // the lit line is the widest rendering, so its
+    // width is the one that must fit the display
+    // area. The cache key above keeps the display
+    // width itself; the scale is a constant, so no
+    // stale rows can be served for another width.
     let result = wrappedRowsUncached(
-        text: text, syllables: syllables, maxWidth: maxWidth,
+        text: text, syllables: syllables, maxWidth: maxWidth / lyricLitScale,
         fontSize: fontSize, weightName: weightName,
         aiBreaks: aiBreaks, maxCharacters: maxCharacters)
     WrappedRowsCache.shared.set(key, result)
     return result
+}
+
+/// Last guarantee that no row runs past the display
+/// area: any row still wider than the wrap width
+/// (measured with the per-run rendering weights) is
+/// folded again at word boundaries, or by plain
+/// TextKit folding when it is one long word. Rows
+/// already inside the width pass through untouched,
+/// so the chosen breaks only change where a row
+/// would otherwise overflow.
+private func foldOverwideRows(_ rows: [String], maxWidth: CGFloat, fontSize: Double, weightName: String) -> [String] {
+    let effectiveWidth = max(maxWidth - 6, 1)
+    func width(of string: String) -> CGFloat {
+        mixedLyricAttributed(string, fontSize: fontSize, baseWeightName: weightName).size().width
+    }
+    var result: [String] = []
+    for row in rows {
+        let trimmedRow = row.trimmingCharacters(in: .whitespaces)
+        guard width(of: trimmedRow) > effectiveWidth else {
+            result.append(row)
+            continue
+        }
+        let pieces = wordBalancedRows(text: trimmedRow, fontSize: fontSize, weightName: weightName, effectiveWidth: effectiveWidth)
+            ?? textKitRows(text: trimmedRow, fontSize: fontSize, weightName: weightName, effectiveWidth: effectiveWidth)
+        for piece in pieces {
+            let trimmedPiece = piece.trimmingCharacters(in: .whitespaces)
+            if width(of: trimmedPiece) <= effectiveWidth || trimmedPiece.count <= 1 {
+                result.append(piece)
+            } else {
+                // One unbreakable run still too wide:
+                // fold it by characters that fit.
+                var rest = trimmedPiece
+                while width(of: rest) > effectiveWidth, rest.count > 1 {
+                    var take = rest.count - 1
+                    while take > 1, width(of: String(rest.prefix(take))) > effectiveWidth {
+                        take -= 1
+                    }
+                    result.append(String(rest.prefix(take)))
+                    rest = String(rest.dropFirst(take))
+                        .trimmingCharacters(in: .whitespaces)
+                }
+                if !rest.isEmpty { result.append(rest) }
+            }
+        }
+    }
+    return result.isEmpty ? rows : result
 }
 
 private func wrappedRowsUncached(text: String, syllables: [LyricSyllable]?, maxWidth: CGFloat, fontSize: Double, weightName: String, aiBreaks: [Int] = [], maxCharacters: Int? = nil) -> [String] {
@@ -1368,16 +1441,18 @@ private func wrappedRowsUncached(text: String, syllables: [LyricSyllable]?, maxW
     // a short row cannot keep a break that cuts a
     // word or an inflection in two.
     if let maxCharacters, maxCharacters > 0 {
-        return characterCappedLineRows(
+        return foldOverwideRows(characterCappedLineRows(
             text: text, syllables: syllables,
             maxWidth: maxWidth, fontSize: fontSize,
             weightName: weightName, aiBreaks: aiBreaks,
-            maxCharacters: maxCharacters)
+            maxCharacters: maxCharacters),
+            maxWidth: maxWidth, fontSize: fontSize, weightName: weightName)
     }
-    return wrappedRowsUncapped(
+    return foldOverwideRows(wrappedRowsUncapped(
         text: text, syllables: syllables, maxWidth: maxWidth,
         fontSize: fontSize, weightName: weightName,
-        aiBreaks: aiBreaks)
+        aiBreaks: aiBreaks),
+        maxWidth: maxWidth, fontSize: fontSize, weightName: weightName)
 }
 
 private func wrappedRowsUncapped(text: String, syllables: [LyricSyllable]?, maxWidth: CGFloat, fontSize: Double, weightName: String, aiBreaks: [Int] = []) -> [String] {
@@ -1395,9 +1470,11 @@ private func wrappedRowsUncapped(text: String, syllables: [LyricSyllable]?, maxW
     // at least 3 characters; otherwise the whole set
     // is ignored and the rule wrapping decides alone.
     if !aiBreaks.isEmpty {
-        let font = lyricUIFont(fontSize: fontSize, weightName: lyricWeightName(for: text, base: weightName))
         let effectiveWidth = max(maxWidth - 6, 1)
-        let textWidth = (text as NSString).size(withAttributes: [.font: font]).width
+        func aiWidth(of string: String) -> CGFloat {
+            mixedLyricAttributed(string, fontSize: fontSize, baseWeightName: weightName).size().width
+        }
+        let textWidth = aiWidth(of: text)
         if textWidth > effectiveWidth {
             let chars = Array(text)
             let offsets = Array(Set(aiBreaks)).sorted()
@@ -1408,7 +1485,7 @@ private func wrappedRowsUncapped(text: String, syllables: [LyricSyllable]?, maxW
                 for i in 0..<(bounds.count - 1) {
                     let row = String(chars[bounds[i]..<bounds[i + 1]])
                         .trimmingCharacters(in: .whitespaces)
-                    let rowWidth = (row as NSString).size(withAttributes: [.font: font]).width
+                    let rowWidth = aiWidth(of: row)
                     if row.filter({ !$0.isWhitespace }).count < 3 || rowWidth > effectiveWidth {
                         valid = false
                         break
@@ -1425,9 +1502,7 @@ private func wrappedRowsUncapped(text: String, syllables: [LyricSyllable]?, maxW
             // still; this guards any set that reaches
             // here another way.
             if valid, rows.count > 1 {
-                let widths = rows.map {
-                    ($0 as NSString).size(withAttributes: [.font: font]).width
-                }
+                let widths = rows.map { aiWidth(of: $0) }
                 if let lo = widths.min(), let hi = widths.max(),
                    lo > 0, hi > lo * 2.0 {
                     valid = false
@@ -1474,21 +1549,17 @@ private func wrappedRowsUncapped(text: String, syllables: [LyricSyllable]?, maxW
         // recursion left as its own row (a two-letter
         // English word between two spaces) must not
         // survive just because it sits in the middle.
-        let font = lyricUIFont(fontSize: fontSize, weightName: lyricWeightName(for: text, base: weightName))
-        return particleFixed(widowFixed(beforeRows + afterRows, text: text, font: font, effectiveWidth: fitWidth), font: font, effectiveWidth: fitWidth)
+        return particleFixed(widowFixed(beforeRows + afterRows, text: text, fontSize: fontSize, weightName: weightName, effectiveWidth: fitWidth), fontSize: fontSize, weightName: weightName, effectiveWidth: fitWidth)
     }
-    // The single-font fallback helpers keep the
-    // line-level weight (the whole line at the bumped
-    // weight when English-dominant, as before); the
-    // phrase packing below measures per-run instead,
-    // matching the per-run rendering.
-    let font = lyricUIFont(fontSize: fontSize, weightName: lyricWeightName(for: text, base: weightName))
+    // Every helper below measures with the per-run
+    // weights the row renders with, matching the
+    // phrase packing.
     let effectiveWidth = max(maxWidth - 6, 1)
     let (segments, forcedBreaks) = phraseSegments(text: text, syllables: syllables)
     guard segments.count > 1 else {
-        let single = wordBalancedRows(text: text, font: font, effectiveWidth: effectiveWidth)
-            ?? textKitRows(text: text, font: font, effectiveWidth: effectiveWidth)
-        return particleFixed(widowFixed(single, text: text, font: font, effectiveWidth: effectiveWidth), font: font, effectiveWidth: effectiveWidth)
+        let single = wordBalancedRows(text: text, fontSize: fontSize, weightName: weightName, effectiveWidth: effectiveWidth)
+            ?? textKitRows(text: text, fontSize: fontSize, weightName: weightName, effectiveWidth: effectiveWidth)
+        return particleFixed(widowFixed(single, text: text, fontSize: fontSize, weightName: weightName, effectiveWidth: effectiveWidth), fontSize: fontSize, weightName: weightName, effectiveWidth: effectiveWidth)
     }
     func width(of string: String) -> CGFloat {
         mixedLyricAttributed(string, fontSize: fontSize, baseWeightName: weightName).size().width
@@ -1507,8 +1578,8 @@ private func wrappedRowsUncapped(text: String, syllables: [LyricSyllable]?, maxW
             current = ""
         }
         if current.isEmpty, width(of: segment) > effectiveWidth {
-            let pieces = wordBalancedRows(text: segment, font: font, effectiveWidth: effectiveWidth)
-                ?? textKitRows(text: segment, font: font, effectiveWidth: effectiveWidth)
+            let pieces = wordBalancedRows(text: segment, fontSize: fontSize, weightName: weightName, effectiveWidth: effectiveWidth)
+                ?? textKitRows(text: segment, fontSize: fontSize, weightName: weightName, effectiveWidth: effectiveWidth)
             rows.append(contentsOf: pieces.dropLast())
             current = pieces.last ?? ""
         } else {
@@ -1516,7 +1587,7 @@ private func wrappedRowsUncapped(text: String, syllables: [LyricSyllable]?, maxW
         }
     }
     if !current.isEmpty { rows.append(current) }
-    return particleFixed(widowFixed(rows.isEmpty ? [text] : rows, text: text, font: font, effectiveWidth: effectiveWidth), font: font, effectiveWidth: effectiveWidth)
+    return particleFixed(widowFixed(rows.isEmpty ? [text] : rows, text: text, fontSize: fontSize, weightName: weightName, effectiveWidth: effectiveWidth), fontSize: fontSize, weightName: weightName, effectiveWidth: effectiveWidth)
 }
 
 /// One laid-out glyph of a wrapped row: its character, its x
@@ -3764,7 +3835,7 @@ struct SyncedLyricsScroller: View, Equatable {
             : (alignment == .trailing ? .trailing : .leading)
         let baseOpacity: Double = (isCurrent ? 1.0 : max(0.37 - Double(appearanceDistance - 1) * 0.03, 0.2))
             * (attachedHost != nil ? 0.55 : (line.isBackground ? 0.72 : 1.0))
-        let scale: CGFloat = (lit ? 1.05 : max(1.0 - CGFloat(appearanceDistance) * 0.015, 0.95))
+        let scale: CGFloat = (lit ? lyricLitScale : max(1.0 - CGFloat(appearanceDistance) * 0.015, 0.95))
             * (attachedHost != nil ? 0.62 : (line.isBackground ? 0.85 : 1.0))
         // The highlight FADES out instead of snapping
         // off: the
