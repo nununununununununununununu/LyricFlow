@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.5
+
+- 歌詞カードの形を整えた。カードは少し細くなり左右の余白が広がって、歌詞の上の余白も増えた。カード自体は濃く暗くなり、ジャケ写の列はさらに深い色で高さも増えた。カードの外側の背景は歌詞モードの色のまま変わらない。
+
+- The lyric card shape is refined. The card is a little narrower with wider side margins and more space above the lyrics. The card itself is darker and more opaque, and the jacket row is deeper and taller. The background outside the card keeps the lyrics-mode colours.
+
 ## v17.33.4
 
 - カラオケハイライトで歌い終わった文字が太くなる膨らみを弱めた。太め固定の土台では、非ラテン文字の加算が+0.08から+0.04、英字が+0.02から+0.01になった。iOS設定のアクセシビリティ「文字を太くする」がオンのときも加算は+0.02以下に収まる。歌い終わった部分が少し太く見える差は残し、浮きやスクロール、折り返しは変えていない。

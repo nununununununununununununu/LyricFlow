@@ -7572,7 +7572,7 @@ private struct LyricCardExportView: View {
             }
             LyricCardView(texts: texts, title: title,
                           artist: artist, artwork: artwork)
-                .frame(width: 440)
+                .frame(width: 408)
                 .shadow(color: .black.opacity(0.35), radius: 24, y: 10)
         }
         .clipped()
@@ -7645,7 +7645,9 @@ private struct LyricCardView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            .padding(22)
+            .padding(.horizontal, 24)
+            .padding(.top, 30)
+            .padding(.bottom, 24)
             // The wash spans the card's full width,
             // like the jacket row's band below; sized
             // to the longest line it stopped short
@@ -7655,12 +7657,12 @@ private struct LyricCardView: View {
             // than the jacket row below, so the
             // jacket row reads deeper in colour.
             .background(LinearGradient(
-                colors: [Color.white.opacity(0.10),
-                         Color.white.opacity(0.05)],
+                colors: [Color.white.opacity(0.04),
+                         Color.white.opacity(0.02)],
                 startPoint: .top,
                 endPoint: .bottom))
-            .background(Color.black.opacity(0.12))
-            Divider().overlay(Color.white.opacity(0.22))
+            .background(Color.black.opacity(0.38))
+            Divider().overlay(Color.white.opacity(0.14))
             HStack(spacing: 16) {
                 Group {
                     if let artwork {
@@ -7671,26 +7673,27 @@ private struct LyricCardView: View {
                         Color.white.opacity(0.18)
                     }
                 }
-                .frame(width: 76, height: 76)
+                .frame(width: 72, height: 72)
                 .clipShape(RoundedRectangle(cornerRadius: 9))
                 VStack(alignment: .leading, spacing: 3) {
                     Text(title)
-                        .font(.system(size: 22, weight: .semibold))
+                        .font(.system(size: 20, weight: .semibold))
                         .foregroundStyle(.white)
                         .lineLimit(1)
                     Text(artist)
-                        .font(.system(size: 19))
+                        .font(.system(size: 17))
                         .foregroundStyle(.white.opacity(0.85))
                         .lineLimit(1)
                 }
                 Spacer(minLength: 0)
             }
-            .padding(20)
+            .padding(.horizontal, 24)
+            .padding(.vertical, 24)
             // The jacket row sits on a deeper,
             // darker band than the lyric area
             // above it, over the same background
             // at lyrics mode's brightness.
-            .background(Color.black.opacity(0.32))
+            .background(Color.black.opacity(0.52))
         }
         // Translucent, so the lyrics-mode
         // background shows through
