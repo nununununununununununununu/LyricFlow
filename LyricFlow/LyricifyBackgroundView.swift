@@ -479,6 +479,91 @@ final class LyricifyBackgroundRenderer: NSObject, MTKViewDelegate {
         }
     }
 
+    /// One still frame of the current-colours
+    /// hybrid background, rendered through the
+    /// same passes the live view draws with, for
+    /// the lyric card picture: a plain-shape
+    /// approximation of the pools came out far
+    /// darker and bluer than the background on
+    /// screen, because the blur, the pinch mesh
+    /// and the material pass are what melt the
+    /// pools into the bright field lyrics mode
+    /// shows. The scrim, brightness, saturation
+    /// and darkening overlay the player lays
+    /// over the live background stay with the
+    /// caller, exactly as they sit over this
+    /// material on screen. Nil when Metal or
+    /// the artwork is unavailable, so the
+    /// caller can fall back.
+    static func renderCurrentHybridStill(
+        image: UIImage, trackId: String,
+        poolColors: [UIColor], baseColor: UIColor,
+        baseTopColor: UIColor, baseBottomColor: UIColor,
+        pulse: Bool, audioLevel: Double,
+        width: Int, height: Int, logicalWidth: Float
+    ) -> UIImage? {
+        let renderer = LyricifyBackgroundRenderer()
+        renderer.update(
+            image: image, trackId: trackId,
+            variant: .currentHybrid,
+            poolColors: poolColors, baseColor: baseColor,
+            baseTopColor: baseTopColor,
+            baseBottomColor: baseBottomColor,
+            lyricsMode: true, pulse: pulse,
+            audioLevel: audioLevel, paused: false)
+        return renderer.renderStill(
+            width: width, height: height,
+            logicalWidth: logicalWidth)
+    }
+
+    private func renderStill(
+        width: Int, height: Int, logicalWidth: Float
+    ) -> UIImage? {
+        guard let device, width > 0, height > 0
+        else { return nil }
+        let descriptor = MTLTextureDescriptor
+            .texture2DDescriptor(
+                pixelFormat: .bgra8Unorm,
+                width: width, height: height,
+                mipmapped: false)
+        descriptor.usage = [.renderTarget, .shaderRead]
+        descriptor.storageMode = .shared
+        guard let texture = device.makeTexture(
+            descriptor: descriptor) else { return nil }
+        let passDescriptor = MTLRenderPassDescriptor()
+        passDescriptor.colorAttachments[0].texture = texture
+        passDescriptor.colorAttachments[0].storeAction = .store
+        guard let commandBuffer = render(
+            outputTexture: texture,
+            outputDescriptor: passDescriptor,
+            logicalWidth: logicalWidth,
+            present: nil) else { return nil }
+        commandBuffer.waitUntilCompleted()
+        var pixels = [UInt8](
+            repeating: 0, count: width * height * 4)
+        texture.getBytes(
+            &pixels, bytesPerRow: width * 4,
+            from: MTLRegionMake2D(0, 0, width, height),
+            mipmapLevel: 0)
+        guard let provider = CGDataProvider(
+                data: Data(pixels) as CFData),
+              let cgImage = CGImage(
+                width: width, height: height,
+                bitsPerComponent: 8, bitsPerPixel: 32,
+                bytesPerRow: width * 4,
+                space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGBitmapInfo(
+                    rawValue: CGImageAlphaInfo
+                        .premultipliedFirst.rawValue
+                        | CGBitmapInfo.byteOrder32Little
+                            .rawValue),
+                provider: provider, decode: nil,
+                shouldInterpolate: false,
+                intent: .defaultIntent)
+        else { return nil }
+        return UIImage(cgImage: cgImage)
+    }
+
     func draw(in view: MTKView) {
         let now = CACurrentMediaTime()
         if lastTimestamp > 0, !paused {
@@ -486,18 +571,34 @@ final class LyricifyBackgroundRenderer: NSObject, MTKViewDelegate {
         }
         lastTimestamp = now
 
-        guard let device, let queue, let pipelines,
-              let currentArtwork,
-              let drawable = view.currentDrawable,
-              let outputDescriptor = view.currentRenderPassDescriptor
+        guard let drawable = view.currentDrawable,
+              let outputDescriptor =
+                view.currentRenderPassDescriptor
         else { return }
+        _ = render(
+            outputTexture: drawable.texture,
+            outputDescriptor: outputDescriptor,
+            logicalWidth: Float(drawable.texture.width)
+                / Float(max(view.contentScaleFactor, 1)),
+            present: drawable)
+    }
 
-        let outputWidth = drawable.texture.width
-        let outputHeight = drawable.texture.height
-        guard outputWidth > 0, outputHeight > 0 else { return }
+    private func render(
+        outputTexture: MTLTexture,
+        outputDescriptor: MTLRenderPassDescriptor,
+        logicalWidth: Float,
+        present drawable: CAMetalDrawable?
+    ) -> MTLCommandBuffer? {
+        guard let device, let queue, let pipelines,
+              let currentArtwork
+        else { return nil }
+
+        let outputWidth = outputTexture.width
+        let outputHeight = outputTexture.height
+        guard outputWidth > 0, outputHeight > 0 else { return nil }
         ensureSurfaces(device: device, outputWidth: outputWidth, outputHeight: outputHeight)
         guard let rotationSurface, let horizontalBlurSurface, let verticalBlurSurface
-        else { return }
+        else { return nil }
 
         let isVertical = outputHeight >= outputWidth
         // The hybrid keeps the mesh warp in both modes:
@@ -538,8 +639,6 @@ final class LyricifyBackgroundRenderer: NSObject, MTKViewDelegate {
         // two thirds of the desktop radius -- twice the
         // blur of the 1200pt reference -- and windows
         // 600pt or wider keep the original value.
-        let logicalWidth = Float(outputWidth)
-            / Float(max(view.contentScaleFactor, 1))
         let widthScale = min(1, logicalWidth / 600)
         let targetSigma = blurSigma * Self.blurSurfaceDownsample
             * widthScale
@@ -599,7 +698,7 @@ final class LyricifyBackgroundRenderer: NSObject, MTKViewDelegate {
                 pinchTextureOffset, pinchTextureOffset),
             darkAppearanceMix: 1)
 
-        guard let commandBuffer = queue.makeCommandBuffer() else { return }
+        guard let commandBuffer = queue.makeCommandBuffer() else { return nil }
 
         if variant == .amll {
             // AMLL's flow end to end: the pre-treated,
@@ -639,9 +738,11 @@ final class LyricifyBackgroundRenderer: NSObject, MTKViewDelegate {
                     indexBufferOffset: 0)
                 encoder.endEncoding()
             }
-            commandBuffer.present(drawable)
+            if let drawable {
+                commandBuffer.present(drawable)
+            }
             commandBuffer.commit()
-            return
+            return commandBuffer
         }
 
         if variant == .hybrid || variant == .currentHybrid {
@@ -718,8 +819,11 @@ final class LyricifyBackgroundRenderer: NSObject, MTKViewDelegate {
             encoder.endEncoding()
         }
 
-        commandBuffer.present(drawable)
+        if let drawable {
+            commandBuffer.present(drawable)
+        }
         commandBuffer.commit()
+        return commandBuffer
     }
 
     private func encodePass(

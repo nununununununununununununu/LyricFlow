@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.30.7
+
+- 歌詞カードの背景を現行色ハイブリッド背景そのものにした。今までは色の池を図形で近似して描いていたため、ぼかしとうねる模様と素材の処理が抜けて、歌詞モードより暗く青く出ていた。今は歌詞モードの背景と同じ描画を静止画として取り出し、その上に歌詞モードと同じ覆い・明るさ・彩度・暗さを重ねるので、プレビュー・保存・共有の全部で歌詞モードと色も明るさもそろう。プレビューのシートの背景も現行色ハイブリッドにした。カードの透け感、選択画面の大きさ、曲名・アーティスト名・ジャケ写は変えていない。
+
+- The lyric card background is now the current-colours hybrid background itself. It used to approximate the colour pools with plain shapes, so without the blur, the pinch-mesh wave and the material pass it came out darker and bluer than lyrics mode. One still frame is now rendered through the live background's own passes, with the same scrim, brightness, saturation and darkening lyrics mode lays over it, so preview, save and share all match lyrics mode in colour and brightness. The preview sheet also sits on the current-colours hybrid. The card's translucency, the selection sheet's size, and the title, artist and jacket are unchanged.
+
 ## v17.30.6
 
 - 歌詞の長押し選択シートの表示を少し小さくした。選択する歌詞行の文字を28ptから24ptにし、カードの余白と行間も縮めたので、選択画面では4行と少しだけが見える大きさになった。長い行が折り返す場合も、行が大きすぎて一度に見える数が減りすぎない形にした。選択の仕組み、最大12行、文字数表示、下のボタン、プレビュー・保存・共有の流れ、歌詞カードの背景色は変えていない。

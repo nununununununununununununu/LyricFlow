@@ -2013,7 +2013,8 @@ struct SyncedLyricsScroller: View, Equatable {
                 dominantColor: player.dominantColor,
                 fallbackImage: player.backgroundImage,
                 trackId: player.currentTrack?.videoId ?? "",
-                softened: false
+                softened: false,
+                styleOverride: "currentHybrid"
             )
             .ignoresSafeArea()
         }
@@ -2062,10 +2063,51 @@ struct SyncedLyricsScroller: View, Equatable {
     @MainActor
     private func shareLyricCard() {
         guard !selectedTexts.isEmpty else { return }
+        // The card background is the
+        // current-colours hybrid itself, rendered
+        // as one still frame through the live
+        // background's own passes, so its colours
+        // and brightness match lyrics mode
+        // instead of a plain-shape approximation
+        // of the pools. The pool order and base
+        // stops are the lyrics-mode ones the
+        // player hands the live background.
+        let palette = player.backgroundPalette
+        let base = player.dominantColor
+        let backgroundStill: UIImage? =
+            player.backgroundImage.flatMap {
+            image in
+            palette.isEmpty ? nil
+                : LyricifyBackgroundRenderer
+                    .renderCurrentHybridStill(
+                        image: image,
+                        trackId: player.currentTrack?
+                            .videoId ?? "",
+                        poolColors: [0, 1, 2, 3, 4, 0, 1]
+                            .map { index in
+                                index < palette.count
+                                    ? palette[index]
+                                        .backgroundPoolColor()
+                                    : UIColor(white: 0,
+                                              alpha: 0)
+                            },
+                        baseColor: base,
+                        baseTopColor:
+                            base.darkened(by: 0.08),
+                        baseBottomColor:
+                            base.darkened(by: 0.45),
+                        pulse: UserDefaults.standard.bool(
+                            forKey: "bgLyricifyPulse"),
+                        audioLevel: player.clock.audioLevel,
+                        width: 1080, height: 1920,
+                        logicalWidth: Float(
+                            UIScreen.main.bounds.width))
+        }
         let renderer = ImageRenderer(content:
             LyricCardExportView(texts: selectedTexts, title: cardTitle,
                                 artist: cardArtist, artwork: cardArtwork,
-                                player: player)
+                                player: player,
+                                backgroundStill: backgroundStill)
                 .frame(width: 540, height: 960))
         renderer.scale = 2
         guard let image = renderer.uiImage else { return }
@@ -6203,21 +6245,27 @@ final class CustomLyricsStore: ObservableObject {
 }
 
 
-/// The shareable picture itself: the lyrics-mode
-/// background filling the frame and the
-/// translucent card centred on it. The background
-/// is drawn here as a still, with the same base
-/// gradient, pool colours and scrim the lyrics
-/// mode uses: the live background view cannot go
-/// through ImageRenderer (its timeline and Metal
-/// layers render as a placeholder), so the export
-/// draws the same colours with plain shapes.
+/// The shareable picture itself: the
+/// current-colours hybrid background filling
+/// the frame and the translucent card centred
+/// on it. The background arrives as a still
+/// frame rendered through the live
+/// background's own passes (the live view
+/// cannot go through ImageRenderer: its
+/// timeline and Metal layers render as a
+/// placeholder), and the scrim, brightness,
+/// saturation and darkening overlay below are
+/// the ones the player lays over that
+/// background in lyrics mode. The plain-shape
+/// pools remain only as the fallback for when
+/// no still could be rendered.
 private struct LyricCardExportView: View {
     var texts: [String]
     var title: String
     var artist: String
     var artwork: UIImage?
     var player: PlayerController
+    var backgroundStill: UIImage? = nil
     @AppStorage("bgBrightnessLyrics") private var bgBrightnessLyrics: Double = 0
     @AppStorage("bgSaturation") private var bgSaturation: Double = 1
 
@@ -6288,7 +6336,11 @@ private struct LyricCardExportView: View {
                     startPoint: .top,
                     endPoint: .bottom
                 )
-                if palette.isEmpty, let fallback = player.backgroundImage {
+                if let backgroundStill {
+                    Image(uiImage: backgroundStill)
+                        .resizable()
+                        .scaledToFill()
+                } else if palette.isEmpty, let fallback = player.backgroundImage {
                     Image(uiImage: fallback)
                         .resizable()
                         .scaledToFill()

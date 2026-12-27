@@ -5613,6 +5613,13 @@ struct PlayerBackgroundView: View {
     /// stays light enough for that text instead of
     /// the dark treatment white text needs.
     var pageLight: Bool = false
+    /// Forces one background style whatever the
+    /// mode setting says. The lyric-card preview
+    /// sits on the current-colours hybrid, the
+    /// same background the card picture itself
+    /// carries, so the sheet and the card read
+    /// as one surface.
+    var styleOverride: String? = nil
     @State private var frozenAudioLevel: CGFloat = 0
     @AppStorage("bgBrightnessLyrics") private var bgBrightnessLyrics: Double = 0
     @AppStorage("bgBrightnessNormal") private var bgBrightnessNormal: Double = 0
@@ -5643,7 +5650,8 @@ struct PlayerBackgroundView: View {
         // artwork and motion albums still show that
         // artwork over these pools, as before.
         if pageBackground { return nil }
-        switch softened ? bgStyleNormal : bgStyleLyrics {
+        switch styleOverride
+            ?? (softened ? bgStyleNormal : bgStyleLyrics) {
         case "lyricify": return .modern
         case "lyricifyClassic": return .classic
         case "hybrid": return .hybrid
