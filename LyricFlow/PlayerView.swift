@@ -5987,6 +5987,11 @@ struct PlayerBackgroundView: View {
     /// carries, so the sheet and the card read
     /// as one surface.
     var styleOverride: String? = nil
+    /// Forces the background brightness whatever
+    /// the mode setting says, for surfaces that
+    /// must match an effective background whose
+    /// brightness is already decided elsewhere.
+    var brightnessOverride: Double? = nil
     @State private var frozenAudioLevel: CGFloat = 0
     @AppStorage("bgBrightnessLyrics") private var bgBrightnessLyrics: Double = 0
     @AppStorage("bgBrightnessNormal") private var bgBrightnessNormal: Double = 0
@@ -6009,6 +6014,24 @@ struct PlayerBackgroundView: View {
     @State private var autoUseCurrent: Bool?
     @State private var autoMeasuredTrackId: String?
 
+    /// A colour-rich, high-contrast jacket under
+    /// the hybrid style turns muddy: the sampled
+    /// pools average its many hues into brown and
+    /// pink. Those jackets alone take the
+    /// current-colours colouring (same hybrid
+    /// pattern, palette pools over the base
+    /// gradient) at a fixed +12% brightness.
+    /// Every other jacket keeps the hybrid exactly
+    /// as selected, brightness setting included,
+    /// and no other style is affected.
+    private var colourfulHybridOverride: Bool {
+        !pageBackground
+            && (styleOverride
+                ?? (softened ? bgStyleNormal : bgStyleLyrics)) == "hybrid"
+            && autoUseCurrent == true
+            && !palette.isEmpty
+    }
+
     private var lyricifyVariant: LyricifyBackgroundVariant? {
         // The album page background is the generated
         // colour pools alone (no extended background), so no
@@ -6021,7 +6044,8 @@ struct PlayerBackgroundView: View {
             ?? (softened ? bgStyleNormal : bgStyleLyrics) {
         case "lyricify": return .modern
         case "lyricifyClassic": return .classic
-        case "hybrid": return .hybrid
+        case "hybrid":
+            return colourfulHybridOverride ? .currentHybrid : .hybrid
         case "currentHybrid":
             // Without a palette there are no current
             // colours to show, so the current
@@ -6046,7 +6070,7 @@ struct PlayerBackgroundView: View {
     /// 0.75 vivid / 0.50 mean saturation, breakfast
     /// about 0.06 / 0.11, so the thresholds sit
     /// between them.
-    private static func coverIsColourful(_ image: UIImage) -> Bool {
+    static func coverIsColourful(_ image: UIImage) -> Bool {
         let side = 32
         var pixels = [UInt8](repeating: 0, count: side * side * 4)
         guard let cgImage = image.cgImage,
@@ -6308,7 +6332,11 @@ struct PlayerBackgroundView: View {
                 )
             }
         }
-        .brightness(softened ? bgBrightnessNormal : bgBrightnessLyrics)
+        .brightness(brightnessOverride
+                    ?? (colourfulHybridOverride
+                        ? 0.12
+                        : (softened ? bgBrightnessNormal
+                           : bgBrightnessLyrics)))
         .saturation(bgSaturation)
         // Lyrics mode sits a little darker (darken,
         // not desaturate).

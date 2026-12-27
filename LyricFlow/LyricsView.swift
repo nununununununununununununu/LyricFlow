@@ -1942,6 +1942,20 @@ struct SyncedLyricsScroller: View, Equatable {
     @State private var cardPreviewPresented: Bool = false
     @State private var cardPreviewImage: UIImage? = nil
     @State private var cardRendering: Bool = false
+    @AppStorage("bgStyleLyrics") private var bgStyleLyrics = "current"
+
+    /// The colourful-jacket hybrid override (see
+    /// PlayerBackgroundView): the card and its
+    /// preview follow the same effective
+    /// background, current colours at +12%
+    /// brightness, so they still match lyrics
+    /// mode for those jackets.
+    private var colourfulHybridOverride: Bool {
+        bgStyleLyrics == "hybrid"
+            && !player.backgroundPalette.isEmpty
+            && (player.backgroundImage.map(
+                PlayerBackgroundView.coverIsColourful) ?? false)
+    }
     @State private var cardSaved: Bool = false
     @State private var cardSaveFailed: Bool = false
     @State private var cardArtwork: UIImage? = nil
@@ -2438,7 +2452,8 @@ struct SyncedLyricsScroller: View, Equatable {
                 fallbackImage: player.backgroundImage,
                 trackId: player.currentTrack?.videoId ?? "",
                 softened: false,
-                styleOverride: "currentHybrid"
+                styleOverride: "currentHybrid",
+                brightnessOverride: colourfulHybridOverride ? 0.12 : nil
             )
             .ignoresSafeArea()
             // The card itself is darkened toward
@@ -7185,6 +7200,20 @@ private struct LyricCardExportView: View {
     var backgroundStill: UIImage? = nil
     @AppStorage("bgBrightnessLyrics") private var bgBrightnessLyrics: Double = 0
     @AppStorage("bgSaturation") private var bgSaturation: Double = 1
+    @AppStorage("bgStyleLyrics") private var bgStyleLyrics = "current"
+
+    private var effectiveBrightness: Double {
+        // Colourful jackets under the hybrid style
+        // render at a fixed +12% in lyrics mode;
+        // the card follows so the colours match.
+        if bgStyleLyrics == "hybrid",
+           !player.backgroundPalette.isEmpty,
+           let image = player.backgroundImage,
+           PlayerBackgroundView.coverIsColourful(image) {
+            return 0.12
+        }
+        return bgBrightnessLyrics
+    }
 
     /// The live background's pools, with every
     /// value that places them: palette index, home
@@ -7298,7 +7327,7 @@ private struct LyricCardExportView: View {
                     endPoint: .bottom
                 )
             }
-            .brightness(bgBrightnessLyrics)
+            .brightness(effectiveBrightness)
             .saturation(bgSaturation)
             Color.black.opacity(single == nil ? 0.42 : 0.34)
             LyricCardView(texts: texts, title: title,

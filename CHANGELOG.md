@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.32.4
+
+- 背景がハイブリッドのとき、色鮮やかなジャケ写だけ現行色ハイブリッドと同じ色で、明るさ12%で表示するようにした。色数の多いジャケ写はハイブリッドだと色が混ざって茶色やピンク寄りに濁っていたため、そのジャケ写のときだけ切り替える。判定は自動背景と同じ色鮮やかさの測定を使う。それ以外のジャケ写は今までどおりハイブリッドで、明るさと彩度の設定もそのまま効く。他の背景スタイルは変えていない。歌詞モードと通常モードのどちらでも同じ扱いで、歌詞カードとそのプレビューも同じ色と明るさにそろう。
+
+- Under the hybrid background style, colour-rich jackets alone now render with the current-colours colouring at +12% brightness. A many-hued jacket turned muddy brown and pink under the hybrid's sampled pools, so only those jackets switch, judged by the same colour-richness measure the automatic background uses. Every other jacket keeps the hybrid exactly as before, with the brightness and saturation settings still applying, and no other background style changes. Lyrics mode and normal mode behave the same way, and the lyric card and its preview follow the same colours and brightness.
+
 ## v17.32.3
 
 - 歌詞を長押ししてから選択画面が出るまでの待ちをなくした。背景の静止画生成が画面表示を止めていたため、選択画面はまず表示して、背景は裏で作ってから差し替える形にした。静止画は曲ごとにキャッシュされるので、開き直しや選択の変更で作り直すことはない。歌詞カードのプレビューも先に表示して、カード画像は裏で作ってから差し替える。
