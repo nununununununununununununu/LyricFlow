@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.31.1
+
+- 歌詞の長押し選択シートをApple Musicの歌詞選択画面にさらに合わせた。シートの背景を白にして歌詞行は薄い灰色にし、行の影をなくした。見出しは少し上へ寄せて最初の行までの間隔を広げ、閉じるボタンは灰色の丸から白地に細い枠線の丸にした。歌詞行の文字を18ptに大きくし、行の高さと余白も広げて、5行と次の行が少しだけ見える形にした。青い「歌詞カードを共有」ボタンは、AirDrop・Instagram・メッセージ・その他の4つのタイルに置き換えた。AirDropは歌詞カードをAirDropで送る画面、Instagramはストーリーズへ背景画像として渡し、開けないときは通常の共有シート、メッセージは歌詞カードを添付したメッセージ作成画面で、使えないときは通常の共有シート、その他は今までのプレビューで保存と共有ができる。タイルの下には区切り線を入れ、「曲を共有」と「問題を報告」はその下に置いた。選択の仕組み、最大12行、文字数表示、歌詞カードの見た目と背景、プレビュー・保存・共有の流れは変えていない。
+
+- The long-press lyrics selection sheet matches Apple Music's lyrics selection screen more closely. The sheet background is now white with very light grey lyric rows and no row shadow. The header sits higher with a larger gap before the first row, and the close button is a white circle with a thin border instead of a grey filled circle. Lyric rows are larger at 18pt with taller padding, showing five rows and a glimpse of the next. The blue share button is replaced by four destination tiles: AirDrop, Instagram, Messages and Other. AirDrop opens the share sheet restricted to AirDrop with the lyric card, Instagram hands the card to Stories as its background image and falls back to the stock share sheet when it cannot be opened, Messages opens the message composer with the card attached and falls back to the stock share sheet when messaging is unavailable, and Other opens the existing preview with save and share. A hairline divider sits under the tiles, with the track-share and report actions below it. Selection, the twelve-line limit, the character count, the lyric card's look and background, and the preview, save and share flow are unchanged.
+
 ## v17.31.0
 
 - プレイリストの作成画面を、Apple Musicの新規プレイリスト画面の形にした。ライブラリとプレイヤーのどちらから作っても同じシートが開き、上に閉じるボタンと「新規プレイリスト」と作成のチェック、真ん中にカバー写真の正方形、下に中央寄せの「リストタイトル」入力欄が出る。タイトルが空の間はチェックが灰色で押せず、入力すると赤くなって作成できる。カバーの正方形をタップするとカメラロールから写真を選べて、正方形に切り取って保存され、もう一度タップすれば変更できる。選んだカバーはライブラリのカード、プレイリスト一覧、プレイリストページの見出しに表示され、ページの背景色もカバーの色に合わせる。カバーを選ばなければ今まで通り1曲目のジャケ写、空なら音符の表示になる。カバーはプレイリストの記録と一緒に保存され、バックアップにも含まれ、プレイリストを削除すると一緒に消える。以前のバージョンで作ったプレイリストもそのまま読み込める。並び替え、削除、曲の追加と削除、プレイヤーの配置は変えていない。
