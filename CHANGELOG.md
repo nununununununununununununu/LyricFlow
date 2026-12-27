@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.30.2
+
+- キューのスクロールが履歴の位置（最新の履歴の曲が一番下に来る位置）と初期画面の位置で引っかかって止まる時に、軽い触覚フィードバックも出すようにした。引っかかりの位置自体は変えていない。
+
+- The queue scroll now gives a light haptic tap when it catches and settles at the history position (the most recent history track at the very bottom) and at the opening position. The catch positions themselves are unchanged.
+
 ## v17.30.1
 
 - キューの最後の曲が終わってAutoPlayの曲へ移る時の間をなくした。今までは曲が終わってからおすすめの取得を始めて、そのあと次の曲の音源も取得していたため、切り替わりまで間が空いていた。今はキューの最後の曲が流れている間にAutoPlayの続きを取得し、最初の曲の音源も先読みするので、曲が終わったらすぐ次の曲に変わる。AutoPlayの曲の選び方とキューの形は変えていない。

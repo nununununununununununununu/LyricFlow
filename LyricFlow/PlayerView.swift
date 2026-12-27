@@ -42,6 +42,24 @@ private struct PanelHeaderContentKey: PreferenceKey {
 private struct PanelSnapBehavior: ScrollTargetBehavior {
     var headerOffset: CGFloat
 
+    /// The catch engaging is felt as well as seen:
+    /// settling on the history's resting place (the
+    /// most recent history track at the panel's
+    /// bottom) or on the header's resting place (the
+    /// position the panel opens at) gives one light
+    /// tap. The target can be proposed more than
+    /// once for one gesture, so taps are throttled;
+    /// a scroll already resting there stays silent.
+    private static var lastCatchHapticAt: Date = .distantPast
+
+    private func catchHaptic() {
+        let now = Date()
+        guard now.timeIntervalSince(Self.lastCatchHapticAt) > 0.4
+        else { return }
+        Self.lastCatchHapticAt = now
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+    }
+
     func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
         let proposed = target.rect.minY
         guard headerOffset > 80 else {
@@ -65,9 +83,13 @@ private struct PanelSnapBehavior: ScrollTargetBehavior {
                 // already carries the gesture's
                 // momentum, so a flick toward either
                 // state lands on that state.
-                target.rect.origin.y =
+                let settled =
                     proposed - historyBottom < headerOffset - proposed
                     ? historyBottom : headerOffset
+                target.rect.origin.y = settled
+                if abs(proposed - settled) > 0.5 {
+                    catchHaptic()
+                }
                 return
             }
             // Browsing further up a history longer than
@@ -76,8 +98,14 @@ private struct PanelSnapBehavior: ScrollTargetBehavior {
             // the most recent track reaches the bottom.
             if proposed <= 88 {
                 target.rect.origin.y = 0
+                // With the whole history fitting, the
+                // top is the history's resting place.
+                if historyBottom == 0, abs(proposed) > 0.5 {
+                    catchHaptic()
+                }
             } else if historyBottom - proposed <= 88 {
                 target.rect.origin.y = historyBottom
+                catchHaptic()
             }
             return
         }
@@ -87,6 +115,7 @@ private struct PanelSnapBehavior: ScrollTargetBehavior {
         // at a time or further, is not held up.
         if proposed - headerOffset <= 44 {
             target.rect.origin.y = headerOffset
+            catchHaptic()
         }
     }
 }
