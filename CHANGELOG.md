@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.2
+
+- 歌詞の文字の太さの設定項目をなくし、太さは太めで固定した。以前選んでいた太さは読み込まれない。太さの変更はiOS設定のアクセシビリティ「文字を太くする」に追随し、オンのときは歌詞が一段太くなる。あわせて、カラオケハイライトで歌い終わった文字がさらに太くなる分を抑えた。太めの土台に今までの加算がそのまま乗ると太すぎになっていたため、歌唱後の太さに上限を付け、非ラテン文字では加算が+0.18から+0.08になった。歌い終わった部分が未唱部分より少し太く見える差は残る。英字は今までどおり+0.02で、浮きやスクロール、折り返しは変えていない。
+
+- The lyric thickness setting is gone and the thickness is fixed at the thicker weight. A thickness chosen in an older version is no longer read. Thickness follows the iOS Accessibility Bold Text setting instead: with Bold Text on, lyrics render one weight step heavier. The extra weight sung glyphs gain under the karaoke highlight is also reduced: stacking the full extra on the thicker base read too heavy, so the combined sung weight is now capped and the non-Latin extra drops from +0.18 to +0.08. Sung text still reads a little heavier than the unsung rest. Latin glyphs keep their +0.02, and lift, scrolling and wrapping are unchanged.
+
 ## v17.33.1
 
 - 背景スタイルを固定した。歌詞モードは常にハイブリッド背景、通常モードは常に自動で、設定の「背景（歌詞モード）」「背景（通常）」の選択項目はなくなった。自動では今までどおり、色が多くコントラストの強いジャケットでは今の背景、それ以外ではハイブリッド背景になる。ANTENNAのジャケ写だけ明るさ12%の現行色になる扱いと、単色のジャケ写で色が下まで続く扱いはそのまま。明るさ（歌詞モード・通常）と彩度のスライダー、背景の鼓動は今までどおり使える。以前選んでいた背景スタイルは読み込まれず、固定のスタイルで表示される。歌詞カード・プレビュー・長押し選択画面の背景は歌詞モードのハイブリッドにそろい、アルバム・プレイリストページの背景は今までどおり色のプールで表示される。

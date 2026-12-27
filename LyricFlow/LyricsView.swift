@@ -34,7 +34,13 @@ struct LyricsView: View {
     var onSeek: (Double) -> Void
 
     @AppStorage(AppSettings.fontSizeKey) private var fontSize: Double = 30
-    @AppStorage(AppSettings.fontWeightKey) private var fontWeightName: String = "semibold"
+    @Environment(\.legibilityWeight) private var legibilityWeight
+    /// Lyric weight is fixed at the thicker setting
+    /// as the standard; the system Bold Text
+    /// accessibility setting raises it one step.
+    private var fontWeightName: String {
+        legibilityWeight == .bold ? "heavy" : "bold"
+    }
     @AppStorage(AppSettings.showProviderKey) private var showProvider: Bool = false
     @AppStorage(AppSettings.offsetKey) private var offset: Double = 0
     @AppStorage(AppSettings.accentKey) private var accentName: String = "red"
@@ -268,7 +274,8 @@ struct LyricsView: View {
             shareLyricsRequest: shareLyricsRequest,
             cardTitle: track?.title ?? "",
             cardArtist: track?.shownArtist ?? "",
-            cardArtworkURL: track.flatMap { player.artworkURL(for: $0) }
+            cardArtworkURL: track.flatMap { player.artworkURL(for: $0) },
+            fontWeightName: fontWeightName
         )
         .equatable()
         .id(track?.videoId ?? "")
@@ -377,6 +384,7 @@ private func lyricWeightName(for text: String, base: String) -> String {
     switch base {
     case "regular": return "bold" // "regular" is the legacy tag for the standard, which IS semibold
     case "medium": return "semibold"
+    case "heavy": return "heavy"
     default: return "bold"
     }
 }
@@ -387,6 +395,7 @@ private func oneStepUpWeight(_ name: String) -> String {
     switch name {
     case "regular": return "bold" // legacy tag for the standard (semibold); one step up is bold
     case "medium": return "semibold"
+    case "heavy": return "heavy"
     default: return "bold"
     }
 }
@@ -1716,6 +1725,7 @@ struct SyncedLyricsScroller: View, Equatable {
     var cardTitle: String = ""
     var cardArtist: String = ""
     var cardArtworkURL: URL? = nil
+    var fontWeightName: String = "bold"
 
     static func == (lhs: SyncedLyricsScroller, rhs: SyncedLyricsScroller) -> Bool {
         lhs.provider == rhs.provider
@@ -1744,11 +1754,11 @@ struct SyncedLyricsScroller: View, Equatable {
             && lhs.cardTitle == rhs.cardTitle
             && lhs.cardArtist == rhs.cardArtist
             && lhs.cardArtworkURL == rhs.cardArtworkURL
+            && lhs.fontWeightName == rhs.fontWeightName
             && lhs.player === rhs.player
     }
 
     @AppStorage(AppSettings.fontSizeKey) private var fontSize: Double = 30
-    @AppStorage(AppSettings.fontWeightKey) private var fontWeightName: String = "semibold"
     @AppStorage(AppSettings.showProviderKey) private var showProvider: Bool = false
     @AppStorage(AppSettings.showDotsKey) private var showDots: Bool = true
     @AppStorage("showTranslation") private var showTranslation: Bool = false
@@ -3313,12 +3323,7 @@ struct SyncedLyricsScroller: View, Equatable {
     }
 
     private var focusSlotHeight: CGFloat {
-        let weight: UIFont.Weight
-        switch fontWeightName {
-        case "semibold": weight = .semibold
-        case "regular": weight = .semibold // legacy tag: standard == semibold
-        default: weight = .medium
-        }
+        let weight = lyricUIFontWeight(weightName: fontWeightName)
         let lineHeight = UIFont.systemFont(ofSize: CGFloat(fontSize), weight: weight).lineHeight
         return lineHeight + spacing
     }
@@ -5349,7 +5354,7 @@ private struct ActiveSweepLine: View {
         var image: CGImage? = nil
         /// The same glyph rendered a little heavier
         /// (weight +0.02 for Latin glyphs, +0.18 for
-        /// the rest, capped at black), for the bright
+        /// the rest, combined weight capped), for the bright
         /// layer the highlight reveals. Same origin
         /// and image size, so nothing shifts when
         /// the front passes.
@@ -5432,16 +5437,26 @@ private struct ActiveSweepLine: View {
                 // fallback faces behind dense glyphs
                 // change in coarser steps, where a step
                 // of that size can land on nearly the
-                // same face, so the rest take +0.18 --
-                // from the standard semibold that reaches
-                // between bold and heavy -- capped at
-                // black so a bold or heavy base setting
-                // does not run past the axis.
+                // same face, so the rest take +0.18.
+                // The combined sung weight is capped at
+                // the level the standard semibold base
+                // reached (semibold + 0.18, and bold +
+                // 0.02 for Latin runs, which already sit
+                // one step up), so a heavier base does
+                // not stack the full extra on top; a
+                // small minimum step keeps the sung
+                // stretch visibly heavier than the rest.
+                let sungCap = isLatin
+                    ? UIFont.Weight.bold.rawValue + 0.02
+                    : UIFont.Weight.semibold.rawValue + 0.18
+                let sungWeight = min(
+                    weight.rawValue + (isLatin ? 0.02 : 0.18),
+                    max(sungCap, weight.rawValue + 0.04))
                 let sungFont = hasSyllableTiming
                     ? UIFont.systemFont(
                         ofSize: size,
                         weight: UIFont.Weight(rawValue: min(
-                            weight.rawValue + (isLatin ? 0.02 : 0.18),
+                            sungWeight,
                             UIFont.Weight.black.rawValue)))
                     : font
                 let pad: CGFloat = 3
