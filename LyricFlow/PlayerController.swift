@@ -346,7 +346,9 @@ final class PlayerController: ObservableObject {
     /// The infinity pill: whether the automix keeps
     /// playing similar songs when the queue runs out.
     /// Default on — the behaviour the app has always had.
-    @Published var autoplayEnabled: Bool = true
+    @Published var autoplayEnabled: Bool = true {
+        didSet { schedulePrefetch() }
+    }
     /// The crossfade pill: the outgoing track fades out
     /// over its last seconds and the incoming one fades
     /// in. A fade-through, not an overlap: the streams
@@ -838,12 +840,28 @@ final class PlayerController: ObservableObject {
     /// stations draw from the same engine.
     func recommendations(limit: Int = 15) async -> [Track] {
         guard let current = currentTrack else { return [] }
-        return await InnertubeClient.shared.recommendedTracks(
+        if preparingAutoplaySeedId == current.videoId {
+            await autoplayPrepareTask?.value
+        }
+        if preparedAutoplaySeedId == current.videoId,
+           !preparedAutoplayTracks.isEmpty {
+            let queued = Set(queue.map { $0.videoId })
+            return Array(preparedAutoplayTracks
+                .filter { !queued.contains($0.videoId) }
+                .prefix(limit))
+        }
+        let tracks = await InnertubeClient.shared.recommendedTracks(
             seed: current,
             tasteArtists: tasteArtists(),
             excludingIds: Set(queue.map { $0.videoId }),
             limit: limit
         )
+        if currentTrack?.videoId == current.videoId, !tracks.isEmpty {
+            preparedAutoplaySeedId = current.videoId
+            preparedAutoplayTracks = tracks
+            schedulePrefetch()
+        }
+        return tracks
     }
 
     /// Plays a recommended track now, keeping the rest
@@ -1019,6 +1037,79 @@ final class PlayerController: ObservableObject {
 
     private var radioLoading = false
 
+    /// The autoplay continuation for the track now
+    /// playing, fetched while it plays. The engine
+    /// behind it makes several network round trips,
+    /// so asking only once the track has ended left
+    /// silence between the queue's last song and the
+    /// first autoplay song; prepared ahead, the
+    /// hand-over only has to append and play, and
+    /// the first song's audio is prefetched like a
+    /// queue successor's.
+    private var preparedAutoplaySeedId: String?
+    private var preparedAutoplayTracks: [Track] = []
+    private var autoplayPrepareTask: Task<Void, Never>?
+    private var preparingAutoplaySeedId: String?
+
+    /// Whether playback will hand over to autoplay
+    /// when the current track ends: no queue
+    /// successor, no repeat wrap or restart, and the
+    /// infinity pill on.
+    private var autoplayContinuationNeeded: Bool {
+        autoplayEnabled && repeatMode == .off
+            && !hasNext && currentTrack != nil
+    }
+
+    /// The first prepared autoplay song that is not
+    /// already queued, when the preparation belongs
+    /// to the track now playing.
+    private var preparedAutoplayNext: Track? {
+        guard autoplayContinuationNeeded,
+              let current = currentTrack,
+              preparedAutoplaySeedId == current.videoId
+        else { return nil }
+        let queued = Set(queue.map { $0.videoId })
+        return preparedAutoplayTracks.first {
+            $0.videoId != current.videoId
+                && !queued.contains($0.videoId)
+        }
+    }
+
+    /// Fetches the autoplay continuation ahead of
+    /// time when the current track is the queue's
+    /// last. Called from schedulePrefetch, so every
+    /// queue, repeat and autoplay change re-checks
+    /// it; a preparation for another seed is
+    /// cancelled, and a finished one (even an empty
+    /// answer) is not refetched until the seed
+    /// changes — the hand-over retries then.
+    private func prepareAutoplayIfNeeded() {
+        guard autoplayContinuationNeeded,
+              let current = currentTrack else { return }
+        if preparedAutoplaySeedId == current.videoId { return }
+        if preparingAutoplaySeedId == current.videoId { return }
+        autoplayPrepareTask?.cancel()
+        preparingAutoplaySeedId = current.videoId
+        let excluded = Set(queue.map { $0.videoId })
+        autoplayPrepareTask = Task { [weak self] in
+            guard let self else { return }
+            let ordered = await InnertubeClient.shared.recommendedTracks(
+                seed: current,
+                tasteArtists: tasteArtists(),
+                excludingIds: excluded,
+                limit: 25
+            )
+            if preparingAutoplaySeedId == current.videoId {
+                preparingAutoplaySeedId = nil
+                autoplayPrepareTask = nil
+            }
+            guard !Task.isCancelled else { return }
+            preparedAutoplaySeedId = current.videoId
+            preparedAutoplayTracks = ordered
+            schedulePrefetch()
+        }
+    }
+
     /// Continues playback with recommended songs:
     /// the catalog engine's picks for the current
     /// track (see InnertubeClient.recommendedTracks)
@@ -1058,15 +1149,35 @@ final class PlayerController: ObservableObject {
         guard let current = currentTrack, !radioLoading else { return }
         radioLoading = true
         Task {
-            let ordered = await InnertubeClient.shared.recommendedTracks(
-                seed: current,
-                tasteArtists: tasteArtists(),
-                excludingIds: Set(queue.map { $0.videoId }),
-                limit: 25
-            )
+            // The continuation prepared while the track
+            // played is used as-is; a preparation still
+            // in flight is awaited rather than started
+            // over. Only with neither does the fetch
+            // happen here, at the hand-over.
+            if preparingAutoplaySeedId == current.videoId {
+                await autoplayPrepareTask?.value
+            }
+            var ordered: [Track] = []
+            if preparedAutoplaySeedId == current.videoId {
+                let queued = Set(queue.map { $0.videoId })
+                ordered = preparedAutoplayTracks.filter {
+                    $0.videoId != current.videoId
+                        && !queued.contains($0.videoId)
+                }
+            }
+            if ordered.isEmpty {
+                ordered = await InnertubeClient.shared.recommendedTracks(
+                    seed: current,
+                    tasteArtists: tasteArtists(),
+                    excludingIds: Set(queue.map { $0.videoId }),
+                    limit: 25
+                )
+            }
             radioLoading = false
             guard currentTrack?.videoId == current.videoId else { return }
             guard !ordered.isEmpty else { return }
+            preparedAutoplaySeedId = nil
+            preparedAutoplayTracks = []
             if currentQueueIndex == nil { queue = [current] }
             queue.append(contentsOf: ordered)
             if let index = currentQueueIndex, index + 1 < queue.count {
@@ -2192,11 +2303,11 @@ final class PlayerController: ObservableObject {
     // MARK: - Next-track prefetch
 
     /// The track that starts when the current one
-    /// ends, as far as the queue knows: the queue
-    /// successor, or the repeat-all wrap to the head.
-    /// Repeat-one restarts the same item, and the
-    /// automix's pick is not known until the queue
-    /// runs out, so neither prefetches.
+    /// ends: the queue successor, the repeat-all
+    /// wrap to the head, or the first song of the
+    /// autoplay continuation prepared for the
+    /// queue's last track. Repeat-one restarts the
+    /// same item, so it never prefetches.
     private var nextTrackForPrefetch: Track? {
         guard let current = currentTrack, repeatMode != .one else { return nil }
         if let index = currentQueueIndex, index + 1 < queue.count {
@@ -2206,7 +2317,7 @@ final class PlayerController: ObservableObject {
            first.videoId != current.videoId {
             return first
         }
-        return nil
+        return preparedAutoplayNext
     }
 
     /// Resolves and downloads the next track in the
@@ -2223,6 +2334,13 @@ final class PlayerController: ObservableObject {
     /// resolves and downloads as before.
     private func schedulePrefetch() {
         guard currentTrack != nil, !isLoading, player.currentItem != nil else { return }
+        // The queue's last track also prepares its
+        // autoplay continuation here, so the songs
+        // and the first one's audio are ready before
+        // the track ends. Preparation finishing calls
+        // back into this, and the prepared first song
+        // then prefetches as the successor.
+        prepareAutoplayIfNeeded()
         // A local file needs no prefetch; start()
         // installs it directly at switch time.
         guard let next = nextTrackForPrefetch, !next.isLocal,

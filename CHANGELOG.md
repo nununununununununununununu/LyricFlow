@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.30.1
+
+- キューの最後の曲が終わってAutoPlayの曲へ移る時の間をなくした。今までは曲が終わってからおすすめの取得を始めて、そのあと次の曲の音源も取得していたため、切り替わりまで間が空いていた。今はキューの最後の曲が流れている間にAutoPlayの続きを取得し、最初の曲の音源も先読みするので、曲が終わったらすぐ次の曲に変わる。AutoPlayの曲の選び方とキューの形は変えていない。
+
+- The gap before AutoPlay takes over when the queue's last song ends is gone. Recommendations used to be fetched only after the song ended, and the next song's audio resolved after that, leaving silence at the hand-over. The AutoPlay continuation is now fetched while the queue's last song plays and its first song's audio is prefetched, so playback moves straight into it. How AutoPlay picks songs and the queue's shape are unchanged.
+
 ## v17.30.0
 
 - ローカルの曲のジャケ写を設定できるようにした。曲の長押し、アルバムページのディスク2のメニュー、プレイヤーの歌詞設定から「ジャケ写を設定」を開き、カメラロールから写真を選んでジャケ写にできる。既存のアルバムに追加した曲はアルバムのジャケ写がデフォルトで、ファイル自体にジャケ写が埋め込まれている場合は、追加する時にアルバムのジャケ写とファイルのジャケ写のどちらを使うか選べる。選んだジャケ写は一覧・プレイヤー・ミニプレイヤー・歌詞カードなど、ジャケ写が出るすべての場所で使われ、あとからいつでも変更できる。選択と設定した写真はバックアップにも含まれる。
