@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.3
+
+- 同期歌詞で前後の行のタイミングが少しだけ被っているとき、ハイライトが両方の行で同時に進まないようにした。前の行の歌い終わりが次の行の開始を1秒以内だけ過ぎている場合はタイミングの誤差として扱い、前の行のハイライトは次の行が始まるまでに完了する。1秒を超える被りはデュエットやコーラスとして今までどおり両方進み、背景ボーカルの行やパートの違う行同士の被りも長さにかかわらず今までどおり。取得した音節タイミング、編集した歌詞、手作りの文節タイミングのすべてに効き、保存されたタイミング自体は変えていない。スクロールや浮き、間奏ドットは今までどおり。
+
+- When consecutive synced lines overlap slightly in timing, their highlights no longer run at the same time. If a line's sung end runs at most one second past the next line's start, that is treated as timing slack and the earlier highlight completes by the next start. Overlaps longer than a second are duets or choruses and keep running together as before, as do overlaps involving a background-vocal line or lines from different parts, at any length. This applies to fetched syllable timing, edited lyrics and hand-made phrase timing alike, and the stored timing itself is unchanged. Scrolling, lift and interlude dots behave as before.
+
 ## v17.33.2
 
 - 歌詞の文字の太さの設定項目をなくし、太さは太めで固定した。以前選んでいた太さは読み込まれない。太さの変更はiOS設定のアクセシビリティ「文字を太くする」に追随し、オンのときは歌詞が一段太くなる。あわせて、カラオケハイライトで歌い終わった文字がさらに太くなる分を抑えた。太めの土台に今までの加算がそのまま乗ると太すぎになっていたため、歌唱後の太さに上限を付け、非ラテン文字では加算が+0.18から+0.08になった。歌い終わった部分が未唱部分より少し太く見える差は残る。英字は今までどおり+0.02で、浮きやスクロール、折り返しは変えていない。

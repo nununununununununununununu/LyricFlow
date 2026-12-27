@@ -3775,6 +3775,29 @@ struct SyncedLyricsScroller: View, Equatable {
         return nil
     }
 
+    /// A slight timing overlap between two lines:
+    /// the earlier line's measured sung end runs
+    /// at most a second past the later line's
+    /// start. That is timing slack, not two voices
+    /// singing together, so the earlier highlight
+    /// completes by the later start instead of
+    /// running alongside it. Background-vocal
+    /// lines and lines sung by different parts
+    /// are intentional overlaps at any length and
+    /// keep singing through.
+    private func isSlightOverlap(_ index: Int, _ later: Int) -> Bool {
+        guard let end = sungEnd(at: index) else { return false }
+        let overlap = end - lines[later].time
+        guard overlap > 0, overlap <= 1.0 else { return false }
+        if lines[index].isBackground || lines[later].isBackground {
+            return false
+        }
+        if let a = lines[index].agentId, let b = lines[later].agentId, a != b {
+            return false
+        }
+        return true
+    }
+
     /// Every line taking part in an overlap at
     /// this moment: an earlier line whose
     /// measured sung end runs past a later line's
@@ -3805,7 +3828,7 @@ struct SyncedLyricsScroller: View, Equatable {
                 && lines[later].time <= adjusted + 0.15 {
                 let laterStillSinging = sungEnd(at: later)
                     .map { $0 > adjusted } ?? (later == latestStarted)
-                guard laterStillSinging else { continue }
+                guard laterStillSinging, !isSlightOverlap(index, later) else { continue }
                 result.insert(index)
                 result.insert(later)
             }
@@ -3849,10 +3872,17 @@ struct SyncedLyricsScroller: View, Equatable {
         // where the next line begins. No dots can
         // follow such a line (the gap after its end
         // is not silence), so this never fights the
-        // dots derivation below.
+        // dots derivation below. A slight overlap
+        // (a second or less, same voice) is timing
+        // slack instead: the sweep completes by the
+        // next line's start so the two highlights
+        // never run at once.
         if let end = sungEnd(at: index),
            index + 1 < lines.count,
            end > lines[index + 1].time {
+            if isSlightOverlap(index, index + 1) {
+                return lines[index + 1].time
+            }
             return end
         }
         // If an interlude follows this line, its sweep completes
