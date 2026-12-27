@@ -70,10 +70,19 @@ enum TabGlyphs {
     /// symbols (in their 31x25 canvas) so the row lines
     /// up. The vector path below stays as a fallback if
     /// the asset ever goes missing.
-    static let home: UIImage = {
-        guard let asset = UIImage(named: "HomeIcon"),
+    static let home: UIImage = assetGlyph(named: "HomeIcon") ?? vectorHome
+
+    /// The library glyph ships the same way, as the
+    /// LibraryIcon template asset: a music note cut
+    /// out of stacked albums. The SF Symbol stays as
+    /// the fallback if the asset ever goes missing.
+    static let library: UIImage =
+        assetGlyph(named: "LibraryIcon") ?? symbol(AppTab.library.icon)
+
+    private static func assetGlyph(named name: String) -> UIImage? {
+        guard let asset = UIImage(named: name),
               let cgImage = asset.cgImage else {
-            return vectorHome
+            return nil
         }
         let glyph = trimmed(cgImage) ?? cgImage
         let size = CGSize(width: 31, height: 25)
@@ -99,7 +108,7 @@ enum TabGlyphs {
             UIImage(cgImage: glyph).draw(in: rect)
         }
         return image.withRenderingMode(.alwaysTemplate)
-    }()
+    }
 
     private static var vectorHome: UIImage {
         let format = UIGraphicsImageRendererFormat()
@@ -373,7 +382,7 @@ struct ContentView: View {
                     LibraryView().routedDestinations(tab: .library, router: router)
                 }
             } label: {
-                Label { Text(AppTab.library.title) } icon: { Image(uiImage: TabGlyphs.symbol(AppTab.library.icon)) }
+                Label { Text(AppTab.library.title) } icon: { Image(uiImage: TabGlyphs.library) }
             }
 
             // One declaration whose role follows
@@ -456,6 +465,9 @@ struct ContentView: View {
                                 Group {
                                     if tab == .home {
                                         Image(uiImage: TabGlyphs.home)
+                                            .renderingMode(.template)
+                                    } else if tab == .library {
+                                        Image(uiImage: TabGlyphs.library)
                                             .renderingMode(.template)
                                     } else {
                                         Image(systemName: tab.icon)
@@ -926,6 +938,11 @@ struct FloatingTabBar: View {
                     VStack(spacing: 3) {
                         if tab == .home {
                             Image(uiImage: TabGlyphs.home)
+                                .resizable()
+                                .scaledToFit()
+                                .frame(width: 27.3, height: 22)
+                        } else if tab == .library {
+                            Image(uiImage: TabGlyphs.library)
                                 .resizable()
                                 .scaledToFit()
                                 .frame(width: 27.3, height: 22)

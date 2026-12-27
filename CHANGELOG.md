@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.31.8
+
+- ライブラリのタブアイコンを、積み重なったアルバムに音符が切り抜かれたグリフに変更した。ホームのタブアイコンと同じくテンプレート画像として持ち、他のタブアイコンと高さをそろえて、選択中と未選択の色付けも同じように効く。ネイティブのタブバー、サイドバー、カスタムのタブバーのどれでも同じグリフになる。他のタブアイコン、タブの名前、その他の画面は変えていない。
+
+- The library tab icon is now the stacked-albums glyph with a music note cut out of it. Like the home tab icon it ships as a template image, aligned in height with the other tab icons and tinted the same way for the selected and unselected states, in the native tab bar, the sidebar and the custom tab bar alike. The other tab icons, the tab titles and every other screen are unchanged.
+
 ## v17.31.7
 
 - 歌詞カードを黒っぽい色にした。ジャケ写から作る背景はそのままに、黒のスクリムを強くして全体を黒寄りに落とし、白い歌詞がはっきり読めるようにした。プレビューのシート背景も同じ暗さにそろえたので、プレビューと保存・共有される画像がつながって見える。
