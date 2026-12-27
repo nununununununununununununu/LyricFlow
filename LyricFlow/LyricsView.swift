@@ -5,10 +5,6 @@ import NaturalLanguage
 import Translation
 import LinkPresentation
 import Photos
-#if canImport(MessageUI) && !targetEnvironment(macCatalyst)
-import MessageUI
-#endif
-import UniformTypeIdentifiers
 
 enum LyricsLoadState {
     case loading
@@ -1858,10 +1854,6 @@ struct SyncedLyricsScroller: View, Equatable {
     @State private var cardArtwork: UIImage? = nil
     @State private var cardArtworkLoadedURL: URL? = nil
     @State private var trackSharePresented: Bool = false
-    @State private var destinationSharePresented: Bool = false
-    @State private var destinationAirDropOnly: Bool = false
-    @State private var messageComposePresented: Bool = false
-    @State private var messageCardData: Data? = nil
     /// The line just tapped to seek: a faint rounded
     /// card flashes behind it while its text shrinks
     /// a little, then both settle back.
@@ -1888,8 +1880,12 @@ struct SyncedLyricsScroller: View, Equatable {
     private func beginSelection(at lineIndex: Int) {
         settleTask?.cancel()
         interacting = true
-        selectionAnchor = lineIndex
-        selectionEnd = lineIndex
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) {
+            selectionAnchor = lineIndex
+            selectionEnd = lineIndex
+        }
         selectionPopupPresented = true
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
     }
@@ -1901,7 +1897,18 @@ struct SyncedLyricsScroller: View, Equatable {
         // letting the card grow without bound.
         let clamped = min(max(lineIndex, selectionAnchor - 11),
                           selectionAnchor + 11)
-        selectionEnd = min(max(clamped, 0), max(lines.count - 1, 0))
+        // The range change itself is never animated:
+        // an implicit animation inherited from the
+        // surrounding view interpolated the rows'
+        // background and text colours through each
+        // other, so rows flashed dark with their text
+        // washed out mid-transition. Selection is a
+        // discrete state and changes in one frame.
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) {
+            selectionEnd = min(max(clamped, 0), max(lines.count - 1, 0))
+        }
         interacting = true
     }
 
@@ -1944,10 +1951,14 @@ struct SyncedLyricsScroller: View, Equatable {
             let inset: CGFloat = geo.size.width < 360 ? 20 : 28
             let headerHeight: CGFloat = (compact ? 12 : 18) + 60
                 + (compact ? 20 : 40)
-            let bottomHeight: CGFloat = (compact ? 10 : 16) + 85
-                + (compact ? 12 : 16) + 1 + (compact ? 12 : 16) + 85
+            let bottomHeight: CGFloat = (compact ? 12 : 16) + 85
                 + (compact ? 10 : 18) + (compact ? 8 : 24)
-            let listHeight = min(292, max(72, geo.size.height
+            // The list takes the height the share
+            // destinations used to occupy, so more
+            // lyric rows show above the actions; the
+            // screen-height term still shrinks it on
+            // compact screens so nothing overlaps.
+            let listHeight = min(410, max(72, geo.size.height
                                           - headerHeight - bottomHeight))
             VStack(spacing: 0) {
                 HStack(spacing: 12) {
@@ -1998,18 +2009,27 @@ struct SyncedLyricsScroller: View, Equatable {
                                         .padding(.horizontal, 18)
                                         .padding(.vertical, 13)
                                         .background {
+                                            // Unselected rows are white
+                                            // cards on the white sheet,
+                                            // lifted by a soft shadow;
+                                            // the shadow is on every row
+                                            // so selecting never pops it
+                                            // in or out.
                                             RoundedRectangle(cornerRadius: 14)
                                                 .fill(chosen ? selectionFillColor
-                                                      : Color(uiColor: .secondarySystemBackground))
+                                                      : Color(uiColor: .systemBackground))
+                                                .shadow(color: .black.opacity(0.10),
+                                                        radius: 8, x: 0, y: 2)
                                         }
                                         .contentShape(RoundedRectangle(cornerRadius: 14))
+                                        .animation(nil, value: chosen)
                                         .onTapGesture { extendSelection(to: index) }
                                         .id(index)
                                 }
                             }
                         }
                         .padding(.horizontal, inset)
-                        .padding(.vertical, 4)
+                        .padding(.vertical, 10)
                     }
                     .frame(height: listHeight)
                     .onAppear {
@@ -2019,34 +2039,12 @@ struct SyncedLyricsScroller: View, Equatable {
                     }
                 }
                 VStack(spacing: 0) {
-                    HStack(alignment: .top, spacing: 0) {
-                        destinationTile(label: "AirDrop") {
-                            shareCardToAirDrop()
-                        } icon: {
-                            airDropTileIcon
-                        }
-                        destinationTile(label: "Instagram") {
-                            shareCardToInstagram()
-                        } icon: {
-                            instagramTileIcon
-                        }
-                        destinationTile(label: "メッセージ") {
-                            shareCardToMessages()
-                        } icon: {
-                            messagesTileIcon
-                        }
-                        destinationTile(label: "その他") {
-                            shareLyricCard()
-                        } icon: {
-                            otherTileIcon
-                        }
-                    }
-                    .padding(.horizontal, inset)
-                    .padding(.top, compact ? 10 : 16)
-                    Divider()
-                        .padding(.horizontal, inset)
-                        .padding(.top, compact ? 12 : 16)
                     HStack(alignment: .top, spacing: 28) {
+                        circleAction(label: "歌詞カード",
+                                     symbol: "photo",
+                                     disabled: selectedTexts.isEmpty) {
+                            shareLyricCard()
+                        }
                         circleAction(label: "曲を共有",
                                      symbol: "square.and.arrow.up") {
                             trackSharePresented = true
@@ -2087,122 +2085,8 @@ struct SyncedLyricsScroller: View, Equatable {
                 }
             }
         }
-        .sheet(isPresented: $destinationSharePresented) {
-            if let cardShareItem {
-                LyricCardActivityView(
-                    items: [cardShareItem],
-                    excludedActivityTypes: destinationAirDropOnly
-                        ? Self.airDropExcludedActivityTypes : [])
-            }
-        }
-        .sheet(isPresented: $messageComposePresented) {
-            #if canImport(MessageUI) && !targetEnvironment(macCatalyst)
-            if let messageCardData {
-                LyricCardMessageComposeView(imageData: messageCardData)
-                    .ignoresSafeArea()
-            }
-            #endif
-        }
         .sheet(isPresented: $cardPreviewPresented) {
             cardPreview
-        }
-    }
-
-    /// Stock activity types hidden when the
-    /// AirDrop tile presents the share sheet,
-    /// leaving AirDrop itself as the route.
-    private static let airDropExcludedActivityTypes: [UIActivity.ActivityType] = [
-        .postToFacebook, .postToTwitter, .postToWeibo,
-        .message, .mail, .print, .copyToPasteboard,
-        .assignToContact, .saveToCameraRoll,
-        .addToReadingList, .postToFlickr, .postToVimeo,
-        .postToTencentWeibo, .openInIBooks, .markupAsPDF,
-    ]
-
-    /// One share-destination tile with its name
-    /// under it, spread evenly across the sheet.
-    @ViewBuilder
-    private func destinationTile<Icon: View>(
-        label: String, action: @escaping () -> Void,
-        @ViewBuilder icon: () -> Icon) -> some View {
-        Button(action: action) {
-            VStack(spacing: 6) {
-                icon()
-                    .frame(width: 64, height: 64)
-                Text(label)
-                    .font(.system(size: 12))
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
-            }
-            .frame(maxWidth: .infinity)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(selectedTexts.isEmpty)
-        .accessibilityLabel(label)
-    }
-
-    private var airDropTileIcon: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 16)
-                .fill(LinearGradient(
-                    colors: [Color(red: 0.15, green: 0.55, blue: 1.0),
-                             Color(red: 0.05, green: 0.35, blue: 0.95)],
-                    startPoint: .top, endPoint: .bottom))
-            AirDropMark()
-                .stroke(Color.white,
-                        style: StrokeStyle(lineWidth: 3,
-                                           lineCap: .round))
-                .frame(width: 38, height: 38)
-            Circle()
-                .fill(Color.white)
-                .frame(width: 7, height: 7)
-                .offset(y: 11)
-        }
-    }
-
-    private var instagramTileIcon: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 16)
-                .fill(LinearGradient(
-                    colors: [Color(red: 0.45, green: 0.15, blue: 0.85),
-                             Color(red: 0.85, green: 0.15, blue: 0.55),
-                             Color(red: 0.98, green: 0.45, blue: 0.15),
-                             Color(red: 0.99, green: 0.75, blue: 0.25)],
-                    startPoint: .topLeading, endPoint: .bottomTrailing))
-            RoundedRectangle(cornerRadius: 10)
-                .stroke(Color.white, lineWidth: 3)
-                .frame(width: 34, height: 34)
-            Circle()
-                .stroke(Color.white, lineWidth: 3)
-                .frame(width: 16, height: 16)
-            Circle()
-                .fill(Color.white)
-                .frame(width: 4, height: 4)
-                .offset(x: 11, y: -11)
-        }
-    }
-
-    private var messagesTileIcon: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 16)
-                .fill(LinearGradient(
-                    colors: [Color(red: 0.35, green: 0.90, blue: 0.35),
-                             Color(red: 0.05, green: 0.75, blue: 0.25)],
-                    startPoint: .top, endPoint: .bottom))
-            Image(systemName: "message.fill")
-                .font(.system(size: 32, weight: .medium))
-                .foregroundStyle(.white)
-        }
-    }
-
-    private var otherTileIcon: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 16)
-                .fill(Color(uiColor: .secondarySystemBackground))
-            Image(systemName: "ellipsis")
-                .font(.system(size: 24, weight: .semibold))
-                .foregroundStyle(.secondary)
         }
     }
 
@@ -2401,90 +2285,19 @@ struct SyncedLyricsScroller: View, Equatable {
         return true
     }
 
-    /// The その他 tile: the card preview,
-    /// where saving to Photos and the system
-    /// share sheet sit side by side.
+    /// The card preview, where saving to Photos
+    /// and the system share sheet sit side by side.
     @MainActor
     private func shareLyricCard() {
         guard renderLyricCard() else { return }
         cardPreviewPresented = true
     }
 
-    /// The AirDrop tile: the system share
-    /// sheet with every other stock route
-    /// hidden, so AirDrop is the destination.
-    @MainActor
-    private func shareCardToAirDrop() {
-        guard renderLyricCard() else { return }
-        destinationAirDropOnly = true
-        destinationSharePresented = true
-    }
-
-    /// The Instagram tile: the card goes to
-    /// Instagram Stories as its background
-    /// image through the pasteboard route.
-    /// When Instagram cannot be opened, the
-    /// stock share sheet takes the card
-    /// instead, so the tile is never dead.
-    @MainActor
-    private func shareCardToInstagram() {
-        guard renderLyricCard(), let cardPreviewImage,
-              let data = cardPreviewImage.pngData() else { return }
-        let bundleId = Bundle.main.bundleIdentifier ?? ""
-        guard let url = URL(string:
-            "instagram-stories://share?source_application=\(bundleId)"),
-              UIApplication.shared.canOpenURL(url) else {
-            destinationAirDropOnly = false
-            destinationSharePresented = true
-            return
-        }
-        UIPasteboard.general.setItems(
-            [["com.instagram.sharedSticker.backgroundImage": data]],
-            options: [.expirationDate:
-                        Date().addingTimeInterval(60 * 5)])
-        UIApplication.shared.open(url) { opened in
-            if !opened {
-                DispatchQueue.main.async {
-                    destinationAirDropOnly = false
-                    destinationSharePresented = true
-                }
-            }
-        }
-    }
-
-    /// The メッセージ tile: the message
-    /// composer with the card attached as a
-    /// JPEG. When messaging or attachments
-    /// are unavailable, the stock share
-    /// sheet takes the card instead.
-    @MainActor
-    private func shareCardToMessages() {
-        guard renderLyricCard(), let cardPreviewImage,
-              let data = cardPreviewImage.jpegData(
-                compressionQuality: 0.92) else { return }
-        #if canImport(MessageUI) && !targetEnvironment(macCatalyst)
-        guard MFMessageComposeViewController.canSendText(),
-              MFMessageComposeViewController.canSendAttachments(),
-              MFMessageComposeViewController
-                .isSupportedAttachmentUTI(UTType.jpeg.identifier)
-        else {
-            destinationAirDropOnly = false
-            destinationSharePresented = true
-            return
-        }
-        messageCardData = data
-        messageComposePresented = true
-        #else
-        _ = data
-        destinationAirDropOnly = false
-        destinationSharePresented = true
-        #endif
-    }
-
-    /// One round action under the share
-    /// destinations, with its name under it.
+    /// One round action under the lyric list,
+    /// with its name under it.
     @ViewBuilder
     private func circleAction(label: String, symbol: String,
+                              disabled: Bool = false,
                               action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: 6) {
@@ -2497,9 +2310,13 @@ struct SyncedLyricsScroller: View, Equatable {
                 Text(label)
                     .font(.system(size: 12))
                     .foregroundStyle(.primary)
+                    .lineLimit(1)
             }
             .frame(width: 64)
+            .opacity(disabled ? 0.35 : 1)
         }
+        .disabled(disabled)
+        .accessibilityLabel(label)
     }
 
     /// Opens a prefilled issue for this song;
@@ -6954,24 +6771,6 @@ private struct LyricCardView: View {
     }
 }
 
-/// The radiating arcs over the dot on the
-/// AirDrop tile, drawn as three widening
-/// arcs opening downward.
-private struct AirDropMark: Shape {
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        let centre = CGPoint(x: rect.midX, y: rect.maxY - 4)
-        for radius in [rect.width * 0.20, rect.width * 0.36,
-                       rect.width * 0.52] {
-            path.addArc(center: centre, radius: radius,
-                        startAngle: .degrees(205),
-                        endAngle: .degrees(335),
-                        clockwise: false)
-        }
-        return path
-    }
-}
-
 private struct LyricCardActivityView: UIViewControllerRepresentable {
     var items: [Any]
     var excludedActivityTypes: [UIActivity.ActivityType] = []
@@ -7033,36 +6832,3 @@ private final class LyricCardShareItem: NSObject, UIActivityItemSource {
 }
 
 
-#if canImport(MessageUI) && !targetEnvironment(macCatalyst)
-/// The message composer carrying the lyric
-/// card as a JPEG attachment; it dismisses
-/// itself however the compose ends.
-private struct LyricCardMessageComposeView: UIViewControllerRepresentable {
-    var imageData: Data
-
-    func makeCoordinator() -> Coordinator { Coordinator() }
-
-    func makeUIViewController(context: Context)
-        -> MFMessageComposeViewController {
-        let controller = MFMessageComposeViewController()
-        controller.messageComposeDelegate = context.coordinator
-        controller.addAttachmentData(imageData,
-                                     typeIdentifier: UTType.jpeg.identifier,
-                                     filename: "lyric-card.jpg")
-        return controller
-    }
-
-    func updateUIViewController(
-        _ controller: MFMessageComposeViewController,
-        context: Context) {}
-
-    final class Coordinator: NSObject,
-        MFMessageComposeViewControllerDelegate {
-        func messageComposeViewController(
-            _ controller: MFMessageComposeViewController,
-            didFinishWith result: MessageComposeResult) {
-            controller.dismiss(animated: true)
-        }
-    }
-}
-#endif
