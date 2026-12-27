@@ -585,6 +585,24 @@ struct LyricFlowBackup: Codable {
     /// still import; a backup without one leaves the
     /// current photo untouched.
     var customAccountIconJPEGBase64: String?
+    /// Local tracks' jacket choices, keyed by
+    /// videoId. Optional so backups written
+    /// before they existed still import; a
+    /// backup without them leaves the current
+    /// choices untouched.
+    var localArtwork: [String: LocalArtworkBackup]?
+}
+
+/// One local track's jacket choice in a
+/// backup file. A picked photo travels as
+/// JPEG data; the album and embedded jackets
+/// are recorded by choice, since the album
+/// jacket is a remote URL and the embedded
+/// jacket stays in the track's own file.
+struct LocalArtworkBackup: Codable {
+    var choice: String?
+    var albumThumbnailURLString: String?
+    var customJPEGBase64: String?
 }
 
 enum BackupManager {
@@ -623,12 +641,34 @@ enum BackupManager {
             youTubeAccountName: YouTubeAuth.shared.accountName,
             youTubeAvatarURL: YouTubeAuth.shared.avatarURL?.absoluteString,
             customAccountIconJPEGBase64:
-                CustomAccountIconStore.shared.jpegData?.base64EncodedString()
+                CustomAccountIconStore.shared.jpegData?.base64EncodedString(),
+            localArtwork: Self.localArtworkBackup(library)
         )
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         return try? encoder.encode(backup)
+    }
+
+    private static func localArtworkBackup(
+        _ library: LibraryStore) -> [String: LocalArtworkBackup]? {
+        var entries: [String: LocalArtworkBackup] = [:]
+        for track in library.localTracks {
+            let customData = track.localCustomArtwork.flatMap { name -> Data? in
+                guard name.hasPrefix("localfile:") else { return nil }
+                return try? Data(contentsOf: LocalTrackStore.directory
+                    .appendingPathComponent(
+                        String(name.dropFirst("localfile:".count))))
+            }
+            guard track.localArtworkChoice != nil
+                || track.localAlbumArtwork != nil
+                || customData != nil else { continue }
+            entries[track.videoId] = LocalArtworkBackup(
+                choice: track.localArtworkChoice,
+                albumThumbnailURLString: track.localAlbumArtwork,
+                customJPEGBase64: customData?.base64EncodedString())
+        }
+        return entries.isEmpty ? nil : entries
     }
 
     /// Writes the backup to a temporary file for
@@ -680,6 +720,23 @@ enum BackupManager {
         }
         if let custom = backup.customLyrics {
             CustomLyricsStore.shared.applyBackup(custom)
+        }
+        if let artwork = backup.localArtwork {
+            for (videoId, entry) in artwork
+            where library.localTracks.contains(
+                where: { $0.videoId == videoId }) {
+                if let encoded = entry.customJPEGBase64,
+                   let data = Data(base64Encoded: encoded) {
+                    library.setLocalCustomArtwork(
+                        trackId: videoId, imageData: data)
+                }
+                if let choice = entry.choice {
+                    library.applyLocalArtworkChoice(
+                        trackId: videoId, choice: choice,
+                        albumThumbnailURLString:
+                            entry.albumThumbnailURLString)
+                }
+            }
         }
         if let encoded = backup.customAccountIconJPEGBase64,
            let data = Data(base64Encoded: encoded) {

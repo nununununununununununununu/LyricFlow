@@ -25,6 +25,23 @@ struct Track: Identifiable, Codable, Hashable {
     /// libraries saved by older versions still
     /// decode.
     var viewCount: Double? = nil
+    /// Which jacket a local track shows: the
+    /// album's ("album"), the one embedded in
+    /// the file ("embedded"), or a photo picked
+    /// on the device ("custom"). Optional so
+    /// libraries saved by older versions decode.
+    var localArtworkChoice: String? = nil
+    /// The jacket embedded in a local track's
+    /// file, as a "localfile:" name. Kept apart
+    /// from the shown jacket so the choice can
+    /// be changed later.
+    var localEmbeddedArtwork: String? = nil
+    /// The jacket of the album a local track
+    /// was added to, as a remote URL string.
+    var localAlbumArtwork: String? = nil
+    /// A photo picked on the device as a local
+    /// track's jacket, as a "localfile:" name.
+    var localCustomArtwork: String? = nil
 
     var id: String { videoId }
 
@@ -49,6 +66,64 @@ struct Track: Identifiable, Codable, Hashable {
                     String(thumbnailURLString.dropFirst("localfile:".count)))
         }
         return URL(string: thumbnailURLString)
+    }
+
+    /// The embedded jacket, deriving it for
+    /// tracks saved before the choice was kept
+    /// apart: their shown jacket was the file's
+    /// own whenever it was a local file.
+    var embeddedArtworkString: String? {
+        if let localEmbeddedArtwork, !localEmbeddedArtwork.isEmpty {
+            return localEmbeddedArtwork
+        }
+        if localArtworkChoice == nil,
+           thumbnailURLString.hasPrefix("localfile:") {
+            return thumbnailURLString
+        }
+        return nil
+    }
+
+    /// The album jacket kept for this track,
+    /// deriving it for tracks saved before the
+    /// choice was kept apart: a remote shown
+    /// jacket on a local track came from the
+    /// album it was added to.
+    var albumArtworkString: String? {
+        if let localAlbumArtwork, !localAlbumArtwork.isEmpty {
+            return localAlbumArtwork
+        }
+        if isLocal, localArtworkChoice == nil,
+           !thumbnailURLString.isEmpty,
+           !thumbnailURLString.hasPrefix("localfile:") {
+            return thumbnailURLString
+        }
+        return nil
+    }
+
+    /// The jacket string for one choice, or nil
+    /// when that choice has no jacket.
+    func artworkString(forChoice choice: String) -> String? {
+        switch choice {
+        case "album": return albumArtworkString
+        case "embedded": return embeddedArtworkString
+        case "custom":
+            return (localCustomArtwork?.isEmpty == false)
+                ? localCustomArtwork : nil
+        default: return nil
+        }
+    }
+
+    /// The choice the shown jacket amounts to,
+    /// for tracks saved before it was recorded.
+    var effectiveArtworkChoice: String? {
+        if let localArtworkChoice { return localArtworkChoice }
+        if thumbnailURLString.hasPrefix("localfile:") {
+            return "embedded"
+        }
+        if isLocal, !thumbnailURLString.isEmpty {
+            return "album"
+        }
+        return nil
     }
 
     /// The artist name alone, for display: some feeds
@@ -564,7 +639,37 @@ enum LocalTrackStore {
             durationText: seconds > 0 ? Track.formatTime(Double(seconds)) : "",
             durationSeconds: seconds,
             thumbnailURLString: artworkName,
-            localFileName: fileName)
+            localFileName: fileName,
+            localArtworkChoice: artworkName.isEmpty ? nil : "embedded",
+            localEmbeddedArtwork: artworkName.isEmpty ? nil : artworkName)
+    }
+
+    /// Stores a picked photo as a local track's
+    /// jacket beside its audio file and returns
+    /// its "localfile:" name. Each pick gets a
+    /// fresh name so views showing the old
+    /// jacket reload instead of keeping it.
+    static func saveCustomArtwork(_ data: Data,
+                                  for track: Track) -> String? {
+        try? FileManager.default.createDirectory(
+            at: directory, withIntermediateDirectories: true)
+        let base = track.videoId.hasPrefix("local:")
+            ? String(track.videoId.dropFirst("local:".count))
+            : track.videoId
+        let name = "\(base)-custom-\(UUID().uuidString).jpg"
+        guard (try? data.write(
+            to: directory.appendingPathComponent(name),
+            options: [.atomic])) != nil else { return nil }
+        return "localfile:" + name
+    }
+
+    /// Deletes a stored jacket file by its
+    /// "localfile:" name.
+    static func removeArtworkFile(_ name: String?) {
+        guard let name, name.hasPrefix("localfile:") else { return }
+        try? FileManager.default.removeItem(
+            at: directory.appendingPathComponent(
+                String(name.dropFirst("localfile:".count))))
     }
 
     /// Deletes an imported track's audio and
@@ -573,9 +678,13 @@ enum LocalTrackStore {
         if let fileURL = track.localFileURL {
             try? FileManager.default.removeItem(at: fileURL)
         }
-        if track.thumbnailURLString.hasPrefix("localfile:"),
-           let artworkURL = track.thumbnailURL {
-            try? FileManager.default.removeItem(at: artworkURL)
+        for name in [track.thumbnailURLString,
+                     track.localEmbeddedArtwork ?? "",
+                     track.localCustomArtwork ?? ""]
+        where name.hasPrefix("localfile:") {
+            try? FileManager.default.removeItem(
+                at: directory.appendingPathComponent(
+                    String(name.dropFirst("localfile:".count))))
         }
     }
 }
@@ -944,7 +1053,20 @@ final class LibraryStore: ObservableObject {
     func attachLocalTracks(_ tracks: [Track],
                            albumId: String,
                            albumTitle: String,
-                           albumArtist: String) {
+                           albumArtist: String,
+                           albumThumbnailURLString: String = "",
+                           artworkChoices: [String: String] = [:]) {
+        // Joining an album makes its jacket the
+        // default, unless the file's own jacket
+        // was picked while adding.
+        if !albumThumbnailURLString.isEmpty {
+            for track in tracks {
+                applyLocalArtworkChoice(
+                    trackId: track.videoId,
+                    choice: artworkChoices[track.videoId] ?? "album",
+                    albumThumbnailURLString: albumThumbnailURLString)
+            }
+        }
         let ids = tracks.map(\.videoId).filter { id in
             localTracks.contains { $0.videoId == id }
         }
@@ -992,15 +1114,18 @@ final class LibraryStore: ObservableObject {
     /// Imports picked files straight onto an
     /// album: the tracks join the local list as
     /// usual and are attached to the album in
-    /// the order they were picked. A track with
-    /// no artist or jacket of its own takes the
-    /// album's, so it sits on the page as one of
-    /// the album's tracks.
+    /// the order they were picked. The album's
+    /// jacket is the default; a track whose
+    /// file carries its own jacket keeps it
+    /// instead when that was picked while
+    /// adding. A track with no artist of its
+    /// own takes the album's.
     func addLocalTracksToAlbum(_ tracks: [Track],
                                albumId: String,
                                albumTitle: String,
                                albumArtist: String,
-                               albumThumbnailURLString: String) {
+                               albumThumbnailURLString: String,
+                               artworkChoices: [String: String] = [:]) {
         guard !tracks.isEmpty else { return }
         let prepared = tracks.map { track -> Track in
             var copy = track
@@ -1008,8 +1133,16 @@ final class LibraryStore: ObservableObject {
             if copy.artist.trimmingCharacters(in: .whitespaces).isEmpty {
                 copy.artist = albumArtist
             }
-            if copy.thumbnailURLString.isEmpty {
-                copy.thumbnailURLString = albumThumbnailURLString
+            if !albumThumbnailURLString.isEmpty {
+                copy.localAlbumArtwork = albumThumbnailURLString
+            }
+            let choice = artworkChoices[track.videoId]
+                ?? (albumThumbnailURLString.isEmpty
+                    ? copy.effectiveArtworkChoice : "album")
+            if let choice,
+               let jacket = copy.artworkString(forChoice: choice) {
+                copy.localArtworkChoice = choice
+                copy.thumbnailURLString = jacket
             }
             return copy
         }
@@ -1017,6 +1150,93 @@ final class LibraryStore: ObservableObject {
         attachLocalTracks(prepared, albumId: albumId,
                           albumTitle: albumTitle,
                           albumArtist: albumArtist)
+    }
+
+    /// Applies one jacket choice to a local
+    /// track and to every stored copy of it, so
+    /// lists, favourites, playlists and the
+    /// player all show the same jacket. The
+    /// album jacket can be recorded at the same
+    /// time when the track joins an album.
+    /// Returns the updated track.
+    @discardableResult
+    func applyLocalArtworkChoice(
+        trackId: String, choice: String,
+        albumThumbnailURLString: String? = nil,
+        customArtwork: String? = nil) -> Track? {
+        guard let index = localTracks.firstIndex(
+            where: { $0.videoId == trackId }) else { return nil }
+        var updated = localTracks[index]
+        if let albumThumbnailURLString,
+           !albumThumbnailURLString.isEmpty {
+            updated.localAlbumArtwork = albumThumbnailURLString
+        }
+        if let customArtwork {
+            updated.localCustomArtwork = customArtwork
+        }
+        // Keep the derived jackets recorded, so
+        // switching back later still works.
+        if updated.localEmbeddedArtwork == nil {
+            updated.localEmbeddedArtwork = updated.embeddedArtworkString
+        }
+        if updated.localAlbumArtwork == nil {
+            updated.localAlbumArtwork = updated.albumArtworkString
+        }
+        guard let jacket = updated.artworkString(forChoice: choice)
+        else { return nil }
+        updated.localArtworkChoice = choice
+        updated.thumbnailURLString = jacket
+        localTracks[index] = updated
+        syncLocalTrackCopies(updated)
+        save()
+        return updated
+    }
+
+    /// Records a picked photo as a local
+    /// track's jacket and shows it. The photo
+    /// it replaces is deleted.
+    @discardableResult
+    func setLocalCustomArtwork(trackId: String,
+                               imageData: Data) -> Track? {
+        guard let current = localTracks.first(
+            where: { $0.videoId == trackId }),
+              let name = LocalTrackStore.saveCustomArtwork(
+                imageData, for: current) else { return nil }
+        let replaced = current.localCustomArtwork
+        let updated = applyLocalArtworkChoice(
+            trackId: trackId, choice: "custom",
+            customArtwork: name)
+        if updated != nil, replaced != name {
+            LocalTrackStore.removeArtworkFile(replaced)
+        }
+        return updated
+    }
+
+    /// Brings every stored copy of a local
+    /// track (history, favourites, pins and
+    /// playlists) to the same jacket fields.
+    private func syncLocalTrackCopies(_ updated: Track) {
+        func sync(_ tracks: inout [Track]) {
+            for index in tracks.indices
+            where tracks[index].videoId == updated.videoId {
+                tracks[index].thumbnailURLString =
+                    updated.thumbnailURLString
+                tracks[index].localArtworkChoice =
+                    updated.localArtworkChoice
+                tracks[index].localEmbeddedArtwork =
+                    updated.localEmbeddedArtwork
+                tracks[index].localAlbumArtwork =
+                    updated.localAlbumArtwork
+                tracks[index].localCustomArtwork =
+                    updated.localCustomArtwork
+            }
+        }
+        sync(&history)
+        sync(&favorites)
+        sync(&pinnedTracks)
+        for index in userPlaylists.indices {
+            sync(&userPlaylists[index].tracks)
+        }
     }
 
     /// Removes imported tracks together with

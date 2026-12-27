@@ -3520,11 +3520,21 @@ struct AlbumLocalTrackPickerView: View {
     var albumTitle: String
     var albumArtist: String
     @EnvironmentObject private var library: LibraryStore
+    @EnvironmentObject private var player: PlayerController
     @Environment(\.dismiss) private var dismiss
     @AppStorage(AppSettings.accentKey) private var accentName: String = "red"
     @State private var showImporter = false
     @State private var isImporting = false
     @State private var importMessage: String?
+    /// Tracks waiting on the jacket choice:
+    /// their files carry a jacket of their own,
+    /// so adding them asks whether the album
+    /// jacket (the default) or the file jacket
+    /// is shown.
+    @State private var pendingArtworkTracks: [Track] = []
+    @State private var pendingIsImport = false
+    @State private var pendingFailed = 0
+    @State private var artworkChoices: [String: String] = [:]
 
     private var accent: Color { AppSettings.accentColor(for: accentName) }
 
@@ -3566,11 +3576,19 @@ struct AlbumLocalTrackPickerView: View {
                                     track, albumId: item.id,
                                     albumTitle: albumTitle,
                                     albumArtist: albumArtist)
+                            } else if track.embeddedArtworkString != nil,
+                                      !item.thumbnailURLString.isEmpty {
+                                pendingArtworkTracks = [track]
+                                pendingIsImport = false
+                                pendingFailed = 0
+                                artworkChoices = [track.videoId: "album"]
                             } else {
                                 library.attachLocalTracks(
                                     [track], albumId: item.id,
                                     albumTitle: albumTitle,
-                                    albumArtist: albumArtist)
+                                    albumArtist: albumArtist,
+                                    albumThumbnailURLString: item.thumbnailURLString)
+                                refreshPlayerArtwork(track)
                             }
                         } label: {
                             HStack(spacing: 12) {
@@ -3630,16 +3648,29 @@ struct AlbumLocalTrackPickerView: View {
                     isImporting = true
                     Task { @MainActor in
                         let outcome = await LocalTrackStore.importFiles(urls)
-                        library.addLocalTracksToAlbum(
-                            outcome.added, albumId: item.id,
-                            albumTitle: albumTitle,
-                            albumArtist: albumArtist,
-                            albumThumbnailURLString: item.thumbnailURLString)
                         isImporting = false
-                        if outcome.failed > 0 {
-                            importMessage = outcome.added.isEmpty
-                                ? "取り込めませんでした。再生できる音声ファイルを選んでください。"
-                                : "\(outcome.added.count)曲を追加しました。\(outcome.failed)曲は再生できない形式のため取り込めませんでした。"
+                        if !item.thumbnailURLString.isEmpty,
+                           outcome.added.contains(where: {
+                               $0.embeddedArtworkString != nil
+                           }) {
+                            pendingArtworkTracks = outcome.added
+                            pendingIsImport = true
+                            pendingFailed = outcome.failed
+                            artworkChoices = Dictionary(
+                                uniqueKeysWithValues: outcome.added.map {
+                                    ($0.videoId, "album")
+                                })
+                        } else {
+                            library.addLocalTracksToAlbum(
+                                outcome.added, albumId: item.id,
+                                albumTitle: albumTitle,
+                                albumArtist: albumArtist,
+                                albumThumbnailURLString: item.thumbnailURLString)
+                            if outcome.failed > 0 {
+                                importMessage = outcome.added.isEmpty
+                                    ? "取り込めませんでした。再生できる音声ファイルを選んでください。"
+                                    : "\(outcome.added.count)曲を追加しました。\(outcome.failed)曲は再生できない形式のため取り込めませんでした。"
+                            }
                         }
                     }
                 case .failure:
@@ -3653,6 +3684,136 @@ struct AlbumLocalTrackPickerView: View {
             } message: {
                 Text(importMessage ?? "")
             }
+            .sheet(isPresented: Binding(
+                get: { !pendingArtworkTracks.isEmpty },
+                set: { if !$0 { cancelPendingArtwork() } })) {
+                artworkChoiceSheet
+            }
+        }
+    }
+
+    /// The jacket choice shown while adding:
+    /// the album jacket is selected by default,
+    /// and a track whose file carries its own
+    /// jacket can keep that instead.
+    private var artworkChoiceSheet: some View {
+        NavigationStack {
+            Form {
+                ForEach(pendingArtworkTracks) { track in
+                    Section {
+                        if track.embeddedArtworkString != nil {
+                            artworkChoiceRow(
+                                track: track, choice: "album",
+                                title: "アルバムのジャケ写",
+                                jacket: item.thumbnailURLString)
+                            artworkChoiceRow(
+                                track: track, choice: "embedded",
+                                title: "ファイルのジャケ写",
+                                jacket: track.embeddedArtworkString ?? "")
+                        } else {
+                            HStack(spacing: 12) {
+                                TrackArtworkImage(track: track) {
+                                    Color.secondary.opacity(0.15)
+                                }
+                                .frame(width: 48, height: 48)
+                                .clipShape(RoundedRectangle(cornerRadius: 7))
+                                Text("アルバムのジャケ写が使われます。")
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    } header: {
+                        Text(track.title)
+                    }
+                }
+            }
+            .navigationTitle("ジャケ写を選ぶ")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("キャンセル") { cancelPendingArtwork() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("追加する") { confirmPendingArtwork() }
+                        .foregroundStyle(accent)
+                }
+            }
+            .tint(accent)
+        }
+    }
+
+    private func artworkChoiceRow(track: Track, choice: String,
+                                  title: String,
+                                  jacket: String) -> some View {
+        var preview = track
+        preview.thumbnailURLString = jacket
+        let selected = (artworkChoices[track.videoId] ?? "album")
+            == choice
+        return Button {
+            artworkChoices[track.videoId] = choice
+        } label: {
+            HStack(spacing: 12) {
+                TrackArtworkImage(track: preview) {
+                    Color.secondary.opacity(0.15)
+                }
+                .frame(width: 48, height: 48)
+                .clipShape(RoundedRectangle(cornerRadius: 7))
+                Text(title)
+                    .foregroundStyle(.primary)
+                Spacer()
+                if selected {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(accent)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func confirmPendingArtwork() {
+        let tracks = pendingArtworkTracks
+        let choices = artworkChoices
+        let failed = pendingFailed
+        if pendingIsImport {
+            library.addLocalTracksToAlbum(
+                tracks, albumId: item.id,
+                albumTitle: albumTitle,
+                albumArtist: albumArtist,
+                albumThumbnailURLString: item.thumbnailURLString,
+                artworkChoices: choices)
+            if failed > 0 {
+                importMessage = "\(tracks.count)曲を追加しました。\(failed)曲は再生できない形式のため取り込めませんでした。"
+            }
+        } else {
+            library.attachLocalTracks(
+                tracks, albumId: item.id,
+                albumTitle: albumTitle,
+                albumArtist: albumArtist,
+                albumThumbnailURLString: item.thumbnailURLString,
+                artworkChoices: choices)
+            for track in tracks { refreshPlayerArtwork(track) }
+        }
+        pendingArtworkTracks = []
+        artworkChoices = [:]
+        pendingFailed = 0
+    }
+
+    private func cancelPendingArtwork() {
+        if pendingIsImport {
+            for track in pendingArtworkTracks {
+                LocalTrackStore.removeFiles(for: track)
+            }
+        }
+        pendingArtworkTracks = []
+        artworkChoices = [:]
+        pendingFailed = 0
+    }
+
+    private func refreshPlayerArtwork(_ track: Track) {
+        if let updated = library.localTracks.first(
+            where: { $0.videoId == track.videoId }) {
+            player.refreshLocalArtwork(updated)
         }
     }
 }
@@ -6087,6 +6248,7 @@ struct AlbumPageView: View {
     @State private var otherRecommendations: [ReleaseItem] = []
     @State private var showAlbumLocalTrackPicker = false
     @State private var lyricsSetupTrack: Track?
+    @State private var artworkSetupTrack: Track?
 
     private var tintColor: Color { Color(tint) }
 
@@ -6405,6 +6567,13 @@ struct AlbumPageView: View {
         .sheet(item: $lyricsSetupTrack) { track in
             LocalLyricsSetupView(track: track)
         }
+        .sheet(item: $artworkSetupTrack) { track in
+            LocalArtworkSetupView(
+                track: track,
+                albumThumbnailURLString: page?.thumbnailURLString.isEmpty == false
+                    ? (page?.thumbnailURLString ?? "")
+                    : item.thumbnailURLString)
+        }
         .preferredColorScheme(isLight ? .light : .dark)
         .tint(topChromeColor)
         .navigationBarTitleDisplayMode(.inline)
@@ -6502,10 +6671,21 @@ struct AlbumPageView: View {
             if copy.artist.trimmingCharacters(in: .whitespaces).isEmpty {
                 copy.artist = page.artist
             }
-            if copy.thumbnailURLString.isEmpty {
-                copy.thumbnailURLString = page.thumbnailURLString.isEmpty
+            // The album jacket is the default on
+            // the album page; a recorded choice
+            // (the file jacket or a picked photo)
+            // stands instead.
+            if copy.localArtworkChoice == nil
+                || copy.thumbnailURLString.isEmpty {
+                let albumJacket = page.thumbnailURLString.isEmpty
                     ? item.thumbnailURLString
                     : page.thumbnailURLString
+                if !albumJacket.isEmpty {
+                    copy.thumbnailURLString = albumJacket
+                    if copy.localAlbumArtwork == nil {
+                        copy.localAlbumArtwork = albumJacket
+                    }
+                }
             }
             return copy
         }
@@ -7046,6 +7226,12 @@ struct AlbumPageView: View {
                             } label: {
                                 Label("作成者名を設定",
                                       systemImage: "person.text.rectangle")
+                            }
+                            Button {
+                                artworkSetupTrack = track
+                            } label: {
+                                Label("ジャケ写を設定",
+                                      systemImage: "photo")
                             }
                             Button(role: .destructive) {
                                 library.detachLocalTrack(

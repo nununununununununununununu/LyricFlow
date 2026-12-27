@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.30.0
+
+- ローカルの曲のジャケ写を設定できるようにした。曲の長押し、アルバムページのディスク2のメニュー、プレイヤーの歌詞設定から「ジャケ写を設定」を開き、カメラロールから写真を選んでジャケ写にできる。既存のアルバムに追加した曲はアルバムのジャケ写がデフォルトで、ファイル自体にジャケ写が埋め込まれている場合は、追加する時にアルバムのジャケ写とファイルのジャケ写のどちらを使うか選べる。選んだジャケ写は一覧・プレイヤー・ミニプレイヤー・歌詞カードなど、ジャケ写が出るすべての場所で使われ、あとからいつでも変更できる。選択と設定した写真はバックアップにも含まれる。
+
+- A local track's jacket can be set now. "ジャケ写を設定" in a track's long-press menu, the Disc 2 menu on an album page, and the player's lyrics settings opens a picker where a photo from the camera roll becomes the jacket. A track added to an existing album takes the album's jacket by default, and when the file itself carries an embedded jacket, adding it asks whether the album jacket or the file jacket is shown. The chosen jacket is used everywhere a jacket appears — lists, the player, the mini player and lyric cards — and can be changed again at any time. The choice and a picked photo are included in backups.
+
 ## v17.29.9
 
 - 間奏ドットの最後の収縮の膨らみを小さくした。膨らみの頂点は1.6倍から1.35倍になり、通常の鼓動（1.20倍）より少し大きい程度になった。収縮の形・間隔・タイミング、通常の鼓動、真ん中のドットの位置は変えていない。

@@ -4031,6 +4031,13 @@ struct TrackLyricsSettingsView: View {
                                 "作成者名", value: creatorName)
                         }
                     }
+                    if track.isLocal {
+                        NavigationLink {
+                            LocalArtworkSetupView(track: track)
+                        } label: {
+                            Text("ジャケ写を設定")
+                        }
+                    }
                     if let syncedLines, !syncedLines.isEmpty {
                         NavigationLink {
                             CustomLyricsEditorView(track: track, lines: syncedLines)

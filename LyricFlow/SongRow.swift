@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import PhotosUI
 
 /// Artwork with retry. Plain AsyncImage shows its
 /// failure placeholder forever after one transient
@@ -138,6 +139,7 @@ struct SongRow: View {
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var player: PlayerController
     @State private var showLyricsSetup = false
+    @State private var showArtworkSetup = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -261,10 +263,19 @@ struct SongRow: View {
                     Label("作成者名を設定",
                           systemImage: "person.text.rectangle")
                 }
+                Button {
+                    showArtworkSetup = true
+                } label: {
+                    Label("ジャケ写を設定",
+                          systemImage: "photo")
+                }
             }
         }
         .sheet(isPresented: $showLyricsSetup) {
             LocalLyricsSetupView(track: track)
+        }
+        .sheet(isPresented: $showArtworkSetup) {
+            LocalArtworkSetupView(track: track)
         }
     }
 
@@ -403,5 +414,188 @@ struct DownloadAllTileButton: View {
                 }
             }
         }
+    }
+}
+
+/// Picking a local track's jacket: the album
+/// jacket it was added with, the jacket
+/// embedded in its file, or a photo from the
+/// camera roll. The choice is kept on the
+/// track, so it can be changed again here.
+struct LocalArtworkSetupView: View {
+    var track: Track
+    /// The album jacket, when opened from an
+    /// album page that knows it.
+    var albumThumbnailURLString: String = ""
+
+    @EnvironmentObject private var library: LibraryStore
+    @EnvironmentObject private var player: PlayerController
+    @Environment(\.dismiss) private var dismiss
+    @State private var showPicker = false
+    @State private var pickerItem: PhotosPickerItem?
+    @State private var errorMessage: String?
+
+    private var liveTrack: Track {
+        library.localTracks.first { $0.videoId == track.videoId }
+            ?? track
+    }
+
+    private var albumJacket: String? {
+        if !albumThumbnailURLString.isEmpty {
+            return albumThumbnailURLString
+        }
+        return liveTrack.albumArtworkString
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    HStack(spacing: 14) {
+                        TrackArtworkImage(track: liveTrack) {
+                            Color.secondary.opacity(0.15)
+                        }
+                        .frame(width: 72, height: 72)
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(liveTrack.title)
+                                .font(.headline)
+                                .lineLimit(2)
+                            if !liveTrack.shownArtist.isEmpty {
+                                Text(liveTrack.shownArtist)
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+                Section {
+                    if let albumJacket {
+                        choiceRow(choice: "album",
+                                  title: "アルバムのジャケ写",
+                                  jacket: albumJacket)
+                    }
+                    if let embedded = liveTrack.embeddedArtworkString {
+                        choiceRow(choice: "embedded",
+                                  title: "ファイルのジャケ写",
+                                  jacket: embedded)
+                    }
+                    if let custom = liveTrack.localCustomArtwork,
+                       !custom.isEmpty {
+                        choiceRow(choice: "custom",
+                                  title: "設定した写真",
+                                  jacket: custom)
+                    }
+                    Button {
+                        showPicker = true
+                    } label: {
+                        Label("カメラロールから選ぶ",
+                              systemImage: "photo.on.rectangle")
+                    }
+                } header: {
+                    Text("ジャケ写")
+                } footer: {
+                    Text("選んだジャケ写は、一覧やプレイヤーなど、ジャケ写が表示されるすべての場所で使われます。あとからいつでも変更できます。")
+                }
+            }
+            .navigationTitle("ジャケ写を設定")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("完了") { dismiss() }
+                }
+            }
+            // A plain button plus this modifier: a
+            // PhotosPicker view inside a Form can
+            // stop responding to taps.
+            .photosPicker(isPresented: $showPicker,
+                          selection: $pickerItem,
+                          matching: .images)
+            .onChange(of: pickerItem) { _, item in
+                guard let item else { return }
+                Task {
+                    let data = try? await item.loadTransferable(
+                        type: Data.self)
+                    await MainActor.run {
+                        pickerItem = nil
+                        guard let data,
+                              let image = UIImage(data: data),
+                              let jpeg = Self.jacketJPEG(image),
+                              let updated = library
+                                .setLocalCustomArtwork(
+                                    trackId: track.videoId,
+                                    imageData: jpeg) else {
+                            errorMessage = "写真を設定できませんでした。もう一度お試しください。"
+                            return
+                        }
+                        player.refreshLocalArtwork(updated)
+                    }
+                }
+            }
+            .alert("ジャケ写", isPresented: Binding(
+                get: { errorMessage != nil },
+                set: { if !$0 { errorMessage = nil } })) {
+                Button("OK", role: .cancel) { errorMessage = nil }
+            } message: {
+                Text(errorMessage ?? "")
+            }
+        }
+    }
+
+    private func choiceRow(choice: String, title: String,
+                           jacket: String) -> some View {
+        var preview = liveTrack
+        preview.thumbnailURLString = jacket
+        let selected = liveTrack.localArtworkChoice != nil
+            ? liveTrack.localArtworkChoice == choice
+            : liveTrack.thumbnailURLString == jacket
+        return Button {
+            if let updated = library.applyLocalArtworkChoice(
+                trackId: track.videoId, choice: choice,
+                albumThumbnailURLString: albumJacket) {
+                player.refreshLocalArtwork(updated)
+            }
+        } label: {
+            HStack(spacing: 12) {
+                TrackArtworkImage(track: preview) {
+                    Color.secondary.opacity(0.15)
+                }
+                .frame(width: 48, height: 48)
+                .clipShape(RoundedRectangle(cornerRadius: 7))
+                Text(title)
+                    .foregroundStyle(.primary)
+                Spacer()
+                if selected {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(.tint)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// The picked photo as a square JPEG no
+    /// larger than a jacket needs, centre
+    /// cropped the way jackets are shown.
+    private static func jacketJPEG(_ image: UIImage) -> Data? {
+        let side = min(image.size.width, image.size.height)
+        guard side > 0 else { return nil }
+        let target = min(side, 1200)
+        let scale = target / side
+        let size = CGSize(width: image.size.width * scale,
+                          height: image.size.height * scale)
+        let renderer = UIGraphicsImageRenderer(
+            size: CGSize(width: target, height: target))
+        let cropped = renderer.image { _ in
+            image.draw(in: CGRect(
+                x: (target - size.width) / 2,
+                y: (target - size.height) / 2,
+                width: size.width, height: size.height))
+        }
+        return cropped.jpegData(compressionQuality: 0.88)
     }
 }

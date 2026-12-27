@@ -609,6 +609,33 @@ final class PlayerController: ObservableObject {
         }
     }
 
+    /// Brings the playing track and the queue
+    /// to a local track's newly picked jacket,
+    /// so the player, the mini player and the
+    /// lock screen change with the lists.
+    func refreshLocalArtwork(_ updated: Track) {
+        func sync(_ track: inout Track) {
+            guard track.videoId == updated.videoId else { return }
+            track.thumbnailURLString = updated.thumbnailURLString
+            track.localArtworkChoice = updated.localArtworkChoice
+            track.localEmbeddedArtwork = updated.localEmbeddedArtwork
+            track.localAlbumArtwork = updated.localAlbumArtwork
+            track.localCustomArtwork = updated.localCustomArtwork
+        }
+        if var current = currentTrack,
+           current.videoId == updated.videoId {
+            sync(&current)
+            currentTrack = current
+            updateNowPlayingInfo()
+        }
+        for index in queue.indices {
+            sync(&queue[index])
+        }
+        for index in originalQueue.indices {
+            sync(&originalQueue[index])
+        }
+    }
+
     func select(_ track: Track, library: LibraryStore, queue: [Track] = []) {
         self.library = library
         if !queue.isEmpty, queue.contains(where: { $0.videoId == track.videoId }) {
