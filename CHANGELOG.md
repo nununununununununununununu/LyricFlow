@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.30.10
+
+- 同期歌詞のスクロールを軽くした。見た目と動きは変えていない。今までは行が変わるたびに、歌詞の流れ全体・パートの左右・各行の折り返しを、行の数だけ何度も計算し直していたため、スクロールが始まる最初のフレームに処理が集中していた。今は曲全体の情報を行ごとに計算し直さず一度だけ用意して全行で使い回し、折り返し結果も入力が同じ間は再利用する。見えていない行のハイライト描画も止め、背景は再生時刻の更新では再描画されず、音量のパルスだけが小さな部分で更新される。スクロールの速さと曲線、行の間隔、ぼかし・濃さ・大きさ、ハイライトの浮きと太さ、間奏ドット、背景の見た目と動きは変えていない。
+
+- Synced-lyrics scrolling is lighter, with the same look and motion. At every line change the whole lyric flow, the part sides and every line's wrapping used to be recomputed once per row, concentrating the work in the first frame of the scroll. Song-wide state is now settled once per pass and shared by every row, wrapped rows are reused while their inputs are unchanged, invisible highlight layers no longer redraw every frame, and the background no longer re-renders on playback-time ticks — only its small audio pulse leaf updates. Scroll speed and curve, line spacing, blur, opacity and scale, highlight lift and weight, the interlude dots, and the background's look and motion are unchanged.
+
 ## v17.30.9
 
 - プレイヤーのシークバーと音量バーを、触れたらすぐ膨らむようにした。今までは0.5秒押し続けてから7ptから14ptに太くなっていたが、今は触れた瞬間に太くなり始め、指を離すと7ptに戻る。シークと音量の値、塗りの幅、配置、時間表示は変えていない。

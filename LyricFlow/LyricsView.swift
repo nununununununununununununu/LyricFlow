@@ -1233,11 +1233,74 @@ private func characterCappedLineRows(text: String,
     return pieces.isEmpty ? [text] : pieces.reversed()
 }
 
+/// Settled wrapped rows, keyed on every input the
+/// wrapping reads: the text, the syllable texts and
+/// timings that set phrase boundaries, the width,
+/// the font size and weight, the AI breaks and the
+/// character cap. Every row of the list asks for its
+/// rows on each body pass, and the character-capped
+/// fold scores every candidate break with text
+/// measurement, so recomputing the whole song's
+/// wrapping at every line change was the largest
+/// single cost in the cascade's first frame. A key
+/// that covers all inputs can never serve stale
+/// rows after a rotation, a font change, new AI
+/// breaks or a track change; the cache simply
+/// clears when it grows past a few songs' worth.
+private struct WrappedRowsKey: Hashable {
+    var text: String
+    var syllableTexts: [String]
+    var syllableTimes: [Double]
+    var syllableDurations: [Double]
+    var maxWidth: CGFloat
+    var fontSize: Double
+    var weightName: String
+    var aiBreaks: [Int]
+    var maxCharacters: Int?
+}
+
+private final class WrappedRowsCache {
+    static let shared = WrappedRowsCache()
+    private let lock = NSLock()
+    private var rows: [WrappedRowsKey: [String]] = [:]
+
+    func get(_ key: WrappedRowsKey) -> [String]? {
+        lock.lock(); defer { lock.unlock() }
+        return rows[key]
+    }
+
+    func set(_ key: WrappedRowsKey, _ value: [String]) {
+        lock.lock(); defer { lock.unlock() }
+        if rows.count > 4096 { rows.removeAll() }
+        rows[key] = value
+    }
+}
+
 /// A lyric line's wrapped rows. With syllable data the
 /// rows break at phrase boundaries (see phraseSegments);
 /// a phrase longer than a row on its own is folded with
 /// TextKit.
 private func wrappedRows(text: String, syllables: [LyricSyllable]?, maxWidth: CGFloat, fontSize: Double, weightName: String, aiBreaks: [Int] = [], maxCharacters: Int? = nil) -> [String] {
+    let key = WrappedRowsKey(
+        text: text,
+        syllableTexts: syllables?.map(\.text) ?? [],
+        syllableTimes: syllables?.map(\.time) ?? [],
+        syllableDurations: syllables?.map(\.duration) ?? [],
+        maxWidth: maxWidth, fontSize: fontSize,
+        weightName: weightName, aiBreaks: aiBreaks,
+        maxCharacters: maxCharacters)
+    if let cached = WrappedRowsCache.shared.get(key) {
+        return cached
+    }
+    let result = wrappedRowsUncached(
+        text: text, syllables: syllables, maxWidth: maxWidth,
+        fontSize: fontSize, weightName: weightName,
+        aiBreaks: aiBreaks, maxCharacters: maxCharacters)
+    WrappedRowsCache.shared.set(key, result)
+    return result
+}
+
+private func wrappedRowsUncached(text: String, syllables: [LyricSyllable]?, maxWidth: CGFloat, fontSize: Double, weightName: String, aiBreaks: [Int] = [], maxCharacters: Int? = nil) -> [String] {
     // A character cap (nine, on Japanese-only lines)
     // folds the whole line under both limits at once,
     // scoring every break for word and phrase
@@ -1702,9 +1765,9 @@ struct SyncedLyricsScroller: View, Equatable {
     /// animation as the first line takes over.
     @State private var introLift: CGFloat = 0
 
-    private var introLiftAmount: CGFloat {
-        guard let first = items.first, first.lineIndex == nil, !first.isCredits else { return 0 }
-        return focusSlotHeight - spacing - 8
+    private func introLiftAmount(flow: [FlowItem], slotHeight: CGFloat) -> CGFloat {
+        guard let first = flow.first, first.lineIndex == nil, !first.isCredits else { return 0 }
+        return slotHeight - spacing - 8
     }
 
     private func dotsOffset(for pos: Int) -> CGFloat {
@@ -2033,7 +2096,7 @@ struct SyncedLyricsScroller: View, Equatable {
             // and the sheet around it read as one
             // surface.
             PlayerBackgroundView(
-                clock: player.clock,
+                audioLevels: player.clock.audioLevels,
                 palette: player.backgroundPalette,
                 dominantColor: player.dominantColor,
                 fallbackImage: player.backgroundImage,
@@ -2206,6 +2269,105 @@ struct SyncedLyricsScroller: View, Equatable {
         var isCredits: Bool = false
     }
 
+    /// Everything one body pass reads about the whole
+    /// song, settled once and handed to every row:
+    /// the flow itself, where the focus sits, the
+    /// appearance reference line, every line's part
+    /// side and attached host, whether automatic
+    /// translation runs, the hand-written translation
+    /// entries for this track, and the slot and
+    /// translation-row metrics. Each of these used to
+    /// be a computed property or a whole-song scan
+    /// that every row re-ran for itself, so one line
+    /// change rebuilt the flow and rescanned the song
+    /// once per row at exactly the frame the cascade
+    /// starts.
+    private struct FlowContext {
+        var flow: [FlowItem]
+        var focusLineIndex: Int?
+        var focusIsCredits: Bool
+        var referenceLineIndex: Int
+        var partSides: [LyricPartSide]
+        var attachedHosts: [Int?]
+        var autoTranslationRuns: Bool
+        var manualEntries: [String: String]?
+        var slotHeight: CGFloat
+        var translationFont: UIFont
+        var translationSingleRow: CGFloat
+
+        func attachedHost(at position: Int) -> Int? {
+            attachedHosts.indices.contains(position)
+                ? attachedHosts[position] : nil
+        }
+    }
+
+    private struct ManualTranslationState {
+        var isBlank: Bool
+        var text: String?
+    }
+
+    private func makeFlowContext() -> FlowContext {
+        let flow = items
+        let focusLineIndex = flow.indices.contains(followPos)
+            ? flow[followPos].lineIndex : nil
+        let focusIsCredits = flow.indices.contains(followPos)
+            && flow[followPos].isCredits
+        // The reference line for appearance distances:
+        // the last line at or before the focused item.
+        // When the focus is on a line this is that
+        // line; when it is on the interlude dots or
+        // the credits it is the line just before them,
+        // so the lines below keep exactly the distances
+        // (and therefore the blur, opacity and scale)
+        // they had while that line was active.
+        var referenceLineIndex = -1
+        if flow.indices.contains(followPos) {
+            for i in 0...followPos {
+                if let li = flow[i].lineIndex { referenceLineIndex = li }
+            }
+        }
+        let translationFont = UIFont.systemFont(
+            ofSize: CGFloat(fontSize) * CGFloat(translationScale),
+            weight: .medium)
+        return FlowContext(
+            flow: flow,
+            focusLineIndex: focusLineIndex,
+            focusIsCredits: focusIsCredits,
+            referenceLineIndex: referenceLineIndex,
+            partSides: lines.partSides,
+            attachedHosts: lines.indices.map {
+                attachedHostIndex(for: $0)
+            },
+            autoTranslationRuns: autoTranslationRuns,
+            manualEntries: manualTranslations.entries[trackId],
+            slotHeight: focusSlotHeight,
+            translationFont: translationFont,
+            translationSingleRow: max(
+                CGFloat(fontSize) * CGFloat(translationScale + 0.15),
+                translationFont.lineHeight))
+    }
+
+    /// One line's hand-written translation state, with
+    /// the storage key worked out once. The blank mark
+    /// and the text used to be looked up separately
+    /// (each rebuilding the key) by the row, the
+    /// displayed-translation helper and the reserved
+    /// height, several times per row per body pass.
+    private func manualTranslationState(
+        for line: LyricLine, context: FlowContext
+    ) -> ManualTranslationState {
+        guard let entries = context.manualEntries,
+              !entries.isEmpty,
+              let stored = entries[
+                ManualTranslationStore.lineKey(line.text)]
+        else { return ManualTranslationState(isBlank: false, text: nil) }
+        let trimmed = stored.trimmingCharacters(
+            in: .whitespacesAndNewlines)
+        return ManualTranslationState(
+            isBlank: trimmed.isEmpty,
+            text: trimmed.isEmpty ? nil : trimmed)
+    }
+
     private var items: [FlowItem] {
         var result: [FlowItem] = []
         var nextId = 0
@@ -2276,10 +2438,10 @@ struct SyncedLyricsScroller: View, Equatable {
     /// its main line, at the main line's distance,
     /// so the pair arrives together with no
     /// stagger between them.
-    private func cascadeDistance(pos: Int, item: FlowItem) -> Int {
+    private func cascadeDistance(pos: Int, item: FlowItem, context: FlowContext) -> Int {
         var distance = pos - cascadeTarget
         if let lineIndex = item.lineIndex,
-           let host = attachedHostIndex(for: lineIndex) {
+           let host = context.attachedHost(at: lineIndex) {
             distance -= lineIndex - host
         }
         return distance
@@ -2312,16 +2474,16 @@ struct SyncedLyricsScroller: View, Equatable {
     /// only a small gap, so the pair reads as one
     /// block; every other line keeps the ordinary
     /// inter-line spacing.
-    private func bottomGap(after position: Int) -> CGFloat {
+    private func bottomGap(after position: Int, context: FlowContext) -> CGFloat {
         guard position + 1 < lines.count,
-              attachedHostIndex(for: position + 1) != nil else { return spacing }
+              context.attachedHost(at: position + 1) != nil else { return spacing }
         return 4
     }
 
     /// The item focused at the given playback time: the last item
     /// whose start has passed. During an interlude that is the dots
     /// slot, so no lyric line stays active while the dots light up.
-    private func focusPos(for adjusted: Double, in flow: [FlowItem]) -> Int {
+    private func focusPos(for adjusted: Double, in flow: [FlowItem], attachedHosts: [Int?]) -> Int {
         var pos = 0
         for (i, item) in flow.enumerated() {
             if item.start <= adjusted {
@@ -2335,29 +2497,11 @@ struct SyncedLyricsScroller: View, Equatable {
         // line while the small line highlights
         // faintly underneath it.
         while pos > 0, let lineIndex = flow[pos].lineIndex,
-              attachedHostIndex(for: lineIndex) != nil {
+              attachedHosts.indices.contains(lineIndex),
+              attachedHosts[lineIndex] != nil {
             pos -= 1
         }
         return pos
-    }
-
-    /// The translation shown under a line: the
-    /// hand-written one when there is one (even on a
-    /// line the automatic translation would skip,
-    /// such as an English-only line), else the
-    /// automatic one.
-    private func displayedTranslation(for line: LyricLine) -> String? {
-        // A line explicitly marked blank (its
-        // translation merged into the previous line)
-        // shows nothing -- not even the automatic
-        // translation.
-        if manualTranslations.isBlank(videoId: trackId, lineText: line.text) {
-            return nil
-        }
-        if let manual = manualTranslations.translation(videoId: trackId, lineText: line.text) {
-            return manual
-        }
-        return translationStore.map[line.index]
     }
 
     /// Whether automatic translation runs for this
@@ -2382,24 +2526,24 @@ struct SyncedLyricsScroller: View, Equatable {
     /// toggling or loading never shifts the focus; a
     /// hand-written translation reserves as many rows
     /// as its text needs at the translation size.
-    private func translationRowHeight(for line: LyricLine, contentWidth: CGFloat) -> CGFloat {
+    private func translationRowHeight(for line: LyricLine, contentWidth: CGFloat, context: FlowContext, manualState: ManualTranslationState) -> CGFloat {
         guard showTranslation else { return 0 }
         // A blank-marked line takes no translation
         // row at all.
-        if manualTranslations.isBlank(videoId: trackId, lineText: line.text) {
+        if manualState.isBlank {
             return 0
         }
         // One translation row is never shorter than
         // the translation font's own line height: at
         // large translation scales the old
         // size-plus-0.15 formula fell below it and
-        // the text outgrew its reserved frame.
-        let translationFont = UIFont.systemFont(
-            ofSize: CGFloat(fontSize) * CGFloat(translationScale),
-            weight: .medium)
-        let singleRow = max(CGFloat(fontSize) * CGFloat(translationScale + 0.15),
-                            translationFont.lineHeight)
-        guard let manual = manualTranslations.translation(videoId: trackId, lineText: line.text) else {
+        // the text outgrew its reserved frame. The
+        // font and the single-row height arrive
+        // settled in the context, once per body pass
+        // instead of once per row.
+        let translationFont = context.translationFont
+        let singleRow = context.translationSingleRow
+        guard let manual = manualState.text else {
             // Reserve the row only for a line whose
             // automatic translation will actually
             // show. A Japanese song skips automatic
@@ -2418,7 +2562,7 @@ struct SyncedLyricsScroller: View, Equatable {
             if let arrived = translationStore.map[line.index] {
                 return arrived.isEmpty || arrived == line.text ? 0 : singleRow
             }
-            return needsTranslationText(line.text) && autoTranslationRuns
+            return needsTranslationText(line.text) && context.autoTranslationRuns
                 ? singleRow : 0
         }
         guard contentWidth > 0 else { return singleRow }
@@ -2450,13 +2594,13 @@ struct SyncedLyricsScroller: View, Equatable {
     /// its wrapped row count times the single-row height
     /// plus the inter-line spacing; the dots slot and
     /// the credits take exactly one row.
-    private func advance(of item: FlowItem, contentWidth: CGFloat) -> CGFloat {
+    private func advance(of item: FlowItem, contentWidth: CGFloat, context: FlowContext) -> CGFloat {
         if let lineIndex = item.lineIndex, lines.indices.contains(lineIndex) {
             let line = lines[lineIndex]
             let rows = wrappedRows(text: line.text, syllables: line.syllables, maxWidth: contentWidth, fontSize: fontSize, weightName: fontWeightName, aiBreaks: line.aiBreaks, maxCharacters: rowCharacterCap(for: line)).count
-            let attached = attachedHostIndex(for: lineIndex) != nil
+            let attached = context.attachedHost(at: lineIndex) != nil
             let reserved = attached ? 0
-                : translationRowHeight(for: line, contentWidth: contentWidth)
+                : translationRowHeight(for: line, contentWidth: contentWidth, context: context, manualState: manualTranslationState(for: line, context: context))
             // The drawn row is exactly: the wrapped
             // lyric rows, the 2pt VStack gap, the
             // translation frame at its reserved
@@ -2475,24 +2619,24 @@ struct SyncedLyricsScroller: View, Equatable {
             // the small attached gap, so both the
             // row height and the bottom gap shrink
             // here to match the drawing exactly.
-            let rowHeight = (focusSlotHeight - spacing)
+            let rowHeight = (context.slotHeight - spacing)
                 * (attached ? 0.62 : 1)
             return CGFloat(rows) * rowHeight
-                + bottomGap(after: lineIndex) + 2 + reserved
+                + bottomGap(after: lineIndex, context: context) + 2 + reserved
         }
-        return focusSlotHeight
+        return context.slotHeight
     }
 
     /// The signed distance the scroll jumps when the
     /// focus moves: the sum of the advances of the items
     /// passed over.
-    private func cascadeAdvance(from old: Int, to new: Int, in flow: [FlowItem], contentWidth: CGFloat) -> CGFloat {
+    private func cascadeAdvance(from old: Int, to new: Int, in flow: [FlowItem], contentWidth: CGFloat, context: FlowContext) -> CGFloat {
         guard old != new else { return 0 }
         let lo = min(old, new)
         let hi = max(old, new)
         var sum: CGFloat = 0
         for i in lo..<hi {
-            sum += advance(of: flow[i], contentWidth: contentWidth)
+            sum += advance(of: flow[i], contentWidth: contentWidth, context: context)
         }
         return new > old ? sum : -sum
     }
@@ -2526,12 +2670,12 @@ struct SyncedLyricsScroller: View, Equatable {
     /// a text tap seeks; empty-space taps are left
     /// for the player to wake its controls with.
     private func isLyricTextTap(_ location: CGPoint, line: LyricLine,
-                                contentWidth: CGFloat) -> Bool {
+                                contentWidth: CGFloat, context: FlowContext) -> Bool {
         let rows = wrappedRows(text: line.text, syllables: line.syllables,
                                maxWidth: contentWidth, fontSize: fontSize,
                                weightName: fontWeightName, aiBreaks: line.aiBreaks,
                                maxCharacters: rowCharacterCap(for: line))
-        let rowHeight = focusSlotHeight - spacing
+        let rowHeight = context.slotHeight - spacing
         guard rowHeight > 0, location.y >= -6,
               location.y < CGFloat(rows.count) * rowHeight + 6 else { return false }
         let rowIndex = min(max(Int(max(location.y, 0) / rowHeight), 0), rows.count - 1)
@@ -2542,7 +2686,7 @@ struct SyncedLyricsScroller: View, Equatable {
         // allow a generous edge rather than measuring
         // the exact drawn glyphs.
         let reach = textWidth * 1.06 + 14
-        if partAlignment(for: line) == .trailing {
+        if partAlignment(for: line, sides: context.partSides) == .trailing {
             return location.x >= contentWidth - reach
         }
         return location.x <= reach
@@ -2571,12 +2715,12 @@ struct SyncedLyricsScroller: View, Equatable {
     /// One flow row's content: a lyric line, the
     /// credits row, or an interlude-dots slot.
     @ViewBuilder
-    private func flowRow(item: FlowItem, pos: Int, contentWidth: CGFloat) -> some View {
+    private func flowRow(item: FlowItem, pos: Int, contentWidth: CGFloat, context: FlowContext) -> some View {
         Group {
             if let lineIndex = item.lineIndex, lines.indices.contains(lineIndex) {
-                lineView(line: lines[lineIndex], contentWidth: contentWidth)
+                lineView(line: lines[lineIndex], contentWidth: contentWidth, context: context)
                     .scaleEffect(tapFlashIndex == lineIndex && tapFlashActive ? 0.97 : 1,
-                                 anchor: partAlignment(for: lines[lineIndex]) == .trailing
+                                 anchor: partAlignment(for: lines[lineIndex], sides: context.partSides) == .trailing
                                      ? .trailing : .leading)
                     .background {
                         if let selectedRange, selectedRange.contains(lineIndex) {
@@ -2591,7 +2735,7 @@ struct SyncedLyricsScroller: View, Equatable {
                                 .padding(.vertical, -8)
                         }
                     }
-                    .padding(.bottom, bottomGap(after: lineIndex))
+                    .padding(.bottom, bottomGap(after: lineIndex, context: context))
                     .contentShape(Rectangle())
                     .simultaneousGesture(SpatialTapGesture(coordinateSpace: .local)
                         .onEnded { value in
@@ -2599,7 +2743,8 @@ struct SyncedLyricsScroller: View, Equatable {
                                 extendSelection(to: lineIndex)
                             } else if isLyricTextTap(value.location,
                                                       line: lines[lineIndex],
-                                                      contentWidth: contentWidth) {
+                                                      contentWidth: contentWidth,
+                                                      context: context) {
                                 endInteractionNow()
                                 flashTapCard(at: lineIndex)
                                 onSeek(lines[lineIndex].time)
@@ -2622,45 +2767,10 @@ struct SyncedLyricsScroller: View, Equatable {
                     .padding(.top, -spacing * 0.5)
                     .padding(.bottom, spacing)
             } else {
-                InterludeDotsView(player: player, clock: player.clock, start: item.start, end: item.dotsEnd, fullHeight: focusSlotHeight - spacing, spacing: spacing, collapseProgress: pos == dotsExitPos ? dotsExitProgress : nil, timingOffset: timingOffset)
+                InterludeDotsView(player: player, clock: player.clock, start: item.start, end: item.dotsEnd, fullHeight: context.slotHeight - spacing, spacing: spacing, collapseProgress: pos == dotsExitPos ? dotsExitProgress : nil, timingOffset: timingOffset)
             }
         }
         .id(item.id)
-    }
-
-    /// The line the focus sits on, if it sits on a line.
-    private var focusLineIndex: Int? {
-        let flow = items
-        guard flow.indices.contains(followPos) else { return nil }
-        return flow[followPos].lineIndex
-    }
-
-    /// Whether the focus sits on the composer credits.
-    private var focusIsCredits: Bool {
-        let flow = items
-        return flow.indices.contains(followPos) && flow[followPos].isCredits
-    }
-
-    /// The reference line for appearance distances: the
-    /// last line at or before the focused item. When the
-    /// focus is on a line this is that line; when it is on
-    /// the interlude dots or the credits it is the line
-    /// just before them — so the lines below keep exactly
-    /// the distances (and therefore the blur, opacity and
-    /// scale) they had while that line was active. This
-    /// used to return -1 for non-line focus, which slammed
-    /// every line below the dots to maximum blur for the
-    /// whole interlude (the report: the dots must
-    /// never change the position or blur of the lines
-    /// below them).
-    private var referenceLineIndex: Int {
-        let flow = items
-        var ref = -1
-        guard flow.indices.contains(followPos) else { return ref }
-        for i in 0...followPos {
-            if let li = flow[i].lineIndex { ref = li }
-        }
-        return ref
     }
 
     /// The fixed depth of the focused line from the top of the
@@ -2699,7 +2809,8 @@ struct SyncedLyricsScroller: View, Equatable {
     }
 
     var body: some View {
-        let flow = items
+        let context = makeFlowContext()
+        let flow = context.flow
         return ZStack(alignment: .bottom) {
         VStack(spacing: 0) {
             GeometryReader { geo in
@@ -2709,8 +2820,8 @@ struct SyncedLyricsScroller: View, Equatable {
                     VStack(alignment: .leading, spacing: 0) {
                         ForEach(flow.indices, id: \.self) { pos in
                             let item = flow[pos]
-                            flowRow(item: item, pos: pos, contentWidth: contentWidth)
-                                .modifier(CascadeTravelEffect(progress: cascadeProgress, delta: cascadeActive ? cascadeDelta : 0, distance: cascadeDistance(pos: pos, item: item), totalDuration: cascadeDuration))
+                            flowRow(item: item, pos: pos, contentWidth: contentWidth, context: context)
+                                .modifier(CascadeTravelEffect(progress: cascadeProgress, delta: cascadeActive ? cascadeDelta : 0, distance: cascadeDistance(pos: pos, item: item, context: context), totalDuration: cascadeDuration))
                                 .offset(y: dotsOffset(for: pos))
                                 .offset(y: -introLift)
                         }
@@ -2721,11 +2832,11 @@ struct SyncedLyricsScroller: View, Equatable {
                     // slot: without it the scroll range runs out
                     // near the end of the song and the active line
                     // stops below its pinned position.
-                    .padding(.bottom, max(geo.size.height - (focusTopFraction.map { geo.size.height * $0 } ?? focusSlotHeight), 60))
+                    .padding(.bottom, max(geo.size.height - (focusTopFraction.map { geo.size.height * $0 } ?? context.slotHeight), 60))
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .mask(edgeFadeMask)
-                .contentMargins(.top, focusTopFraction.map { geo.size.height * $0 } ?? focusSlotHeight, for: .scrollContent)
+                .contentMargins(.top, focusTopFraction.map { geo.size.height * $0 } ?? context.slotHeight, for: .scrollContent)
                 .simultaneousGesture(
                     DragGesture(minimumDistance: 10)
                         .onChanged { _ in
@@ -2752,18 +2863,18 @@ struct SyncedLyricsScroller: View, Equatable {
                             // guarantees recovery; onEnded
                             // replaces it with the normal
                             // 2.5s settle.
-                            scheduleSettle(proxy: proxy, flow: flow, delayNanoseconds: 6_000_000_000)
+                            scheduleSettle(proxy: proxy, flow: flow, attachedHosts: context.attachedHosts, delayNanoseconds: 6_000_000_000)
                         }
                         .onEnded { _ in
-                            scheduleSettle(proxy: proxy, flow: flow)
+                            scheduleSettle(proxy: proxy, flow: flow, attachedHosts: context.attachedHosts)
                         }
                 )
                 .onAppear {
                     overlappingIndices = overlappingLineIndices(
                         at: player.currentTime + timingOffset)
                     let ordinaryPos = focusPos(
-                        for: player.currentTime + timingOffset, in: flow)
-                    let initialPos = overlapHeldPos(ordinaryPos, in: flow) ?? ordinaryPos
+                        for: player.currentTime + timingOffset, in: flow, attachedHosts: context.attachedHosts)
+                    let initialPos = overlapHeldPos(ordinaryPos, in: flow, attachedHosts: context.attachedHosts) ?? ordinaryPos
                     // Starting at the very first item:
                     // no change is coming, so do not
                     // leave the flag to swallow the
@@ -2779,7 +2890,7 @@ struct SyncedLyricsScroller: View, Equatable {
                     tx.disablesAnimations = true
                     withTransaction(tx) {
                         followPos = initialPos
-                        introLift = followPos == 0 ? introLiftAmount : 0
+                        introLift = followPos == 0 ? introLiftAmount(flow: flow, slotHeight: context.slotHeight) : 0
                         // Empty flow (synced lines stripped to
                         // nothing) crashed here on open.
                         if flow.indices.contains(followPos) {
@@ -2868,11 +2979,11 @@ struct SyncedLyricsScroller: View, Equatable {
                                 dotsExitProgress = 0
                             }
                             dotsShiftIndex = newValue
-                            dotsShiftAdvance = cascadeAdvance(from: oldValue, to: newValue, in: flow, contentWidth: contentWidth)
+                            dotsShiftAdvance = cascadeAdvance(from: oldValue, to: newValue, in: flow, contentWidth: contentWidth, context: context)
                             dotsShift = 0
                             withAnimation(scrollAnimation) {
                                 dotsShift = 1
-                                if newValue == 0 { introLift = introLiftAmount }
+                                if newValue == 0 { introLift = introLiftAmount(flow: flow, slotHeight: context.slotHeight) }
                             }
                             return
                         }
@@ -2894,7 +3005,7 @@ struct SyncedLyricsScroller: View, Equatable {
                             //).
                             return
                         }
-                        cascadeDelta = cascadeAdvance(from: oldValue, to: newValue, in: flow, contentWidth: contentWidth)
+                        cascadeDelta = cascadeAdvance(from: oldValue, to: newValue, in: flow, contentWidth: contentWidth, context: context)
                         cascadeTarget = newValue
                         if cascadeDelta != 0 {
                             cascadeActive = true
@@ -2917,7 +3028,7 @@ struct SyncedLyricsScroller: View, Equatable {
                         dotsExitTask?.cancel()
                         dotsExitPos = nil
                         dotsExitProgress = 0
-                        introLift = newValue == 0 ? introLiftAmount : 0
+                        introLift = newValue == 0 ? introLiftAmount(flow: flow, slotHeight: context.slotHeight) : 0
                         dotsShift = 0
                         dotsShiftIndex = nil
                         proxy.scrollTo(flow[newValue].id, anchor: .top)
@@ -2928,20 +3039,20 @@ struct SyncedLyricsScroller: View, Equatable {
                 // heights changing re-anchors the
                 // focus (see reanchorFocus).
                 .onChange(of: showTranslation) { _, _ in
-                    reanchorFocus(proxy: proxy, flow: flow)
+                    reanchorFocus(proxy: proxy, flow: flow, context: context)
                 }
                 .onChange(of: translationScale) { _, _ in
-                    reanchorFocus(proxy: proxy, flow: flow)
+                    reanchorFocus(proxy: proxy, flow: flow, context: context)
                 }
                 .onChange(of: manualTranslations.entries[trackId]) { _, _ in
-                    reanchorFocus(proxy: proxy, flow: flow)
+                    reanchorFocus(proxy: proxy, flow: flow, context: context)
                 }
                 // A translation arriving identical to
                 // its line drops that line's reserved
                 // row; re-anchor so the focus does
                 // not drift when it does.
                 .onChange(of: translationStore.map) { _, _ in
-                    reanchorFocus(proxy: proxy, flow: flow)
+                    reanchorFocus(proxy: proxy, flow: flow, context: context)
                 }
                 // AI line breaks arriving after the
                 // lyrics are already on screen
@@ -2957,10 +3068,10 @@ struct SyncedLyricsScroller: View, Equatable {
                 // view) re-wraps everything the
                 // same way.
                 .onChange(of: lines.map(\.aiBreaks)) { _, _ in
-                    reanchorFocus(proxy: proxy, flow: flow)
+                    reanchorFocus(proxy: proxy, flow: flow, context: context)
                 }
                 .onChange(of: contentWidth) { _, _ in
-                    reanchorFocus(proxy: proxy, flow: flow)
+                    reanchorFocus(proxy: proxy, flow: flow, context: context)
                 }
             }
             .onReceive(player.clock.$currentTime) { t in
@@ -2978,9 +3089,9 @@ struct SyncedLyricsScroller: View, Equatable {
                 if overlap != overlappingIndices {
                     overlappingIndices = overlap
                 }
-                let f = focusPos(for: t + timingOffset + 0.15, in: flow)
+                let f = focusPos(for: t + timingOffset + 0.15, in: flow, attachedHosts: context.attachedHosts)
                 if f > followPos && !interacting,
-                   let held = overlapHeldPos(f, in: flow), held < f {
+                   let held = overlapHeldPos(f, in: flow, attachedHosts: context.attachedHosts), held < f {
                     // Overlapping lines: no scroll
                     // while the earlier line is still
                     // singing past the later one's
@@ -3069,7 +3180,7 @@ struct SyncedLyricsScroller: View, Equatable {
             // selection popup opens on the line
             // being sung (or the nearest sung line
             // with text around an interlude).
-            let reference = max(referenceLineIndex, 0)
+            let reference = max(context.referenceLineIndex, 0)
             let candidates = Array(reference..<lines.count) + Array((0..<reference).reversed())
             if let index = candidates.first(where: {
                 !lines[$0].text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -3195,12 +3306,13 @@ struct SyncedLyricsScroller: View, Equatable {
     /// simply stays put instead of scrolling
     /// back. Nil when no overlap holds the
     /// focus back.
-    private func overlapHeldPos(_ ordinary: Int, in flow: [FlowItem]) -> Int? {
+    private func overlapHeldPos(_ ordinary: Int, in flow: [FlowItem], attachedHosts: [Int?]) -> Int? {
         guard let earliest = overlappingIndices.min(),
               var earliestPos = flow.firstIndex(where: { $0.lineIndex == earliest })
         else { return nil }
         while earliestPos > 0, let lineIndex = flow[earliestPos].lineIndex,
-              attachedHostIndex(for: lineIndex) != nil {
+              attachedHosts.indices.contains(lineIndex),
+              attachedHosts[lineIndex] != nil {
             earliestPos -= 1
         }
         guard earliestPos < ordinary else { return nil }
@@ -3264,7 +3376,7 @@ struct SyncedLyricsScroller: View, Equatable {
     /// credits focus anchors on the last line
     /// instead, which keeps the credits where they
     /// were relative to it.
-    private func reanchorFocus(proxy: ScrollViewProxy, flow: [FlowItem]) {
+    private func reanchorFocus(proxy: ScrollViewProxy, flow: [FlowItem], context: FlowContext) {
         guard !interacting, !cascadeActive,
               flow.indices.contains(followPos) else { return }
         // A dots or credits focus is not itself the
@@ -3275,7 +3387,7 @@ struct SyncedLyricsScroller: View, Equatable {
         var target = followPos
         while target > 0,
               flow[target].lineIndex == nil
-                || attachedHostIndex(for: flow[target].lineIndex ?? -1) != nil {
+                || context.attachedHost(at: flow[target].lineIndex ?? -1) != nil {
             target -= 1
         }
         let targetId = flow[target].id
@@ -3288,7 +3400,7 @@ struct SyncedLyricsScroller: View, Equatable {
         }
     }
 
-    private func scheduleSettle(proxy: ScrollViewProxy, flow: [FlowItem], delayNanoseconds: UInt64 = 2_500_000_000) {
+    private func scheduleSettle(proxy: ScrollViewProxy, flow: [FlowItem], attachedHosts: [Int?], delayNanoseconds: UInt64 = 2_500_000_000) {
         // While lines are being picked for a card
         // the follow stays held, however the list
         // was scrolled to reach them.
@@ -3306,8 +3418,8 @@ struct SyncedLyricsScroller: View, Equatable {
             overlappingIndices = overlappingLineIndices(
                 at: player.currentTime + timingOffset)
             let ordinaryPos = focusPos(
-                for: player.currentTime + timingOffset, in: items)
-            followPos = overlapHeldPos(ordinaryPos, in: items) ?? ordinaryPos
+                for: player.currentTime + timingOffset, in: flow, attachedHosts: attachedHosts)
+            followPos = overlapHeldPos(ordinaryPos, in: flow, attachedHosts: attachedHosts) ?? ordinaryPos
             if flow.indices.contains(followPos) {
                 withAnimation(scrollAnimation) {
                     proxy.scrollTo(flow[followPos].id, anchor: .top)
@@ -3364,9 +3476,9 @@ struct SyncedLyricsScroller: View, Equatable {
     /// sides are worked out over the whole song
     /// in `partSides` (Models.swift), shared with
     /// the Mac panel.
-    private func partAlignment(for line: LyricLine) -> HorizontalAlignment {
-        let sides = lines.partSides
+    private func partAlignment(for line: LyricLine, sides: [LyricPartSide]) -> HorizontalAlignment {
         guard lines.indices.contains(line.index),
+              sides.indices.contains(line.index),
               lines[line.index].index == line.index else {
             return .leading
         }
@@ -3393,7 +3505,7 @@ struct SyncedLyricsScroller: View, Equatable {
         return hasLatinLetter ? nil : 9
     }
 
-    private func lineView(line: LyricLine, contentWidth: CGFloat) -> some View {
+    private func lineView(line: LyricLine, contentWidth: CGFloat, context: FlowContext) -> some View {
         // The BASE weight goes down from here; Latin
         // runs are bumped per-run inside the renderers
         // and measurement, never the whole line.
@@ -3419,12 +3531,12 @@ struct SyncedLyricsScroller: View, Equatable {
         // with its main line: it comes in under
         // the main line and its own faint sweep
         // runs on its own timing there.
-        let attachedHost = attachedHostIndex(for: line.index)
+        let attachedHost = context.attachedHost(at: line.index)
         let appearanceIndex = attachedHost ?? line.index
-        let isCurrent = line.index == focusLineIndex
+        let isCurrent = line.index == context.focusLineIndex
             || overlappingIndices.contains(line.index)
             || (attachedHost != nil
-                && (attachedHost == focusLineIndex
+                && (attachedHost == context.focusLineIndex
                     || overlappingIndices.contains(appearanceIndex)))
         // When the credits take over after the last
         // line, only the last line's highlight goes
@@ -3439,9 +3551,9 @@ struct SyncedLyricsScroller: View, Equatable {
         // they would have had if the focus had
         // travelled to the later line as before.
         let appearanceReference = max(
-            referenceLineIndex, overlappingIndices.max() ?? referenceLineIndex)
+            context.referenceLineIndex, overlappingIndices.max() ?? context.referenceLineIndex)
         var rawDistance = abs(appearanceIndex - appearanceReference)
-        if focusLineIndex == nil, appearanceIndex == referenceLineIndex {
+        if context.focusLineIndex == nil, appearanceIndex == context.referenceLineIndex {
             // The line just before the dots/credits: it has
             // finished, so it takes the passed-line distance
             // instead of staying at active distance 0.
@@ -3454,13 +3566,13 @@ struct SyncedLyricsScroller: View, Equatable {
         // presence of a line about to be sung, which
         // read as the finished line still being lit
         let alreadySung = !isCurrent && (appearanceIndex < appearanceReference
-            || (focusLineIndex == nil && appearanceIndex == appearanceReference))
+            || (context.focusLineIndex == nil && appearanceIndex == appearanceReference))
         let appearanceDistance = distance + (alreadySung ? 1 : 0)
         // While one is scrolling by hand (and
         // during the settle window after), the blur comes
         // off entirely so the lines they're browsing stay
         // readable — the request.
-        let creditsHandover = focusIsCredits && appearanceIndex == referenceLineIndex
+        let creditsHandover = context.focusIsCredits && appearanceIndex == context.referenceLineIndex
         let lit = isCurrent || creditsHandover
         let blurRadius: CGFloat = (lit || interacting) ? 0 : min(1.5 + CGFloat(appearanceDistance - 1) * 0.5, 3.0)
         // On the credits handover only the highlight
@@ -3478,7 +3590,7 @@ struct SyncedLyricsScroller: View, Equatable {
         // main line it shrinks to 0.62 in a frame
         // of that height, with the scroll advance
         // measured from the same numbers.
-        let alignment = partAlignment(for: line)
+        let alignment = partAlignment(for: line, sides: context.partSides)
         let frameAlignment: Alignment = alignment == .trailing ? .trailing : .leading
         let scaleAnchor: UnitPoint = attachedHost != nil
             ? (alignment == .trailing ? .topTrailing : .topLeading)
@@ -3498,7 +3610,7 @@ struct SyncedLyricsScroller: View, Equatable {
         // over the plain rows fading in beneath it,
         // instead of the branch swap that used to cut
         // the white off in one frame.
-        let previousIndex: Int = focusLineIndex.map { $0 - 1 } ?? referenceLineIndex
+        let previousIndex: Int = context.focusLineIndex.map { $0 - 1 } ?? context.referenceLineIndex
         // The sweep also pre-mounts shortly before the
         // line starts, so it is already running when the
         // singing begins wherever the line still is in
@@ -3534,7 +3646,7 @@ struct SyncedLyricsScroller: View, Equatable {
             }
             .opacity(isCurrent ? 0 : 1)
             if showSweep {
-                ActiveSweepLine(player: player, line: line, end: lineEnd(at: line.index), contentWidth: contentWidth, fontSize: fontSize, fontWeightName: weightName, timingOffset: timingOffset, alignment: alignment, isCurrent: isCurrent, maxCharacters: rowCharacterCap(for: line))
+                ActiveSweepLine(player: player, line: line, end: lineEnd(at: line.index), contentWidth: contentWidth, fontSize: fontSize, fontWeightName: weightName, timingOffset: timingOffset, alignment: alignment, isCurrent: isCurrent, fadeDuration: animationsPaused ? 0 : (cascadeActive ? 0.15 : 0.45), maxCharacters: rowCharacterCap(for: line))
                     .opacity(isCurrent ? 1 : 0)
                     // The crossfade animation applies to
                     // the SWEEP layer only. It used to
@@ -3585,10 +3697,21 @@ struct SyncedLyricsScroller: View, Equatable {
         // A hand-written translation wins over the
         // automatic one and shows even on lines the
         // automatic translation skips.
-        let manual = attachedHost != nil ? nil
-            : manualTranslations.translation(videoId: trackId, lineText: line.text)
-        let translated = attachedHost != nil ? nil
-            : displayedTranslation(for: line)
+        // The translation shown under a line: the
+        // hand-written one when there is one (even on
+        // a line the automatic translation would
+        // skip, such as an English-only line), else
+        // the automatic one. A line explicitly marked
+        // blank shows nothing, not even the automatic
+        // translation. The hand-written state is
+        // settled once here and shared with the
+        // reserved height below.
+        let manualState = attachedHost != nil
+            ? ManualTranslationState(isBlank: false, text: nil)
+            : manualTranslationState(for: line, context: context)
+        let manual = attachedHost != nil ? nil : manualState.text
+        let translated = attachedHost != nil || manualState.isBlank ? nil
+            : (manualState.text ?? translationStore.map[line.index])
         return AnyView(VStack(alignment: alignment, spacing: 2) {
             base
             Text(translated ?? " ")
@@ -3606,11 +3729,11 @@ struct SyncedLyricsScroller: View, Equatable {
                 .animation(followAnimation, value: isCurrent)
                 .frame(maxWidth: .infinity,
                        alignment: alignment == .trailing ? .trailing : .leading)
-                .frame(height: attachedHost != nil ? 0 : translationRowHeight(for: line, contentWidth: contentWidth),
+                .frame(height: attachedHost != nil ? 0 : translationRowHeight(for: line, contentWidth: contentWidth, context: context, manualState: manualState),
                        alignment: Alignment(horizontal: alignment, vertical: .top))
         }
         .frame(height: attachedHost != nil
-               ? CGFloat(rows.count) * (focusSlotHeight - spacing) * 0.62 + 2
+               ? CGFloat(rows.count) * (context.slotHeight - spacing) * 0.62 + 2
                : nil,
                alignment: .top))
     }
@@ -3754,11 +3877,24 @@ private struct ActiveSweepLine: View {
     /// pre-mounts before the line starts, so mounting
     /// alone does not say when the line became visible.
     var isCurrent: Bool = false
+    /// How long the layer takes to fade out after
+    /// this line stops being current, matching the
+    /// opacity animation the row applies. The frame
+    /// loop keeps running for exactly that span, so
+    /// the outgoing highlight fades while still
+    /// travelling, as before; a pre-mounted line
+    /// that has never been current, and a line whose
+    /// fade has finished, draw one static frame at
+    /// opacity zero instead of redrawing the canvas
+    /// at display rate where nothing can be seen.
+    var fadeDuration: Double = 0
     /// The row cap when one applies, so
     /// the sweep folds exactly where the plain rows do.
     var maxCharacters: Int? = nil
 
     @State private var mountedAt: Double = 0
+    @State private var fadingOut: Bool = false
+    @State private var fadeTask: Task<Void, Never>? = nil
     /// Sung count the highlight had already passed when
     /// this line became visible. Scroll travel can keep
     /// the line out of the focus slot while its first
@@ -3922,7 +4058,7 @@ private struct ActiveSweepLine: View {
         // instead of churning (background optimisation,
         // the report).
         return Group {
-            if scenePhase == .active {
+            if scenePhase == .active, isCurrent || fadingOut {
                 TimelineView(.animation(minimumInterval: 1.0 / 60.0)) { context in
                     sweepContent(settled: settled, wall: context.date)
                 }
@@ -4029,7 +4165,27 @@ private struct ActiveSweepLine: View {
             // as raised from here on.
             if nowCurrent {
                 liftedThrough = max(liftedThrough, passedSungCount())
+                fadeTask?.cancel()
+                fadeTask = nil
+                fadingOut = false
+            } else if fadeDuration > 0 {
+                // Keep the frame loop for the fade's
+                // span only, then settle to the static
+                // invisible frame.
+                fadingOut = true
+                fadeTask?.cancel()
+                let duration = fadeDuration
+                fadeTask = Task { @MainActor in
+                    try? await Task.sleep(for: .seconds(duration))
+                    guard !Task.isCancelled else { return }
+                    fadingOut = false
+                }
             }
+        }
+        .onDisappear {
+            fadeTask?.cancel()
+            fadeTask = nil
+            fadingOut = false
         }
     }
 

@@ -636,7 +636,7 @@ struct PlayerView: View {
 
     private var backgroundGradient: some View {
         PlayerBackgroundView(
-            clock: player.clock,
+            audioLevels: player.clock.audioLevels,
             palette: player.backgroundPalette,
             dominantColor: player.dominantColor,
             fallbackImage: player.backgroundImage,
@@ -5546,6 +5546,44 @@ struct ManualTranslationBulkPasteView: View {
         .padding(.vertical, 2)
     }
 }
+/// The Metal background with the audio-level pulse:
+/// the one leaf that observes the level, so a level
+/// change re-runs only this representable's update
+/// and never the gradient, pools or scrims around
+/// it. While animations are paused the frozen level
+/// stands in, exactly as the background body used
+/// to pass it.
+private struct PulsingLyricifyBackgroundView: View {
+    @ObservedObject var audioLevels: AudioLevelStore
+    var image: UIImage
+    var trackId: String
+    var variant: LyricifyBackgroundVariant
+    var poolColors: [UIColor]
+    var baseColor: UIColor
+    var baseTopColor: UIColor
+    var baseBottomColor: UIColor
+    var lyricsMode: Bool
+    var pulse: Bool
+    var frozenAudioLevel: CGFloat
+    var animationsPaused: Bool
+
+    var body: some View {
+        LyricifyBackgroundView(
+            image: image,
+            trackId: trackId,
+            variant: variant,
+            poolColors: poolColors,
+            baseColor: baseColor,
+            baseTopColor: baseTopColor,
+            baseBottomColor: baseBottomColor,
+            lyricsMode: lyricsMode,
+            pulse: pulse,
+            audioLevel: animationsPaused
+                ? Double(frozenAudioLevel) : audioLevels.level,
+            paused: animationsPaused)
+    }
+}
+
 /// The player's generated background: soft pools of
 /// the artwork's own colours wandering freely, the
 /// way the real app does it (the reference
@@ -5562,7 +5600,11 @@ struct ManualTranslationBulkPasteView: View {
 /// wash deepening toward the bottom keeps white
 /// text readable.
 struct PlayerBackgroundView: View {
-    @ObservedObject var clock: PlaybackClock
+    /// Not observed here: the level reaches only the
+    /// pulse leaf below and the pool layer's own
+    /// timeline, so neither the level nor the
+    /// playback time re-evaluates this body.
+    var audioLevels: AudioLevelStore
     var palette: [UIColor]
     var dominantColor: UIColor
     var fallbackImage: UIImage?
@@ -5831,7 +5873,8 @@ struct PlayerBackgroundView: View {
                 // this mode. The gradient above stays as
                 // the fallback when there is no artwork
                 // or Metal is unavailable.
-                LyricifyBackgroundView(
+                PulsingLyricifyBackgroundView(
+                    audioLevels: audioLevels,
                     image: fallbackImage,
                     trackId: trackId,
                     variant: lyricifyVariant,
@@ -5862,9 +5905,8 @@ struct PlayerBackgroundView: View {
                         : base.darkened(by: 0.45),
                     lyricsMode: !softened,
                     pulse: bgLyricifyPulse,
-                    audioLevel: animationsPaused
-                        ? Double(frozenAudioLevel) : clock.audioLevel,
-                    paused: animationsPaused
+                    frozenAudioLevel: frozenAudioLevel,
+                    animationsPaused: animationsPaused
                 )
                 .transition(.opacity)
             }
@@ -5880,7 +5922,7 @@ struct PlayerBackgroundView: View {
                             }
                         }
                     }
-                    .scaleEffect(1.0 + (animationsPaused ? frozenAudioLevel : clock.audioLevel) * (softened ? 0 : 0.05))
+                    .scaleEffect(1.0 + (animationsPaused ? frozenAudioLevel : CGFloat(audioLevels.level)) * (softened ? 0 : 0.05))
                 }
                 .blur(radius: pageBackground ? 16 : (softened ? 40 : 0))
                 .animation(animationsPaused ? nil : .easeInOut(duration: 0.5), value: softened)
@@ -5936,7 +5978,7 @@ struct PlayerBackgroundView: View {
         .animation(animationsPaused ? nil : .easeInOut(duration: 0.6), value: trackId)
         .animation(animationsPaused ? nil : .easeInOut(duration: 0.5), value: softened)
         .onChange(of: animationsPaused) { _, paused in
-            if paused { frozenAudioLevel = clock.audioLevel }
+            if paused { frozenAudioLevel = CGFloat(audioLevels.level) }
         }
         .onAppear { measureAutoStyle() }
         .onChange(of: trackId) { _, _ in measureAutoStyle() }

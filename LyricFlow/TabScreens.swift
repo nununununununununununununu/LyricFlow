@@ -6421,7 +6421,7 @@ struct AlbumPageView: View {
                 ZStack {
                 if artworkImage != nil || !artworkPalette.isEmpty {
                     PlayerBackgroundView(
-                        clock: player.clock,
+                        audioLevels: player.clock.audioLevels,
                         palette: artworkPalette,
                         dominantColor: tint,
                         fallbackImage: artworkImage,

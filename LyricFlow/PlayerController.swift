@@ -4,6 +4,23 @@ import CoreImage
 import MediaPlayer
 import UIKit
 
+/// The smoothed playback level (0...1) from an
+/// audio tap, for the background's small pulse
+/// with the music. It lives in its own observable,
+/// apart from the playback clock: while it was a
+/// published property of the clock, the background
+/// observed the clock as a whole, so every one of
+/// the twenty current-time ticks a second
+/// re-evaluated the whole background body and
+/// re-ran the Metal background's update, although
+/// nothing in it reads the time. Now only the
+/// small leaf that draws the pulse observes this,
+/// and time ticks never reach the background.
+@MainActor
+final class AudioLevelStore: ObservableObject {
+    @Published var level: Double = 0
+}
+
 /// The playback clock, split off the controller: the periodic
 /// observer ticks it twenty times a second, and only
 /// the views that truly need the live time — the seek
@@ -16,11 +33,11 @@ import UIKit
 @MainActor
 final class PlaybackClock: ObservableObject {
     @Published private(set) var currentTime: Double = 0
-    /// Smoothed playback level (0...1) from an audio
-    /// tap, for the background's small pulse with the
-    /// music. Lives on the clock so only the
-    /// background view re-renders on its ticks.
-    @Published var audioLevel: Double = 0
+    let audioLevels = AudioLevelStore()
+    var audioLevel: Double {
+        get { audioLevels.level }
+        set { audioLevels.level = newValue }
+    }
     /// Wall-clock time of the last update; the lyrics
     /// sweep interpolates between the ticks with it.
     private(set) var updatedAt: Date = Date()
