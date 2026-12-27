@@ -7574,6 +7574,7 @@ private struct LyricCardExportView: View {
                           artist: artist, artwork: artwork)
                 .frame(width: 408)
                 .shadow(color: .black.opacity(0.35), radius: 24, y: 10)
+                .offset(y: -48)
         }
         .clipped()
     }
@@ -7630,9 +7631,9 @@ private struct LyricCardView: View {
 
     private var lyricSize: CGFloat {
         let longest = texts.map(\.count).max() ?? 0
-        if texts.count > 6 || longest > 26 { return 21 }
-        if texts.count > 4 || longest > 18 { return 25 }
-        return 30
+        if texts.count > 6 || longest > 26 { return 24 }
+        if texts.count > 4 || longest > 18 { return 28 }
+        return 34
     }
 
     var body: some View {
@@ -7640,7 +7641,7 @@ private struct LyricCardView: View {
             VStack(alignment: .leading, spacing: lyricSize * 0.42) {
                 ForEach(Array(texts.enumerated()), id: \.offset) { _, text in
                     Text(text)
-                        .font(.system(size: lyricSize, weight: .bold))
+                        .font(.system(size: lyricSize, weight: .heavy))
                         .foregroundStyle(.white)
                         .fixedSize(horizontal: false, vertical: true)
                 }

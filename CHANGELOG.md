@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.6
+
+- 歌詞カードの歌詞を大きく太くし、カードの位置を少し上げた。細くなったカード幅に合わせて折り返しも変わる。
+
+- Lyric card text is larger and heavier, and the card sits a little higher. Wrapping follows the narrower card width.
+
 ## v17.33.5
 
 - 歌詞カードの形を整えた。カードは少し細くなり左右の余白が広がって、歌詞の上の余白も増えた。カード自体は濃く暗くなり、ジャケ写の列はさらに深い色で高さも増えた。カードの外側の背景は歌詞モードの色のまま変わらない。
