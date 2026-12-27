@@ -3726,6 +3726,15 @@ private struct ActiveSweepLine: View {
     /// amount instead of leaving it behind.
     @State private var pausedLive: Double? = nil
     @Environment(\.scenePhase) private var scenePhase
+    /// Settled layout/drawing data for the current
+    /// inputs, kept across body evaluations. This
+    /// view observes the player, so unrelated
+    /// publishes re-evaluate the body; without the
+    /// cache each one re-ran the TextKit layout and
+    /// re-rendered every glyph image. The cached
+    /// values are exactly what the body computed
+    /// before, keyed on every input they read.
+    @State private var settledCache = SweepSettledCache()
 
     private var uiFont: UIFont {
         let weight: UIFont.Weight
@@ -3749,6 +3758,82 @@ private struct ActiveSweepLine: View {
         }
     }
 
+    /// Sweep anchors with their monotone-cubic
+    /// tangents, settled together once per line.
+    private struct SweepAnchors {
+        var anchors: [(time: Double, sung: Double)]
+        var total: Double
+        var tangents: [Double]
+    }
+
+    /// Everything the frame loop reads that does not
+    /// depend on the clock, settled once per set of
+    /// inputs (see settledCache).
+    private struct SettledSweep {
+        var rowLayouts: [RowLayout]
+        var placedRows: [[PlacedGlyph]]
+        var countableRows: [[RowGlyph]]
+        var anchors: SweepAnchors
+        var rowHeight: CGFloat
+    }
+
+    private struct SettledKey: Equatable {
+        var index: Int
+        var text: String
+        var isBackground: Bool
+        var backgroundRanges: [Range<Int>]
+        var aiBreaks: [Int]
+        var syllableTexts: [String]
+        var syllableTimes: [Double]
+        var syllableDurations: [Double]
+        var contentWidth: CGFloat
+        var fontSize: Double
+        var fontWeightName: String
+        var maxCharacters: Int?
+    }
+
+    private final class SweepSettledCache {
+        var key: SettledKey?
+        var value: SettledSweep?
+    }
+
+    /// The settled sweep data for the current inputs,
+    /// recomputed only when an input it reads has
+    /// changed. The computation itself is unchanged:
+    /// the TextKit glyph layout, the sweep anchors,
+    /// and the pre-rendered glyph images.
+    private func settledSweep() -> SettledSweep {
+        let syllables = line.syllables ?? []
+        let key = SettledKey(
+            index: line.index, text: line.text,
+            isBackground: line.isBackground,
+            backgroundRanges: line.backgroundRanges,
+            aiBreaks: line.aiBreaks,
+            syllableTexts: syllables.map(\.text),
+            syllableTimes: syllables.map(\.time),
+            syllableDurations: syllables.map(\.duration),
+            contentWidth: contentWidth, fontSize: fontSize,
+            fontWeightName: fontWeightName,
+            maxCharacters: maxCharacters)
+        if settledCache.key == key, let value = settledCache.value {
+            return value
+        }
+        let rowLayouts = wrappedRowGlyphs(text: line.text, syllables: line.syllables, maxWidth: contentWidth, fontSize: fontSize, weightName: fontWeightName, aiBreaks: line.aiBreaks, maxCharacters: maxCharacters)
+        let rowBgRanges = rowBackgroundRanges(line: line, rows: rowLayouts.map(\.text))
+        let placedRows = rowLayouts.enumerated().map {
+            placedGlyphs(row: $0.element, backgroundRanges: rowBgRanges[$0.offset])
+        }
+        let value = SettledSweep(
+            rowLayouts: rowLayouts,
+            placedRows: placedRows,
+            countableRows: rowLayouts.map { $0.glyphs.filter { $0.countableIndex != nil } },
+            anchors: sweepAnchors(),
+            rowHeight: UIFont.systemFont(ofSize: CGFloat(fontSize)).lineHeight)
+        settledCache.key = key
+        settledCache.value = value
+        return value
+    }
+
     var body: some View {
         // Everything that does not depend on the clock is
         // computed ONCE per line, outside the frame loop: the
@@ -3764,21 +3849,7 @@ private struct ActiveSweepLine: View {
         // fixed measured positions under the same row mask
         // -- no Canvas, and no per-frame Text re-layout
         // (see sweepRow).
-        let rowLayouts = wrappedRowGlyphs(text: line.text, syllables: line.syllables, maxWidth: contentWidth, fontSize: fontSize, weightName: fontWeightName, aiBreaks: line.aiBreaks, maxCharacters: maxCharacters)
-        let anchors = sweepAnchors()
-        // Placed glyphs (Latin/background membership, top
-        // padding) are also settled once here. They used
-        // to be rebuilt inside the frame loop, twice per
-        // frame (dim and bright layers), segmenting the
-        // row text and scanning the background ranges
-        // every time; with dozens of one-character Text
-        // views to diff on top of that, frames dropped
-        // irregularly and the 2.3pt float showed every
-        // drop as a stutter (the floating movement is jerky).
-        let rowBgRanges = rowBackgroundRanges(line: line, rows: rowLayouts.map(\.text))
-        let placedRows = rowLayouts.enumerated().map {
-            placedGlyphs(row: $0.element, backgroundRanges: rowBgRanges[$0.offset])
-        }
+        let settled = settledSweep()
         // The display-rate timeline only runs while the scene
         // is active: backgrounded or inactive, the
         // sweep freezes on a single static frame
@@ -3787,10 +3858,10 @@ private struct ActiveSweepLine: View {
         return Group {
             if scenePhase == .active {
                 TimelineView(.animation(minimumInterval: 1.0 / 60.0)) { context in
-                    sweepContent(rowLayouts: rowLayouts, placedRows: placedRows, anchors: anchors, wall: context.date)
+                    sweepContent(settled: settled, wall: context.date)
                 }
             } else {
-                sweepContent(rowLayouts: rowLayouts, placedRows: placedRows, anchors: anchors, wall: Date())
+                sweepContent(settled: settled, wall: Date())
             }
         }
         .onAppear {
@@ -3902,10 +3973,10 @@ private struct ActiveSweepLine: View {
     /// ramp: that ramp only softens how the front is
     /// drawn, it does not un-sing the characters).
     private func passedSungCount() -> Double {
-        let anchors = sweepAnchors()
+        let anchors = settledSweep().anchors
         guard anchors.total > 0 else { return 0 }
         return sungCount(at: player.livePlaybackTime() + timingOffset,
-                         anchors: anchors.anchors, total: anchors.total)
+                         sweep: anchors)
     }
 
     /// Sweep anchors (time -> sung character count), built
@@ -3926,8 +3997,8 @@ private struct ActiveSweepLine: View {
     /// forms its own segment, so the front glides across it
     /// at its own slow pace instead of dragging the whole
     /// phrase's speed around.
-    private func sweepAnchors() -> (anchors: [(time: Double, sung: Double)], total: Double) {
-        guard let syllables = line.syllables, !syllables.isEmpty else { return ([], 0) }
+    private func sweepAnchors() -> SweepAnchors {
+        guard let syllables = line.syllables, !syllables.isEmpty else { return SweepAnchors(anchors: [], total: 0, tangents: []) }
         var anchors: [(time: Double, sung: Double)] = []
         var cum = 0.0
         var total = 0.0
@@ -4031,39 +4102,18 @@ private struct ActiveSweepLine: View {
                 }
             }
         }
-        return (anchors, total)
+        return SweepAnchors(anchors: anchors, total: total,
+                            tangents: sweepTangents(anchors))
     }
 
-    /// Sung count at a moment, interpolated through the
-    /// anchors with a monotone cubic (Fritsch-Carlson)
-    /// instead of straight lines between them. Piecewise
-    /// linear travel changes speed in one frame at every
-    /// segment boundary -- racing into a silence gap,
-    /// halting dead, then bursting into the next phrase
-    /// -- and each of those steps read as the highlight
-    /// position jumping. The cubic passes through every
-    /// anchor at its own time, never overshoots or runs
-    /// backwards, and its speed is continuous: it eases
-    /// into a stop before a gap (the tangent at a flat
-    /// interval's ends is zero) and out of it again, and
-    /// a fast phrase is entered and left gradually
-    /// instead of at full speed from the first frame.
-    private func sungCount(at adjusted: Double, anchors: [(time: Double, sung: Double)], total: Double) -> Double {
-        guard total > 0, let first = anchors.first, let last = anchors.last else { return 0 }
-        if adjusted <= first.time { return 0 }
-        if adjusted >= last.time { return total }
+    /// The monotone cubic's tangents, settled once
+    /// with the anchors. They depend only on the
+    /// anchors, so computing them per frame (two
+    /// fresh arrays at display rate) was pure waste;
+    /// the values are identical.
+    private func sweepTangents(_ anchors: [(time: Double, sung: Double)]) -> [Double] {
         let n = anchors.count
-        guard n > 2 else {
-            guard n == 2 else { return total }
-            let a = anchors[0]
-            let b = anchors[1]
-            let dt = b.time - a.time
-            guard dt > 0.0001 else { return b.sung }
-            return a.sung + (b.sung - a.sung) * (adjusted - a.time) / dt
-        }
-        // Interval speeds, then a tangent at every anchor:
-        // the weighted harmonic mean of the neighbouring
-        // speeds, or zero where either side is flat.
+        guard n > 2 else { return [] }
         var delta = [Double](repeating: 0, count: n - 1)
         for i in 0..<(n - 1) {
             let dt = anchors[i + 1].time - anchors[i].time
@@ -4082,8 +4132,6 @@ private struct ActiveSweepLine: View {
                 tangent[i] = (w1 + w2) / (w1 / delta[i - 1] + w2 / delta[i])
             }
         }
-        // Fritsch-Carlson limiting, so no interval can
-        // overshoot its end anchors.
         for i in 0..<(n - 1) {
             if delta[i] <= 0 {
                 tangent[i] = 0
@@ -4099,22 +4147,62 @@ private struct ActiveSweepLine: View {
                 }
             }
         }
-        for i in 1..<n {
-            let a = anchors[i - 1]
-            let b = anchors[i]
-            if adjusted <= b.time {
-                let dt = b.time - a.time
-                guard dt > 0.0001 else { return b.sung }
-                let u = (adjusted - a.time) / dt
-                let u2 = u * u
-                let u3 = u2 * u
-                return (2 * u3 - 3 * u2 + 1) * a.sung
-                    + (u3 - 2 * u2 + u) * dt * tangent[i - 1]
-                    + (-2 * u3 + 3 * u2) * b.sung
-                    + (u3 - u2) * dt * tangent[i]
-            }
+        return tangent
+    }
+
+    /// Sung count at a moment, interpolated through the
+    /// anchors with a monotone cubic (Fritsch-Carlson)
+    /// instead of straight lines between them. Piecewise
+    /// linear travel changes speed in one frame at every
+    /// segment boundary -- racing into a silence gap,
+    /// halting dead, then bursting into the next phrase
+    /// -- and each of those steps read as the highlight
+    /// position jumping. The cubic passes through every
+    /// anchor at its own time, never overshoots or runs
+    /// backwards, and its speed is continuous: it eases
+    /// into a stop before a gap (the tangent at a flat
+    /// interval's ends is zero) and out of it again, and
+    /// a fast phrase is entered and left gradually
+    /// instead of at full speed from the first frame.
+    private func sungCount(at adjusted: Double, sweep: SweepAnchors) -> Double {
+        let anchors = sweep.anchors
+        let total = sweep.total
+        guard total > 0, let first = anchors.first, let last = anchors.last else { return 0 }
+        if adjusted <= first.time { return 0 }
+        if adjusted >= last.time { return total }
+        let n = anchors.count
+        guard n > 2 else {
+            guard n == 2 else { return total }
+            let a = anchors[0]
+            let b = anchors[1]
+            let dt = b.time - a.time
+            guard dt > 0.0001 else { return b.sung }
+            return a.sung + (b.sung - a.sung) * (adjusted - a.time) / dt
         }
-        return total
+        // The interval containing the clock, by binary
+        // search over the (non-decreasing) anchor
+        // times: the same first interval the linear
+        // scan found, without walking every anchor
+        // each frame. Tangents arrive settled with
+        // the anchors (see sweepTangents).
+        var lo = 1
+        var hi = n - 1
+        while lo < hi {
+            let mid = (lo + hi) / 2
+            if adjusted <= anchors[mid].time { hi = mid } else { lo = mid + 1 }
+        }
+        let i = lo
+        let a = anchors[i - 1]
+        let b = anchors[i]
+        let dt = b.time - a.time
+        guard dt > 0.0001 else { return b.sung }
+        let u = (adjusted - a.time) / dt
+        let u2 = u * u
+        let u3 = u2 * u
+        return (2 * u3 - 3 * u2 + 1) * a.sung
+            + (u3 - 2 * u2 + u) * dt * sweep.tangents[i - 1]
+            + (-2 * u3 + 3 * u2) * b.sung
+            + (u3 - u2) * dt * sweep.tangents[i]
     }
 
     private func reanchorSweep() {
@@ -4176,7 +4264,7 @@ private struct ActiveSweepLine: View {
     /// Reads the player's clock directly at display rate —
     /// the published currentTime arrives in bunches under
     /// load, which froze the sweep and then made it leap.
-    private func sweepProgress(anchors: (anchors: [(time: Double, sung: Double)], total: Double), wall: Date) -> (sung: Double, fraction: Double) {
+    private func sweepProgress(anchors: SweepAnchors, wall: Date) -> (sung: Double, fraction: Double) {
         let adjusted = displayAdjusted(live: player.livePlaybackTime() + timingOffset, wall: wall)
         // The highlight must never be SEEN to start
         // mid-line. If
@@ -4235,7 +4323,7 @@ private struct ActiveSweepLine: View {
             }
         }
         if anchors.total > 0 {
-            var sung = sungCount(at: warped, anchors: anchors.anchors, total: anchors.total) * factor
+            var sung = sungCount(at: warped, sweep: anchors) * factor
             // After the front completes the line, the
             // lift keeps climbing at the line's own
             // singing speed for up to 1.25 characters'
@@ -4255,7 +4343,7 @@ private struct ActiveSweepLine: View {
         return (Double(sweepCharCount(line.text)), 1)
     }
 
-    private func sweepContent(rowLayouts: [RowLayout], placedRows: [[PlacedGlyph]], anchors: (anchors: [(time: Double, sung: Double)], total: Double), wall: Date) -> some View {
+    private func sweepContent(settled: SettledSweep, wall: Date) -> some View {
         // The v0.75 Canvas rewrite (per-glyph immediate-mode
         // drawing) is REVERTED: on device the highlight no
         // longer advanced across the line (the
@@ -4268,17 +4356,20 @@ private struct ActiveSweepLine: View {
         // Each wrapped row is a dim Text with a
         // bright Text on top, revealed by a gradient mask
         // whose front follows the sweep fraction.
-        let progress = sweepProgress(anchors: anchors, wall: wall)
+        let progress = sweepProgress(anchors: settled.anchors, wall: wall)
         return VStack(alignment: alignment, spacing: 0) {
-            ForEach(rowLayouts.indices, id: \.self) { rowIndex in
-                sweepRow(rowLayouts[rowIndex],
-                         placed: placedRows[rowIndex],
-                         localFraction: rowFrontFraction(rowLayouts[rowIndex], sung: progress.sung),
+            ForEach(settled.rowLayouts.indices, id: \.self) { rowIndex in
+                sweepRow(settled.rowLayouts[rowIndex],
+                         placed: settled.placedRows[rowIndex],
+                         rowHeight: settled.rowHeight,
+                         localFraction: rowFrontFraction(settled.rowLayouts[rowIndex],
+                                                         countable: settled.countableRows[rowIndex],
+                                                         sung: progress.sung),
                          // No syllable timing: the whole line
                          // is simply lit, with no travelling
                          // front for a lift wave to ride.
-                         sung: anchors.total > 0 ? progress.sung : -10,
-                         total: anchors.total)
+                         sung: settled.anchors.total > 0 ? progress.sung : -10,
+                         total: settled.anchors.total)
             }
         }
     }
@@ -4295,8 +4386,7 @@ private struct ActiveSweepLine: View {
     /// report). The front now follows the
     /// sung character count through the row's actual
     /// glyph positions.
-    private func rowFrontFraction(_ row: RowLayout, sung: Double) -> Double {
-        let countable = row.glyphs.filter { $0.countableIndex != nil }
+    private func rowFrontFraction(_ row: RowLayout, countable: [RowGlyph], sung: Double) -> Double {
         guard let first = countable.first?.countableIndex, row.width > 1 else { return 0 }
         let rowSung = sung - Double(first)
         if rowSung <= 0 { return 0 }
@@ -4350,6 +4440,7 @@ private struct ActiveSweepLine: View {
     /// amount follows the same sung count the mask does,
     /// so lift and highlight can never drift apart.
     private func sweepRow(_ row: RowLayout, placed: [PlacedGlyph],
+                          rowHeight: CGFloat,
                           localFraction: Double,
                           sung: Double = 0,
                           total: Double = 0) -> some View {
@@ -4360,7 +4451,6 @@ private struct ActiveSweepLine: View {
         // blur than a full row and its edge read harder.
         // The soft mid stop stays.
         let feather = row.width > 1 ? min(6.5 / Double(row.width), 0.5) : 0.033
-        let rowHeight = UIFont.systemFont(ofSize: CGFloat(fontSize)).lineHeight
         // One Canvas for the whole row, dim layer and
         // bright masked layer alike, blitting the
         // glyphs pre-rendered in placedGlyphs. This
@@ -4425,8 +4515,8 @@ private struct ActiveSweepLine: View {
                             yOffset: CGFloat, sungLayer: Bool = false) {
         let layerOpacity = context.opacity
         for item in placed {
-            guard let image = sungLayer ? (item.sungImage ?? item.image)
-                                        : item.image else { continue }
+            guard let image = sungLayer ? (item.displaySungImage ?? item.displayImage)
+                                        : item.displayImage else { continue }
             context.opacity = layerOpacity * (item.isBackground ? 0.55 : 1)
             // Continuous lift slope (see sweepRow):
             // u runs 0 -> 1 as the front travels from
@@ -4484,9 +4574,7 @@ private struct ActiveSweepLine: View {
                               y: yOffset + item.topPadding + lift - 3,
                               width: item.imageSize.width,
                               height: item.imageSize.height)
-            context.draw(
-                Image(decorative: image, scale: UIScreen.main.scale),
-                in: rect)
+            context.draw(image, in: rect)
         }
     }
 
@@ -4528,6 +4616,13 @@ private struct ActiveSweepLine: View {
         /// and image size, so nothing shifts when
         /// the front passes.
         var sungImage: CGImage? = nil
+        /// The same renderings as SwiftUI images,
+        /// settled once: wrapping the CGImage again
+        /// for every glyph in both layers on every
+        /// frame was allocation the frame loop does
+        /// not need.
+        var displayImage: Image? = nil
+        var displaySungImage: Image? = nil
         var imageSize: CGSize = .zero
     }
 
@@ -4630,6 +4725,9 @@ private struct ActiveSweepLine: View {
                 }
                 placed.image = render(font)
                 placed.sungImage = hasSyllableTiming ? render(sungFont) : nil
+                let scale = UIScreen.main.scale
+                placed.displayImage = placed.image.map { Image(decorative: $0, scale: scale) }
+                placed.displaySungImage = placed.sungImage.map { Image(decorative: $0, scale: scale) }
                 placed.imageSize = imageSize
             }
             return placed

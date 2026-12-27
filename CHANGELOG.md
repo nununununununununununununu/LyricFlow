@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.30.3
+
+- 同期歌詞の動きの処理を軽くした。アニメーションと配置、浮き・太さ・ハイライト・スクロールの数値は変えていない。今までは関係ない更新のたびに歌詞のレイアウトと文字の描画をやり直し、毎フレーム、ハイライトの曲線の計算と文字画像の包み直しもしていた。今は行ごとに一度だけ用意して使い回すので、同じ見た目のまま処理が軽くなる。
+
+- The synced-lyrics motion is lighter to run. The animation, layout, and every value for the lift, weight, highlight and scroll are unchanged. Unrelated updates used to redo the line layout and glyph rendering, and every frame recomputed the highlight curve and re-wrapped each glyph image; those are now settled once per line and reused, so the same look costs less.
+
 ## v17.30.2
 
 - キューのスクロールが履歴の位置（最新の履歴の曲が一番下に来る位置）と初期画面の位置で引っかかって止まる時に、軽い触覚フィードバックも出すようにした。引っかかりの位置自体は変えていない。
