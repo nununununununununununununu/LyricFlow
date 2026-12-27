@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.30.6
+
+- 歌詞の長押し選択シートの表示を少し小さくした。選択する歌詞行の文字を28ptから24ptにし、カードの余白と行間も縮めたので、選択画面では4行と少しだけが見える大きさになった。長い行が折り返す場合も、行が大きすぎて一度に見える数が減りすぎない形にした。選択の仕組み、最大12行、文字数表示、下のボタン、プレビュー・保存・共有の流れ、歌詞カードの背景色は変えていない。
+
+- The long-press lyrics selection sheet is a little smaller throughout its list. The selectable lines went from 28pt to 24pt with tighter card padding and spacing, so about four lines and a glimpse of the next fit on screen at once, including when longer lines wrap. Selection, the twelve-line limit, the character count, the actions along the bottom, the preview, save and share flow, and the lyric card background colour are unchanged.
+
 ## v17.30.5
 
 - 歌詞カードの背景色を歌詞モードで使っている背景色とまったく同じにした。今までは色の並びを近似して描いていたので、明るさと彩度の設定が効かず、色の位置も歌詞モードとずれていた。今は歌詞モードと同じ色・同じ位置・同じ明るさと彩度で描き、プレビューのシートの背景も歌詞モードの背景そのものになった。カードの透け感、選択画面の大きさ、保存・共有の流れは変えていない。

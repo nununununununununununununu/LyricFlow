@@ -1822,34 +1822,34 @@ struct SyncedLyricsScroller: View, Equatable {
                 .padding(.bottom, 10)
                 ScrollViewReader { popupProxy in
                     ScrollView(.vertical, showsIndicators: false) {
-                        VStack(alignment: .leading, spacing: 16) {
+                        VStack(alignment: .leading, spacing: 12) {
                             ForEach(lines.indices, id: \.self) { index in
                                 let text = lines[index].text
                                     .trimmingCharacters(in: .whitespacesAndNewlines)
                                 if !text.isEmpty {
                                     let chosen = selectedRange?.contains(index) ?? false
                                     Text(text)
-                                        .font(.system(size: 28, weight: .semibold))
+                                        .font(.system(size: 24, weight: .semibold))
                                         .foregroundStyle(chosen ? .white : Color.black.opacity(0.78))
                                         .frame(maxWidth: .infinity, alignment: .leading)
-                                        .padding(.horizontal, 22)
-                                        .padding(.vertical, 38)
+                                        .padding(.horizontal, 20)
+                                        .padding(.vertical, 30)
                                         .background {
                                             if chosen {
-                                                RoundedRectangle(cornerRadius: 20)
+                                                RoundedRectangle(cornerRadius: 18)
                                                     .fill(LinearGradient(
                                                         colors: [Color(uiColor: player.dominantColor),
                                                                  Color.gray.opacity(0.75)],
                                                         startPoint: .leading,
                                                         endPoint: .trailing))
                                             } else {
-                                                RoundedRectangle(cornerRadius: 20)
+                                                RoundedRectangle(cornerRadius: 18)
                                                     .fill(Color.white)
                                                     .shadow(color: .black.opacity(0.08),
                                                             radius: 10, y: 3)
                                             }
                                         }
-                                        .contentShape(RoundedRectangle(cornerRadius: 20))
+                                        .contentShape(RoundedRectangle(cornerRadius: 18))
                                         .onTapGesture { extendSelection(to: index) }
                                         .id(index)
                                 }
