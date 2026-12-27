@@ -208,6 +208,29 @@ struct Track: Identifiable, Codable, Hashable {
         return album
     }
 
+    /// Whether this track carries the ANTENNA
+    /// jacket: the album is ANTENNA and the
+    /// artist is Mrs. GREEN APPLE. Names are
+    /// compared with case, spacing and
+    /// punctuation removed, so feed variants of
+    /// the same names still match. A track
+    /// whose album or artist metadata is
+    /// missing does not match.
+    var hasAntennaJacket: Bool {
+        Track.isAntennaJacket(album: displayAlbum,
+                              artist: artist)
+    }
+
+    static func isAntennaJacket(album: String,
+                                artist: String) -> Bool {
+        func folded(_ text: String) -> String {
+            text.lowercased()
+                .filter { $0.isLetter || $0.isNumber }
+        }
+        return folded(album) == "antenna"
+            && folded(artist).contains("mrsgreenapple")
+    }
+
     static func parseDuration(_ text: String) -> Int {
         let parts = text.split(separator: ":").compactMap { Int($0) }
         if parts.isEmpty { return 0 }

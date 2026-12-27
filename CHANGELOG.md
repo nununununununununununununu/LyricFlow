@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.32.5
+
+- 背景がハイブリッドのとき、現行色ハイブリッドと同じ色で明るさ12%に切り替える対象を、ANTENNAのジャケ写だけに絞った。色鮮やかなジャケ写全般を対象にすると、意図しない色になるジャケ写まで切り替わってしまうため。ANTENNA以外のジャケ写は、色鮮やかでも今までどおりハイブリッドで、明るさと彩度の設定もそのまま効く。他の背景スタイルは変えていない。歌詞モードと通常モードのどちらでも同じ扱いで、歌詞カードとそのプレビューも同じ色と明るさにそろう。
+
+- Under the hybrid background style, the switch to the current-colours colouring at +12% brightness now applies to the ANTENNA jacket alone. Applying it to colour-rich jackets in general also switched jackets whose colours came out unintended. Every other jacket, however colourful, keeps the hybrid exactly as before, with the brightness and saturation settings still applying, and no other background style changes. Lyrics mode and normal mode behave the same way, and the lyric card and its preview follow the same colours and brightness.
+
 ## v17.32.4
 
 - 背景がハイブリッドのとき、色鮮やかなジャケ写だけ現行色ハイブリッドと同じ色で、明るさ12%で表示するようにした。色数の多いジャケ写はハイブリッドだと色が混ざって茶色やピンク寄りに濁っていたため、そのジャケ写のときだけ切り替える。判定は自動背景と同じ色鮮やかさの測定を使う。それ以外のジャケ写は今までどおりハイブリッドで、明るさと彩度の設定もそのまま効く。他の背景スタイルは変えていない。歌詞モードと通常モードのどちらでも同じ扱いで、歌詞カードとそのプレビューも同じ色と明るさにそろう。

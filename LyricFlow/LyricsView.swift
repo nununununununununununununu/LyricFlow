@@ -1944,17 +1944,16 @@ struct SyncedLyricsScroller: View, Equatable {
     @State private var cardRendering: Bool = false
     @AppStorage("bgStyleLyrics") private var bgStyleLyrics = "current"
 
-    /// The colourful-jacket hybrid override (see
+    /// The ANTENNA-jacket hybrid override (see
     /// PlayerBackgroundView): the card and its
     /// preview follow the same effective
     /// background, current colours at +12%
     /// brightness, so they still match lyrics
-    /// mode for those jackets.
-    private var colourfulHybridOverride: Bool {
+    /// mode for that jacket.
+    private var antennaHybridOverride: Bool {
         bgStyleLyrics == "hybrid"
             && !player.backgroundPalette.isEmpty
-            && (player.backgroundImage.map(
-                PlayerBackgroundView.coverIsColourful) ?? false)
+            && (player.currentTrack?.hasAntennaJacket ?? false)
     }
     @State private var cardSaved: Bool = false
     @State private var cardSaveFailed: Bool = false
@@ -2451,9 +2450,11 @@ struct SyncedLyricsScroller: View, Equatable {
                 dominantColor: player.dominantColor,
                 fallbackImage: player.backgroundImage,
                 trackId: player.currentTrack?.videoId ?? "",
+                albumName: player.currentTrack?.displayAlbum ?? "",
+                artistName: player.currentTrack?.artist ?? "",
                 softened: false,
                 styleOverride: "currentHybrid",
-                brightnessOverride: colourfulHybridOverride ? 0.12 : nil
+                brightnessOverride: antennaHybridOverride ? 0.12 : nil
             )
             .ignoresSafeArea()
             // The card itself is darkened toward
@@ -7203,13 +7204,13 @@ private struct LyricCardExportView: View {
     @AppStorage("bgStyleLyrics") private var bgStyleLyrics = "current"
 
     private var effectiveBrightness: Double {
-        // Colourful jackets under the hybrid style
-        // render at a fixed +12% in lyrics mode;
-        // the card follows so the colours match.
+        // The ANTENNA jacket under the hybrid
+        // style renders at a fixed +12% in lyrics
+        // mode; the card follows so the colours
+        // match.
         if bgStyleLyrics == "hybrid",
            !player.backgroundPalette.isEmpty,
-           let image = player.backgroundImage,
-           PlayerBackgroundView.coverIsColourful(image) {
+           player.currentTrack?.hasAntennaJacket == true {
             return 0.12
         }
         return bgBrightnessLyrics

@@ -637,6 +637,8 @@ struct PlayerView: View {
             dominantColor: player.dominantColor,
             fallbackImage: player.backgroundImage,
             trackId: player.currentTrack?.videoId ?? "",
+            albumName: player.currentTrack?.displayAlbum ?? "",
+            artistName: player.currentTrack?.artist ?? "",
             softened: !showLyrics,
             animationsPaused: animationsPaused
         )
@@ -5952,6 +5954,14 @@ struct PlayerBackgroundView: View {
     var dominantColor: UIColor
     var fallbackImage: UIImage?
     var trackId: String
+    /// The playing track's album and artist
+    /// names, for the one jacket whose hybrid
+    /// background takes the current-colours
+    /// colouring (see antennaHybridOverride).
+    /// Empty where no track is playing, as on
+    /// the album page.
+    var albumName: String = ""
+    var artistName: String = ""
     /// Outside lyrics mode the background is blurred
     /// further.
     var softened: Bool
@@ -6014,21 +6024,22 @@ struct PlayerBackgroundView: View {
     @State private var autoUseCurrent: Bool?
     @State private var autoMeasuredTrackId: String?
 
-    /// A colour-rich, high-contrast jacket under
-    /// the hybrid style turns muddy: the sampled
-    /// pools average its many hues into brown and
-    /// pink. Those jackets alone take the
-    /// current-colours colouring (same hybrid
-    /// pattern, palette pools over the base
-    /// gradient) at a fixed +12% brightness.
-    /// Every other jacket keeps the hybrid exactly
-    /// as selected, brightness setting included,
-    /// and no other style is affected.
-    private var colourfulHybridOverride: Bool {
+    /// The ANTENNA jacket alone, under the
+    /// hybrid style, takes the current-colours
+    /// colouring (same hybrid pattern, palette
+    /// pools over the base gradient) at a fixed
+    /// +12% brightness: its many hues average
+    /// into brown and pink in the hybrid's
+    /// sampled pools. Every other jacket keeps
+    /// the hybrid exactly as selected,
+    /// brightness setting included, and no
+    /// other style is affected.
+    private var antennaHybridOverride: Bool {
         !pageBackground
             && (styleOverride
                 ?? (softened ? bgStyleNormal : bgStyleLyrics)) == "hybrid"
-            && autoUseCurrent == true
+            && Track.isAntennaJacket(album: albumName,
+                                     artist: artistName)
             && !palette.isEmpty
     }
 
@@ -6045,7 +6056,7 @@ struct PlayerBackgroundView: View {
         case "lyricify": return .modern
         case "lyricifyClassic": return .classic
         case "hybrid":
-            return colourfulHybridOverride ? .currentHybrid : .hybrid
+            return antennaHybridOverride ? .currentHybrid : .hybrid
         case "currentHybrid":
             // Without a palette there are no current
             // colours to show, so the current
@@ -6333,7 +6344,7 @@ struct PlayerBackgroundView: View {
             }
         }
         .brightness(brightnessOverride
-                    ?? (colourfulHybridOverride
+                    ?? (antennaHybridOverride
                         ? 0.12
                         : (softened ? bgBrightnessNormal
                            : bgBrightnessLyrics)))
