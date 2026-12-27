@@ -4125,6 +4125,10 @@ struct LocalLyricsSetupView: View {
         let id = UUID()
         var text: String
         var start: Double?
+        /// A hand-stamped end time; nil leaves the
+        /// end derived from the next line, as
+        /// before.
+        var end: Double? = nil
         var partSide: String?
         var isInterlude: Bool = false
         var phrases: [HandmadePhrase] = []
@@ -4156,6 +4160,8 @@ struct LocalLyricsSetupView: View {
                     return Row(
                         text: text,
                         start: pair.edit.startTime,
+                        end: pair.edit.endTimeSet == true
+                            ? pair.edit.endTime : nil,
                         partSide: pair.edit.partSide,
                         isInterlude: pair.edit.interlude == true,
                         phrases: phrases,
@@ -4268,6 +4274,10 @@ struct LocalLyricsSetupView: View {
                             stampNextPhrase()
                         }
                         .disabled(!hasUnstampedPhrase)
+                        Button("今の行に終了時刻を付ける") {
+                            stampEndForCurrentLine()
+                        }
+                        .disabled(!hasCurrentLine)
                         Button {
                             insertInterlude(stamped: true)
                         } label: {
@@ -4283,7 +4293,7 @@ struct LocalLyricsSetupView: View {
                 } header: {
                     Text("再生しながら時刻を付ける")
                 } footer: {
-                    Text("曲を再生しながら、歌い始める瞬間に行の時刻をタップしてください。付け直しも同じタップでできます。文節ごとの時刻は、各行の「文節の時刻を設定」から付けられます。間奏のところでは「間奏を入れる」を押してください。間奏は3点ドットで表示されます。")
+                    Text("曲を再生しながら、歌い始める瞬間に行の時刻をタップしてください。付け直しも同じタップでできます。文節ごとの時刻は、各行の「文節の時刻を設定」から付けられます。行の右側の時刻は終了時刻で、歌い終わる瞬間にタップすると、ハイライトがそこで完了します。付けていない行は次の行まで光ります。間奏のところでは「間奏を入れる」を押してください。間奏は3点ドットで表示されます。")
                 }
                 Section {
                     if rows.isEmpty {
@@ -4334,6 +4344,57 @@ struct LocalLyricsSetupView: View {
                             }
                             .buttonStyle(.plain)
                             .disabled(row.start == nil)
+                            if !row.isInterlude {
+                                Button {
+                                    stampEnd(row.id)
+                                } label: {
+                                    Text(row.end.map(timeText)
+                                         ?? "終了")
+                                        .monospacedDigit()
+                                        .font(.subheadline
+                                            .weight(.semibold))
+                                        .foregroundStyle(
+                                            row.end == nil
+                                                ? Color.secondary
+                                                : Color.accentColor)
+                                        .frame(width: 64,
+                                               alignment: .trailing)
+                                }
+                                .buttonStyle(.plain)
+                                .disabled(!isCurrent
+                                          || row.start == nil)
+                                .accessibilityLabel(
+                                    "終了時刻を付ける")
+                            }
+                        }
+                        if !row.isInterlude, row.end != nil {
+                            HStack(spacing: 10) {
+                                Spacer()
+                                Text("終了時刻")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                Button {
+                                    nudgeEnd(row.id, by: -0.1)
+                                } label: {
+                                    Image(systemName: "minus.circle")
+                                }
+                                .buttonStyle(.plain)
+                                Button {
+                                    nudgeEnd(row.id, by: 0.1)
+                                } label: {
+                                    Image(systemName: "plus.circle")
+                                }
+                                .buttonStyle(.plain)
+                                Button {
+                                    clearEnd(row.id)
+                                } label: {
+                                    Image(systemName: "xmark.circle")
+                                }
+                                .buttonStyle(.plain)
+                                .foregroundStyle(.secondary)
+                                .accessibilityLabel(
+                                    "終了時刻を消す")
+                            }
                         }
                         if !row.isInterlude {
                             Picker("パート分け",
@@ -4474,10 +4535,14 @@ struct LocalLyricsSetupView: View {
         .buttonStyle(.plain)
         .foregroundStyle(Color.accentColor)
         if expanded {
+            Text("区切りは自分で直せます。「/」を入れた場所で文節が分かれ、「/」を消すとつながります。")
+                .font(.caption)
+                .foregroundStyle(.secondary)
             TextField("文節を「/」で区切ってください",
                       text: phraseDraftBinding(row))
                 .font(.subheadline)
                 .autocorrectionDisabled()
+                .textFieldStyle(.roundedBorder)
             ForEach(Array(row.wrappedValue.phrases
                 .enumerated()), id: \.offset) { index, phrase in
                 HStack(spacing: 10) {
@@ -4545,9 +4610,11 @@ struct LocalLyricsSetupView: View {
             ?? "未設定"
     }
 
-    /// Editing the line text re-splits it into
-    /// phrases, carrying stamps over to phrases
-    /// whose text survives unchanged.
+    /// Editing the line text keeps the phrase
+    /// boundaries where they were, by character
+    /// position, so a hand-made split is never
+    /// silently replaced by the automatic one.
+    /// Stamps stay with their phrase position.
     private func rowTextBinding(
         _ row: Binding<Row>) -> Binding<String> {
         Binding(
@@ -4565,21 +4632,37 @@ struct LocalLyricsSetupView: View {
         if old.map(\.text).joined() == rows[index].text {
             return
         }
-        var stamps: [String: [Double]] = [:]
-        for phrase in old {
-            if let start = phrase.start {
-                stamps[phrase.text, default: []].append(start)
+        let chars = Array(rows[index].text)
+        guard !chars.isEmpty else {
+            rows[index].phrases = []
+            rows[index].phraseDraft = ""
+            return
+        }
+        // Boundary positions from the old split,
+        // kept where they still fall inside the
+        // edited text.
+        var boundaries: [Int] = []
+        var offset = 0
+        for phrase in old.dropLast() {
+            offset += phrase.text.count
+            if offset > 0, offset < chars.count,
+               boundaries.last != offset {
+                boundaries.append(offset)
             }
         }
-        rows[index].phrases = HandmadePhrase
-            .autoSplit(rows[index].text)
-            .map { text in
-                var start: Double? = nil
-                if var queue = stamps[text], !queue.isEmpty {
-                    start = queue.removeFirst()
-                    stamps[text] = queue
-                }
-                return HandmadePhrase(text: text, start: start)
+        var pieces: [String] = []
+        var pieceStart = 0
+        for boundary in boundaries + [chars.count] {
+            pieces.append(
+                String(chars[pieceStart..<boundary]))
+            pieceStart = boundary
+        }
+        rows[index].phrases = pieces.enumerated()
+            .map { pieceIndex, text in
+                HandmadePhrase(
+                    text: text,
+                    start: pieceIndex < old.count
+                        ? old[pieceIndex].start : nil)
             }
         rows[index].phraseDraft = rows[index].phrases
             .map(\.text).joined(separator: "/")
@@ -4613,6 +4696,74 @@ struct LocalLyricsSetupView: View {
             })
     }
 
+    /// The earliest moment a line's end may sit:
+    /// after its start and after its last stamped
+    /// phrase.
+    private func endFloor(_ row: Row) -> Double {
+        var floor = row.start ?? 0
+        for phrase in row.phrases {
+            if let start = phrase.start {
+                floor = max(floor, start)
+            }
+        }
+        return floor
+    }
+
+    /// Keeps a stamped end after the start and
+    /// the last stamped phrase, whatever was
+    /// re-stamped around it.
+    private func normalizeEnd(_ index: Int) {
+        guard rows.indices.contains(index),
+              let end = rows[index].end else { return }
+        rows[index].end = max(end, endFloor(rows[index]) + 0.1)
+    }
+
+    private func stampEnd(_ id: UUID) {
+        guard isCurrent,
+              let index = rows.firstIndex(where: { $0.id == id }),
+              rows[index].start != nil,
+              !rows[index].isInterlude else { return }
+        rows[index].end = max(player.livePlaybackTime(),
+                              endFloor(rows[index]) + 0.1)
+    }
+
+    private var hasCurrentLine: Bool {
+        guard isCurrent else { return false }
+        let now = player.livePlaybackTime()
+        return rows.contains {
+            !$0.isInterlude && ($0.start ?? .infinity) <= now
+        }
+    }
+
+    /// Stamps the end of the line being sung now:
+    /// the last timed lyric line whose start has
+    /// passed.
+    private func stampEndForCurrentLine() {
+        guard isCurrent else { return }
+        let now = player.livePlaybackTime()
+        let candidates = rows.indices.filter {
+            !rows[$0].isInterlude
+                && (rows[$0].start ?? .infinity) <= now
+        }
+        guard let index = candidates.max(by: {
+            (rows[$0].start ?? 0) < (rows[$1].start ?? 0)
+        }) else { return }
+        rows[index].end = max(now, endFloor(rows[index]) + 0.1)
+    }
+
+    private func nudgeEnd(_ id: UUID, by delta: Double) {
+        guard let index = rows.firstIndex(where: { $0.id == id }),
+              let end = rows[index].end else { return }
+        rows[index].end = max(end + delta,
+                              endFloor(rows[index]) + 0.1)
+    }
+
+    private func clearEnd(_ id: UUID) {
+        guard let index = rows.firstIndex(where: { $0.id == id })
+        else { return }
+        rows[index].end = nil
+    }
+
     private func stampPhrase(_ id: UUID, index: Int) {
         guard isCurrent,
               let rowIndex = rows.firstIndex(
@@ -4623,6 +4774,7 @@ struct LocalLyricsSetupView: View {
         if index == 0 {
             rows[rowIndex].start = now
             rows[rowIndex].phrases[0].start = now
+            normalizeEnd(rowIndex)
             return
         }
         if rows[rowIndex].start == nil {
@@ -4645,8 +4797,12 @@ struct LocalLyricsSetupView: View {
                 break
             }
         }
+        if let end = rows[rowIndex].end {
+            stamped = min(stamped, end - 0.1)
+        }
         rows[rowIndex].phrases[index].start =
             max(stamped, 0)
+        normalizeEnd(rowIndex)
     }
 
     private func stampNextPhrase(in id: UUID? = nil) {
@@ -4703,6 +4859,7 @@ struct LocalLyricsSetupView: View {
         if !rows[index].phrases.isEmpty {
             rows[index].phrases[0].start = rows[index].start
         }
+        normalizeEnd(index)
     }
 
     private func stampNext() {
@@ -4714,6 +4871,7 @@ struct LocalLyricsSetupView: View {
         if !rows[index].phrases.isEmpty {
             rows[index].phrases[0].start = rows[index].start
         }
+        normalizeEnd(index)
     }
 
     /// Puts an interlude row in: stamped with the
@@ -4749,6 +4907,10 @@ struct LocalLyricsSetupView: View {
         guard let index = rows.firstIndex(where: { $0.id == id }),
               let start = rows[index].start else { return }
         rows[index].start = max(0, start + delta)
+        if !rows[index].phrases.isEmpty {
+            rows[index].phrases[0].start = rows[index].start
+        }
+        normalizeEnd(index)
     }
 
     /// The part-side choice for one row: automatic
@@ -4769,6 +4931,7 @@ struct LocalLyricsSetupView: View {
             .filter { $0.start != nil && isSavable($0) }
             .sorted { ($0.start ?? 0) < ($1.start ?? 0) }
         var lines: [(text: String, start: Double, end: Double,
+                     endSet: Bool,
                      partSide: String?, interlude: Bool,
                      phrases: [HandmadePhrase])] = []
         for (index, row) in timed.enumerated() {
@@ -4789,13 +4952,28 @@ struct LocalLyricsSetupView: View {
             } else if duration > start {
                 end = min(end, duration)
             }
-            let lineEnd = max(end, start + 0.1)
+            // A stamped end stands as set (kept
+            // after the start and the last stamped
+            // phrase); without one the end stays
+            // derived from the next line, as before.
+            let stampedEnd = row.isInterlude ? nil : row.end
+            let lineEnd = stampedEnd.map {
+                max($0, endFloor(row) + 0.1)
+            } ?? max(end, start + 0.1)
             var phrases: [HandmadePhrase] = []
+            // A hand-made split is kept even before
+            // any phrase time is stamped, so it
+            // survives saving and reopening instead
+            // of falling back to the automatic split.
+            let manualSplit = row.phrases.map(\.text)
+                != HandmadePhrase.autoSplit(row.text)
             if !row.isInterlude,
-               row.phrases.count > 1,
+               !row.phrases.isEmpty,
+               row.phrases.count > 1 || manualSplit,
                row.phrases.map(\.text).joined() == row.text,
-               row.phrases.dropFirst()
-                   .contains(where: { $0.start != nil }) {
+               manualSplit
+                   || row.phrases.dropFirst()
+                       .contains(where: { $0.start != nil }) {
                 var floor = start
                 phrases = row.phrases.enumerated()
                     .map { index, phrase in
@@ -4816,6 +4994,7 @@ struct LocalLyricsSetupView: View {
             }
             lines.append((text: row.text, start: start,
                           end: lineEnd,
+                          endSet: stampedEnd != nil,
                           partSide: row.partSide,
                           interlude: row.isInterlude,
                           phrases: phrases))

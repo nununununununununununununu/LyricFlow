@@ -6220,6 +6220,16 @@ struct CustomLyricEdit: Codable, Equatable {
     /// the moment it starts. Optional, so older
     /// records and backups decode unchanged.
     var phrases: [HandmadePhrase]?
+    /// True when a hand-timed line's end time was
+    /// stamped by hand. The stored end time is
+    /// always the effective end (the next line's
+    /// start, or a few seconds on, when nothing
+    /// was stamped), so this mark is what tells a
+    /// deliberate end from a derived one when the
+    /// editor reopens. Optional, so older records
+    /// and backups decode unchanged; an unmarked
+    /// end reads as derived, as before.
+    var endTimeSet: Bool?
 
     var isEmpty: Bool {
         added != true
@@ -6232,6 +6242,7 @@ struct CustomLyricEdit: Codable, Equatable {
             && interlude != true
             && creatorNameSet != true
             && (phrases?.isEmpty ?? true)
+            && endTimeSet != true
             && (creatorName?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
     }
 }
@@ -6453,6 +6464,7 @@ final class CustomLyricsStore: ObservableObject {
     func replaceHandmadeLines(
         videoId: String,
         lines: [(text: String, start: Double, end: Double,
+                 endSet: Bool,
                  partSide: String?, interlude: Bool,
                  phrases: [HandmadePhrase])]
     ) {
@@ -6479,7 +6491,9 @@ final class CustomLyricsStore: ObservableObject {
                 handmadeSet: true,
                 interlude: line.interlude ? true : nil,
                 phrases: line.interlude || line.phrases.isEmpty
-                    ? nil : line.phrases)
+                    ? nil : line.phrases,
+                endTimeSet: !line.interlude && line.endSet
+                    ? true : nil)
             previousKey = key
         }
         if trackEntries.isEmpty {
@@ -7109,8 +7123,19 @@ final class CustomLyricsStore: ObservableObject {
             }
             // No upper clamp against the next line:
             // an end past its start is an overlap,
-            // sung and highlighted alongside it.
-            let end = edit?.endTime.map { max(start + 0.1, $0) }
+            // sung and highlighted alongside it. A
+            // hand-timed set is the exception: there
+            // the earlier boundary wins, so a stamped
+            // end running past the next line's start
+            // is capped where that line begins (the
+            // stored stamp itself is left as set).
+            var end = edit?.endTime.map { max(start + 0.1, $0) }
+            if edit?.handmadeSet == true, let stamped = end,
+               index + 1 < result.count {
+                let nextStart = edits[index + 1]?.startTime
+                    ?? originals[index + 1].time
+                end = min(stamped, max(start + 0.1, nextStart))
+            }
             result[index].endTime = end
             guard let syllables = result[index].syllables,
                   let last = syllables.last else { continue }

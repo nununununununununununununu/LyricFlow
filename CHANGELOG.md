@@ -1,5 +1,13 @@
 # Changelog
 
+## v17.32.6
+
+- ローカル曲の手動同期歌詞で、行ごとに終了時刻を付けられるようにした。各行の右側の「終了」を、歌い終わる瞬間にタップするとその時刻が付く。再生の欄の「今の行に終了時刻を付ける」でも付けられて、0.1秒ずつの調整と削除もできる。終了時刻を付けた行は、ハイライトが次の行まで伸びずにそこで完了する。文節の時刻を付けた行でも同じで、最後の文節の後ろに終了時刻が来るよう保たれる。次の行が終了時刻より先に始まる場合は、次の行の開始で切り替わる。終了時刻を付けていない行は今までどおり次の行まで光る。終了時刻は歌詞と一緒に保存され、バックアップにも含まれる。
+- 文節の区切りを自分で直した形が、保存して開き直しても残るようにした。今までは文節の時刻を付けていないと、区切りを直しても保存のときに自動の区切りに戻っていた。行の文字を直したときも、区切りの位置はそのまま保たれる。「文節の時刻を設定」の中には、「/」を入れたり消したりして区切れることの案内も出した。
+
+- Hand-timed lyrics for local tracks can now carry an end time per line. Tap "終了" on the right of a row as the line finishes singing, or use "今の行に終了時刻を付ける" in the playback section; it adjusts in 0.1s steps and can be cleared. A line with an end time completes its highlight there instead of stretching to the next line, phrase-timed lines included, with the end kept after the last stamped phrase. If the next line starts earlier, it takes over at its start. Lines without an end time sweep to the next line as before. End times save with the lyrics and are included in backups.
+- A hand-made phrase split now survives saving and reopening. Before, a split edited by hand fell back to the automatic split on save unless phrase times were stamped. Editing the line's text also keeps the boundary positions instead of re-splitting automatically, and the phrase controls now explain that inserting or removing "/" moves the boundaries.
+
 ## v17.32.5
 
 - 背景がハイブリッドのとき、現行色ハイブリッドと同じ色で明るさ12%に切り替える対象を、ANTENNAのジャケ写だけに絞った。色鮮やかなジャケ写全般を対象にすると、意図しない色になるジャケ写まで切り替わってしまうため。ANTENNA以外のジャケ写は、色鮮やかでも今までどおりハイブリッドで、明るさと彩度の設定もそのまま効く。他の背景スタイルは変えていない。歌詞モードと通常モードのどちらでも同じ扱いで、歌詞カードとそのプレビューも同じ色と明るさにそろう。
