@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.31.9
+
+- 歌詞モードからキューモードに切り替えたとき、上のジャケ写の列が少し広がってガクッと動く問題を直した。キューのヘッダー行だけ間隔と余白の配分で位置が決まっていたため、ジャケ写と星・三点リーダーの間隔が歌詞モードよりわずかに広くなっていた。今は歌詞モードと同じ座標に固定して置くので、切り替えの途中でも終わった後でも、ジャケ写・曲名・アーティスト名・星・三点リーダーの位置は変わらない。キューの履歴と引っかかり、シークバー上端の境界とグラデーション、歌詞の表示と動き、プレイヤーの配置は変えていない。
+
+- Switching from lyrics mode to the queue no longer widens the artwork row at the top with a visible jolt. The queue header row alone was laid out by stack spacing and a spacer, so the artwork and the star/ellipsis sat slightly further apart than in lyrics mode. It now sits at exactly the lyrics-mode coordinates, so the artwork, title, artist, star and ellipsis keep their positions throughout the switch and after it. Queue history and its catches, the boundary at the seek bar's top edge with its gradient, lyric display and motion, and the player layout are unchanged.
+
 ## v17.31.8
 
 - ライブラリのタブアイコンを、積み重なったアルバムに音符が切り抜かれたグリフに変更した。ホームのタブアイコンと同じくテンプレート画像として持ち、他のタブアイコンと高さをそろえて、選択中と未選択の色付けも同じように効く。ネイティブのタブバー、サイドバー、カスタムのタブバーのどれでも同じグリフになる。他のタブアイコン、タブの名前、その他の画面は変えていない。

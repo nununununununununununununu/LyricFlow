@@ -2454,6 +2454,7 @@ struct PlayerView: View {
                 // so switching between the two modes does
                 // not move the artwork row.
                 .contentMargins(.top, 0, for: .scrollContent)
+                .contentMargins(.horizontal, 0, for: .scrollContent)
                 .scrollTargetBehavior(PanelSnapBehavior(headerOffset: panelHeaderContentY + 4))
                 .onPreferenceChange(PanelHeaderTopKey.self) { top in
                     if panelHeaderTracking {
@@ -2511,7 +2512,19 @@ struct PlayerView: View {
             let titleWidth = max(geo.size.width - 166, 80)
             let titleTextWidth = ceil((track.title as NSString).size(withAttributes: [.font: titleFont]).width) + 1
             let artistTextWidth = ceil((track.shownArtist as NSString).size(withAttributes: [.font: artistFont]).width) + 1
-            HStack(spacing: 12) {
+            // Placed at the morph overlays' exact
+            // coordinates rather than in a stack: a
+            // stack's spacing and spacer made the
+            // row's width depend on the cluster's
+            // measured width, so the artwork and
+            // the star/menu sat a little further
+            // apart here than in lyrics mode and
+            // the hand-over jolted. Artwork at the
+            // row's leading edge 8pt down, title
+            // 82pt in and 24pt down, cluster at
+            // the trailing edge in the 86pt slot:
+            // the overlays' frames, unchanged.
+            ZStack(alignment: .topLeading) {
                 currentArtworkImage(track: track)
                     .frame(width: 70, height: 70)
                     .clipShape(RoundedRectangle(cornerRadius: 10))
@@ -2520,6 +2533,7 @@ struct PlayerView: View {
                         showHistory = false
                         showLyrics = false
                     }
+                    .offset(y: 8)
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: 8) {
                         Button {
@@ -2559,10 +2573,11 @@ struct PlayerView: View {
                     .frame(width: min(artistTextWidth, titleWidth), alignment: .leading)
                 }
                 .frame(width: titleWidth, alignment: .leading)
-                Spacer(minLength: 0)
+                .offset(x: 82, y: 24)
                 menuCluster(track: track, inHeader: true)
+                    .frame(width: geo.size.width, height: 86, alignment: .trailing)
             }
-            .frame(width: geo.size.width, height: 86)
+            .frame(width: geo.size.width, height: 86, alignment: .topLeading)
         }
         .frame(height: 86)
     }
