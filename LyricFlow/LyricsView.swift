@@ -2004,19 +2004,17 @@ struct SyncedLyricsScroller: View, Equatable {
         }
         .background {
             // The preview sits on the lyrics-mode
-            // colours, so the card image and the
-            // sheet around it read as one surface.
-            ZStack {
-                LinearGradient(
-                    colors: [
-                        Color(player.dominantColor.darkened(by: 0.08)),
-                        Color(player.dominantColor),
-                        Color(player.dominantColor.darkened(by: 0.45))
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom)
-                Color.black.opacity(0.24)
-            }
+            // background itself, so the card image
+            // and the sheet around it read as one
+            // surface.
+            PlayerBackgroundView(
+                clock: player.clock,
+                palette: player.backgroundPalette,
+                dominantColor: player.dominantColor,
+                fallbackImage: player.backgroundImage,
+                trackId: player.currentTrack?.videoId ?? "",
+                softened: false
+            )
             .ignoresSafeArea()
         }
         .presentationDetents([.large])
@@ -6220,19 +6218,43 @@ private struct LyricCardExportView: View {
     var artist: String
     var artwork: UIImage?
     var player: PlayerController
+    @AppStorage("bgBrightnessLyrics") private var bgBrightnessLyrics: Double = 0
+    @AppStorage("bgSaturation") private var bgSaturation: Double = 1
 
-    /// Pool homes, in the live background's order:
-    /// palette index, centre as frame fractions,
-    /// diameter relative to the frame width.
-    private var pools: [(index: Int, x: CGFloat, y: CGFloat, size: CGFloat)] {
+    /// The live background's pools, with every
+    /// value that places them: palette index, home
+    /// position as frame fractions, diameter
+    /// relative to the frame width, base angle,
+    /// orbit radii, and the periods and phase of
+    /// the drift, turn and breath.
+    private struct Pool {
+        var index: Int
+        var x: CGFloat
+        var y: CGFloat
+        var size: CGFloat
+        var angle: Double
+        var orbitX: CGFloat
+        var orbitY: CGFloat
+        var period: Double
+        var phase: Double
+    }
+
+    private var pools: [Pool] {
         [
-            (0, 0.30, 0.85, 1.15),
-            (1, 0.35, 0.20, 0.95),
-            (2, 0.90, 0.45, 1.0),
-            (3, 0.80, 0.08, 1.3),
-            (4, 0.08, 0.55, 1.2),
-            (0, 0.75, 0.70, 0.8),
-            (1, 0.15, 0.95, 0.85)
+            Pool(index: 0, x: 0.30, y: 0.85, size: 1.15, angle: 25,
+                 orbitX: 0.16, orbitY: 0.07, period: 72, phase: 0.0),
+            Pool(index: 1, x: 0.35, y: 0.20, size: 0.95, angle: -30,
+                 orbitX: 0.20, orbitY: 0.09, period: 90, phase: 1.7),
+            Pool(index: 2, x: 0.90, y: 0.45, size: 1.0, angle: 40,
+                 orbitX: 0.14, orbitY: 0.11, period: 63, phase: 3.1),
+            Pool(index: 3, x: 0.80, y: 0.08, size: 1.3, angle: -15,
+                 orbitX: 0.18, orbitY: 0.06, period: 107, phase: 4.4),
+            Pool(index: 4, x: 0.08, y: 0.55, size: 1.2, angle: 55,
+                 orbitX: 0.15, orbitY: 0.10, period: 82, phase: 2.3),
+            Pool(index: 0, x: 0.75, y: 0.70, size: 0.8, angle: -45,
+                 orbitX: 0.22, orbitY: 0.08, period: 58, phase: 5.2),
+            Pool(index: 1, x: 0.15, y: 0.95, size: 0.85, angle: 10,
+                 orbitX: 0.19, orbitY: 0.05, period: 96, phase: 0.9)
         ]
     }
 
@@ -6244,68 +6266,65 @@ private struct LyricCardExportView: View {
         // gradient; the card background follows
         // the same stops.
         let single = palette.singleHueColor
+        // The pools stand where the live
+        // background has them at this moment, so
+        // the card and lyrics mode show the same
+        // colours in the same places.
+        let t = Date().timeIntervalSinceReferenceDate
         ZStack {
-            LinearGradient(
-                colors: single.map { color in
-                    [
-                        Color(color.darkened(by: 0.18)),
-                        Color(color.darkened(by: 0.32)),
-                        Color(color.darkened(by: 0.50))
-                    ]
-                } ?? [
-                    Color(base.darkened(by: 0.08)),
-                    Color(base),
-                    Color(base.darkened(by: 0.45))
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            if palette.isEmpty, let fallback = player.backgroundImage {
-                Image(uiImage: fallback)
-                    .resizable()
-                    .scaledToFill()
-                    .scaleEffect(1.5)
-                    .blur(radius: 60)
-                    .saturation(1.25)
-                    .brightness(-0.08)
-            } else {
-                GeometryReader { geo in
-                    ZStack {
-                        ForEach(Array(pools.enumerated()), id: \.offset) { _, pool in
-                            if pool.index < palette.count {
-                                let diameter = geo.size.width * pool.size
-                                Circle()
-                                    .fill(RadialGradient(
-                                        stops: [
-                                            .init(color: Color(palette[pool.index].backgroundPoolColor()).opacity(0.9), location: 0),
-                                            .init(color: Color(palette[pool.index].backgroundPoolColor()).opacity(0.5), location: 0.55),
-                                            .init(color: Color(palette[pool.index].backgroundPoolColor()).opacity(0), location: 1)
-                                        ],
-                                        center: .center,
-                                        startRadius: 0,
-                                        endRadius: diameter / 2))
-                                    .frame(width: diameter, height: diameter)
-                                    .scaleEffect(x: 1.45, y: 0.85)
-                                    .position(x: pool.x * geo.size.width,
-                                              y: pool.y * geo.size.height)
+            ZStack {
+                LinearGradient(
+                    colors: single.map { color in
+                        [
+                            Color(color.darkened(by: 0.18)),
+                            Color(color.darkened(by: 0.32)),
+                            Color(color.darkened(by: 0.50))
+                        ]
+                    } ?? [
+                        Color(base.darkened(by: 0.08)),
+                        Color(base),
+                        Color(base.darkened(by: 0.45))
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                if palette.isEmpty, let fallback = player.backgroundImage {
+                    Image(uiImage: fallback)
+                        .resizable()
+                        .scaledToFill()
+                        .scaleEffect(1.5)
+                        .blur(radius: 60)
+                        .saturation(1.25)
+                        .brightness(-0.08)
+                } else {
+                    GeometryReader { geo in
+                        ZStack {
+                            ForEach(Array(pools.enumerated()), id: \.offset) { _, pool in
+                                if pool.index < palette.count {
+                                    poolView(pool, palette: palette,
+                                             in: geo.size, at: t)
+                                }
                             }
                         }
                     }
+                    .scaleEffect(1.0 + player.clock.audioLevel * 0.05)
                 }
+                LinearGradient(
+                    colors: single == nil ? [
+                        Color.black.opacity(0.10),
+                        Color.black.opacity(0.18),
+                        Color.black.opacity(0.36)
+                    ] : [
+                        Color.black.opacity(0.06),
+                        Color.black.opacity(0.10),
+                        Color.black.opacity(0.18)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
             }
-            LinearGradient(
-                colors: single == nil ? [
-                    Color.black.opacity(0.10),
-                    Color.black.opacity(0.18),
-                    Color.black.opacity(0.36)
-                ] : [
-                    Color.black.opacity(0.06),
-                    Color.black.opacity(0.10),
-                    Color.black.opacity(0.18)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
+            .brightness(bgBrightnessLyrics)
+            .saturation(bgSaturation)
             Color.black.opacity(single == nil ? 0.24 : 0.10)
             LyricCardView(texts: texts, title: title,
                           artist: artist, artwork: artwork)
@@ -6313,6 +6332,49 @@ private struct LyricCardExportView: View {
                 .shadow(color: .black.opacity(0.35), radius: 24, y: 10)
         }
         .clipped()
+    }
+
+    private func poolView(_ pool: Pool, palette: [UIColor],
+                          in size: CGSize, at t: Double) -> some View {
+        let twoPi = 2.0 * Double.pi
+        let drift: Double = twoPi * t / pool.period + pool.phase
+        let centerX: CGFloat = (pool.x + pool.orbitX * CGFloat(sin(drift))) * size.width
+        let centerY: CGFloat = (pool.y + pool.orbitY * CGFloat(cos(drift * 0.83))) * size.height
+        let breath: Double = 1.0 + 0.10 * sin(twoPi * t / (pool.period * 0.6) + pool.phase)
+        let turn: Double = pool.angle + 24.0 * sin(twoPi * t / (pool.period * 1.4) + pool.phase)
+        let color = Color(palette[pool.index].backgroundPoolColor())
+        let diameter: CGFloat = size.width * pool.size * CGFloat(breath)
+        let offset2X: CGFloat = diameter * 0.30 * CGFloat(sin(twoPi * t / (pool.period * 0.47) + pool.phase * 2.1))
+        let offset2Y: CGFloat = diameter * 0.22 * CGFloat(cos(twoPi * t / (pool.period * 0.53) + pool.phase))
+        let offset3X: CGFloat = diameter * 0.36 * CGFloat(cos(twoPi * t / (pool.period * 0.71) + pool.phase * 3.7))
+        let offset3Y: CGFloat = diameter * 0.26 * CGFloat(sin(twoPi * t / (pool.period * 0.41) + pool.phase * 1.3))
+        return ZStack {
+            blob(color: color, diameter: diameter, alpha: 0.9)
+            blob(color: color, diameter: diameter * 0.78, alpha: 0.75)
+                .offset(x: offset2X, y: offset2Y)
+            blob(color: color, diameter: diameter * 0.62, alpha: 0.7)
+                .offset(x: offset3X, y: offset3Y)
+        }
+        .scaleEffect(x: 1.45, y: 0.85)
+        .rotationEffect(.degrees(turn))
+        .position(x: centerX, y: centerY)
+    }
+
+    private func blob(color: Color, diameter: CGFloat, alpha: Double) -> some View {
+        Circle()
+            .fill(
+                RadialGradient(
+                    stops: [
+                        .init(color: color.opacity(alpha), location: 0),
+                        .init(color: color.opacity(alpha * 0.55), location: 0.55),
+                        .init(color: color.opacity(0), location: 1)
+                    ],
+                    center: .center,
+                    startRadius: 0,
+                    endRadius: diameter / 2
+                )
+            )
+            .frame(width: diameter, height: diameter)
     }
 }
 

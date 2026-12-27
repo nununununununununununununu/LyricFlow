@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.30.5
+
+- 歌詞カードの背景色を歌詞モードで使っている背景色とまったく同じにした。今までは色の並びを近似して描いていたので、明るさと彩度の設定が効かず、色の位置も歌詞モードとずれていた。今は歌詞モードと同じ色・同じ位置・同じ明るさと彩度で描き、プレビューのシートの背景も歌詞モードの背景そのものになった。カードの透け感、選択画面の大きさ、保存・共有の流れは変えていない。
+
+- The lyric card background is now exactly the background colour lyrics mode uses. It used to be drawn as an approximation, so the brightness and saturation settings did not apply and the colours sat in different places from lyrics mode. The same colours now stand in the same places at the same brightness and saturation, and the preview sheet sits on the lyrics-mode background itself. The card's translucency, the selection sheet's size, and the save and share flow are unchanged.
+
 ## v17.30.4
 
 - 歌詞の長押し選択シートの表示を大きくした。選択する歌詞行の文字を18ptから28ptにし、カードの余白と行間も広げたので、選択画面では4行と少しだけが見えて、続きはスクロールで見る形になった。選択の仕組み、最大12行、文字数表示、下のボタン、プレビュー・保存・共有の流れは変えていない。
