@@ -4290,6 +4290,7 @@ struct LocalLyricsSetupView: View {
                     }
                     ForEach($rows) { $row in
                         VStack(alignment: .leading, spacing: 8) {
+                        insertRowButton(before: row.id)
                         HStack(spacing: 10) {
                             Button {
                                 stamp(row.id)
@@ -4363,8 +4364,8 @@ struct LocalLyricsSetupView: View {
                     Text("行と開始時刻")
                 } footer: {
                     Text(untimedCount > 0
-                         ? "時刻が付いていない行が\(untimedCount)行あります。時刻の付いた行だけが保存されます。行はスワイプで削除できます。"
-                         : "行はスワイプで削除できます。時刻の右のボタンで0.1秒ずつ調整できます。パート分けでは各行を左・右に分けられます。「自動」の行は通常の左側に表示されます。")
+                         ? "時刻が付いていない行が\(untimedCount)行あります。時刻の付いた行だけが保存されます。行と行の間の「＋」で新しい行を間に入れられます。行はスワイプで削除できます。"
+                         : "行と行の間の「＋」で新しい行を間に入れられます。貼り付けや時刻付けの後でも、保存して開き直した後でも追加できます。行はスワイプで削除できます。時刻の右のボタンで0.1秒ずつ調整できます。パート分けでは各行を左・右に分けられます。「自動」の行は通常の左側に表示されます。")
                 }
                 if store.hasHandmadeSet(videoId: track.videoId) {
                     Section {
@@ -4400,6 +4401,43 @@ struct LocalLyricsSetupView: View {
                 Button("キャンセル", role: .cancel) {}
             }
         }
+    }
+
+    /// The slim + row above a line, inserting a
+    /// new untimed line there. Lines can be added
+    /// between existing ones at any point --
+    /// after pasting, after stamping, and after
+    /// saving and reopening -- without touching
+    /// the lines, times or phrase stamps around
+    /// them; the end of the list keeps its own
+    /// add button below.
+    @ViewBuilder
+    private func insertRowButton(before id: UUID) -> some View {
+        HStack(spacing: 10) {
+            Rectangle()
+                .fill(Color.secondary.opacity(0.25))
+                .frame(height: 0.5)
+            Button {
+                insertRow(before: id)
+            } label: {
+                Image(systemName: "plus.circle.fill")
+                    .font(.title3)
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(Color.accentColor)
+            .accessibilityLabel("ここに行を追加する")
+            Rectangle()
+                .fill(Color.secondary.opacity(0.25))
+                .frame(height: 0.5)
+        }
+        .padding(.vertical, 1)
+    }
+
+    private func insertRow(before id: UUID) {
+        guard let index = rows.firstIndex(
+            where: { $0.id == id }) else { return }
+        rows.insert(Row(text: "", start: nil, partSide: nil),
+                    at: index)
     }
 
     private var hasUnstampedPhrase: Bool {

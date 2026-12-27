@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.32.1
+
+- ローカル曲の手動同期歌詞で、歌詞を貼り付けて時刻を付けた後でも行を追加できるようにした。今までは行の追加は一覧の最後だけだった。今は行と行の間の「＋」で新しい行を間に入れられ、最後への追加も今までどおりできる。保存して開き直した後でも追加でき、既存の行・時刻・文節の時刻・間奏・パート分け・作成者名はそのまま残る。追加した行は時刻未設定で入り、文字を入れて時刻と文節の時刻を付けてから保存する。保存の仕方は今までどおりで、時刻の付いた行だけが保存される。
+
+- Hand-timed lyrics for local tracks can gain more lines after pasting and stamping. Adding used to be possible only at the end of the list; now the "+" between rows inserts a new line there, and adding at the end works as before. It also works after saving and reopening, with existing lines, times, phrase timings, interludes, part splits and the creator name kept as they are. An added line starts untimed; type its words, stamp its time and phrase times, then save. Saving is unchanged: only timed lines are saved.
+
 ## v17.32.0
 
 - ローカル曲の手動同期歌詞で、文節ごとの時刻を付けられるようにした。各行の「文節の時刻を設定」を開くと、行が文節に分かれて表示される。分かれ方は「/」を入れて直せて、再生しながら文節の歌い始める瞬間に時刻をタップすると、その文節からカラオケハイライトが進む。「次の文節に今の時刻を付ける」でも順番に付けられて、付け直しと削除もできる。時刻を付けていない文節は前後の時刻から自動で割り振られ、文節の時刻を付けていない行は今までどおり行の時間を均等に分けて光る。文節の時刻は歌詞と一緒に保存され、バックアップにも含まれる。行の文字を直すと文節は分かれ直し、変わっていない文節の時刻は引き継がれる。改行、パート分け、間奏、同期歌詞の動きと配置、プレイヤーの配置は変えていない。
