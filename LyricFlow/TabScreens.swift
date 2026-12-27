@@ -3,6 +3,7 @@ import UIKit
 import CoreImage
 import AVFoundation
 import UniformTypeIdentifiers
+import PhotosUI
 
 // MARK: - Home tab
 
@@ -801,7 +802,6 @@ struct LibraryView: View {
     @AppStorage(AppSettings.accentKey) private var accentName: String = "red"
     @State private var showSettings = false
     @State private var showCreatePlaylist = false
-    @State private var newPlaylistName = ""
     @State private var playlistSort = 0 // 0 = recent, 1 = name
     // Grid navigation is state-driven with ONE
     // destination per type: a grid full of live
@@ -841,7 +841,6 @@ struct LibraryView: View {
                 Spacer()
                 HStack(spacing: 0) {
                     Button {
-                        newPlaylistName = ""
                         showCreatePlaylist = true
                     } label: {
                         Image(systemName: "text.badge.plus")
@@ -979,7 +978,8 @@ struct LibraryView: View {
                                 openPlaylistSource = .user(playlist.id)
                             } label: {
                                 playlistCard(name: playlist.name, count: playlist.tracks.count) {
-                                    UserPlaylistArtworkView(track: playlist.tracks.first)
+                                    UserPlaylistArtworkView(track: playlist.tracks.first,
+                                                       coverImageData: playlist.coverImageData)
                                 }
                             }
                             .buttonStyle(.plain)
@@ -1052,13 +1052,11 @@ struct LibraryView: View {
         .navigationDestination(isPresented: $showSettings) {
             SettingsView()
         }
-        .alert("新規プレイリスト", isPresented: $showCreatePlaylist) {
-            TextField("プレイリスト名", text: $newPlaylistName)
-            Button("作成") {
-                let name = newPlaylistName.trimmingCharacters(in: .whitespaces)
-                library.createPlaylist(name: name.isEmpty ? "プレイリスト" : name)
+        .sheet(isPresented: $showCreatePlaylist) {
+            NewPlaylistSheet { name, coverImageData in
+                library.createPlaylist(name: name,
+                                       coverImageData: coverImageData)
             }
-            Button("キャンセル", role: .cancel) {}
         }
     }
 
@@ -2478,15 +2476,228 @@ struct FavouritesArtworkView: View {
     }
 }
 
-/// A user playlist's artwork: its first track's jacket,
-/// or a plain note placeholder while it is empty.
+/// The new-playlist sheet: a cover photo square, a
+/// centred title field and cancel / create circles,
+/// in the form the system music app uses. Creation
+/// needs a title; the check circle stays grey and
+/// disabled until one is typed.
+struct NewPlaylistSheet: View {
+    var onCreate: (String, Data?) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var title = ""
+    @State private var coverImageData: Data?
+    @State private var coverImage: UIImage?
+    @State private var showPhotoPicker = false
+    @State private var pickerItem: PhotosPickerItem?
+    @State private var errorMessage: String?
+    @FocusState private var titleFocused: Bool
+
+    private var trimmedTitle: String {
+        title.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var canCreate: Bool { !trimmedTitle.isEmpty }
+
+    var body: some View {
+        GeometryReader { geo in
+            ScrollView {
+                VStack(spacing: 0) {
+                    topRow
+                    Spacer(minLength: 24)
+                        .frame(maxHeight: 56)
+                    coverSquare(width: geo.size.width)
+                    Spacer(minLength: 28)
+                        .frame(maxHeight: 96)
+                    titleField
+                    Spacer(minLength: 24)
+                }
+                .frame(minHeight: geo.size.height)
+            }
+            .scrollDismissesKeyboard(.interactively)
+        }
+        .background(Color(.systemBackground))
+        .presentationDetents([.large])
+        .presentationDragIndicator(.hidden)
+        .presentationCornerRadius(32)
+        .photosPicker(isPresented: $showPhotoPicker,
+                      selection: $pickerItem,
+                      matching: .images)
+        .onChange(of: pickerItem) { _, item in
+            guard let item else { return }
+            Task {
+                let data = try? await item.loadTransferable(type: Data.self)
+                await MainActor.run {
+                    pickerItem = nil
+                    if let data,
+                       let image = UIImage(data: data),
+                       let jpeg = Self.coverJPEG(image),
+                       let cropped = UIImage(data: jpeg) {
+                        coverImageData = jpeg
+                        coverImage = cropped
+                    } else {
+                        errorMessage = "写真を設定できませんでした。もう一度お試しください。"
+                    }
+                    focusTitle()
+                }
+            }
+        }
+        .alert("カバー写真", isPresented: Binding(
+            get: { errorMessage != nil },
+            set: { if !$0 { errorMessage = nil } })) {
+            Button("OK", role: .cancel) { errorMessage = nil }
+        } message: {
+            Text(errorMessage ?? "")
+        }
+        .onAppear { focusTitle() }
+    }
+
+    private var topRow: some View {
+        ZStack {
+            Text("新規プレイリスト")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(.primary)
+            HStack {
+                Button {
+                    dismiss()
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(.primary)
+                        .frame(width: 44, height: 44)
+                        .background(Color(.systemBackground), in: Circle())
+                        .overlay(Circle().stroke(
+                            Color.primary.opacity(0.12), lineWidth: 1))
+                }
+                .accessibilityLabel("閉じる")
+                Spacer()
+                Button {
+                    create()
+                } label: {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 19, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 44, height: 44)
+                        .background(canCreate
+                                    ? Color(red: 0.98, green: 0.18, blue: 0.28)
+                                    : Color(.systemGray4),
+                                    in: Circle())
+                }
+                .disabled(!canCreate)
+                .accessibilityLabel("作成")
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 12)
+    }
+
+    private func coverSquare(width: CGFloat) -> some View {
+        let side = min(180, max(140, width * 0.46))
+        return Button {
+            titleFocused = false
+            showPhotoPicker = true
+        } label: {
+            ZStack {
+                RoundedRectangle(cornerRadius: 10)
+                    .fill(Color(.secondarySystemBackground))
+                if let coverImage {
+                    Image(uiImage: coverImage)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: side, height: side)
+                        .clipped()
+                } else {
+                    Circle()
+                        .fill(Color(red: 0.98, green: 0.18, blue: 0.28))
+                        .frame(width: 64, height: 64)
+                        .overlay {
+                            Image(systemName: "photo")
+                                .font(.system(size: 26, weight: .medium))
+                                .foregroundStyle(.white)
+                        }
+                }
+            }
+            .frame(width: side, height: side)
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(
+                Color.primary.opacity(0.06), lineWidth: 1))
+            .contentShape(RoundedRectangle(cornerRadius: 10))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(coverImage == nil
+                            ? "カバー写真を選ぶ"
+                            : "カバー写真を変更する")
+    }
+
+    private var titleField: some View {
+        VStack(spacing: 12) {
+            TextField("", text: $title,
+                      prompt: Text("リストタイトル")
+                        .font(.system(size: 24))
+                        .foregroundColor(Color.secondary.opacity(0.55)))
+                .font(.system(size: 24))
+                .foregroundStyle(.primary)
+                .multilineTextAlignment(.center)
+                .focused($titleFocused)
+                .submitLabel(.done)
+                .onSubmit { create() }
+                .padding(.horizontal, 32)
+            Divider()
+                .padding(.horizontal, 16)
+        }
+    }
+
+    private func focusTitle() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+            titleFocused = true
+        }
+    }
+
+    private func create() {
+        guard canCreate else { return }
+        onCreate(trimmedTitle, coverImageData)
+        dismiss()
+    }
+
+    /// The picked photo as a square JPEG no larger
+    /// than a playlist cover needs, centre cropped
+    /// the way covers are shown.
+    private static func coverJPEG(_ image: UIImage) -> Data? {
+        let side = min(image.size.width, image.size.height)
+        guard side > 0 else { return nil }
+        let target = min(side, 1200)
+        let scale = target / side
+        let size = CGSize(width: image.size.width * scale,
+                          height: image.size.height * scale)
+        let renderer = UIGraphicsImageRenderer(
+            size: CGSize(width: target, height: target))
+        let cropped = renderer.image { _ in
+            image.draw(in: CGRect(
+                x: (target - size.width) / 2,
+                y: (target - size.height) / 2,
+                width: size.width, height: size.height))
+        }
+        return cropped.jpegData(compressionQuality: 0.88)
+    }
+}
+
+/// A user playlist's artwork: its chosen cover photo
+/// when it has one, otherwise its first track's
+/// jacket, or a plain note placeholder while it is
+/// empty.
 struct UserPlaylistArtworkView: View {
     var track: Track?
+    var coverImageData: Data? = nil
 
     var body: some View {
         ZStack {
             Color(.secondarySystemBackground)
-            if let track {
+            if let coverImageData,
+               let coverImage = UIImage(data: coverImageData) {
+                Image(uiImage: coverImage)
+                    .resizable()
+                    .scaledToFill()
+            } else if let track {
                 TrackArtworkImage(track: track) {
                     Color.clear
                 }
@@ -2521,6 +2732,7 @@ private struct PlaylistAlbumStylePage<Artwork: View, ToolbarMenu: View, RowMenu:
     var subtitle: String
     var meta: String
     var artworkURL: URL?
+    var coverImageData: Data?
     var tracks: [Track]
     var statusText: String?
     var showsProgress: Bool
@@ -2541,6 +2753,7 @@ private struct PlaylistAlbumStylePage<Artwork: View, ToolbarMenu: View, RowMenu:
          subtitle: String,
          meta: String,
          artworkURL: URL?,
+         coverImageData: Data? = nil,
          fixedTint: UIColor? = nil,
          fixedIsLight: Bool = false,
          tracks: [Track],
@@ -2555,6 +2768,7 @@ private struct PlaylistAlbumStylePage<Artwork: View, ToolbarMenu: View, RowMenu:
         self.subtitle = subtitle
         self.meta = meta
         self.artworkURL = artworkURL
+        self.coverImageData = coverImageData
         self.tracks = tracks
         self.statusText = statusText
         self.showsProgress = showsProgress
@@ -2686,8 +2900,16 @@ private struct PlaylistAlbumStylePage<Artwork: View, ToolbarMenu: View, RowMenu:
             }
         }
         .floatingChromeInset(player: player)
+        .task(id: coverImageData) {
+            if let coverImageData,
+               let coverImage = UIImage(data: coverImageData) {
+                applyTint(from: coverImage)
+            } else if let artworkURL {
+                await loadTint(from: artworkURL)
+            }
+        }
         .task(id: artworkURL) {
-            if let artworkURL {
+            if coverImageData == nil, let artworkURL {
                 await loadTint(from: artworkURL)
             }
         }
@@ -2971,8 +3193,12 @@ private struct PlaylistAlbumStylePage<Artwork: View, ToolbarMenu: View, RowMenu:
         } else {
             image = nil
         }
-        guard let image,
-              let raw = ArtistPageView.rawAverageColor(of: image) else { return }
+        guard let image else { return }
+        applyTint(from: image)
+    }
+
+    private func applyTint(from image: UIImage) {
+        guard let raw = ArtistPageView.rawAverageColor(of: image) else { return }
         var h: CGFloat = 0, sat: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
         let light = raw.getHue(&h, saturation: &sat, brightness: &b, alpha: &a) && b > 0.74
         let target: UIColor
@@ -3093,6 +3319,7 @@ struct LocalPlaylistPageView: View {
             subtitle: "",
             meta: tracks.isEmpty ? "" : "\(tracks.count)曲",
             artworkURL: source == .favorites ? nil : tracks.first?.thumbnailURL,
+            coverImageData: userPlaylist?.coverImageData,
             fixedTint: source == .favorites
                 ? UIColor(red: 1, green: 0.92, blue: 0.93, alpha: 1)
                 : nil,
@@ -3137,7 +3364,12 @@ struct LocalPlaylistPageView: View {
         case .user, .monthlyReplay:
             ZStack {
                 Color.secondary.opacity(0.15)
-                if let track = tracks.first {
+                if let coverImageData = userPlaylist?.coverImageData,
+                   let coverImage = UIImage(data: coverImageData) {
+                    Image(uiImage: coverImage)
+                        .resizable()
+                        .scaledToFill()
+                } else if let track = tracks.first {
                     TrackArtworkImage(track: track) {
                         Color.clear
                     }
@@ -3209,7 +3441,8 @@ struct LibraryPlaylistListView: View {
                     LocalPlaylistPageView(source: .user(playlist.id))
                 } label: {
                     HStack(spacing: 12) {
-                        UserPlaylistArtworkView(track: playlist.tracks.first)
+                        UserPlaylistArtworkView(track: playlist.tracks.first,
+                                                coverImageData: playlist.coverImageData)
                             .frame(width: 52, height: 52)
                             .clipShape(RoundedRectangle(cornerRadius: 8))
                         VStack(alignment: .leading, spacing: 2) {

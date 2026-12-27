@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.31.0
+
+- プレイリストの作成画面を、Apple Musicの新規プレイリスト画面の形にした。ライブラリとプレイヤーのどちらから作っても同じシートが開き、上に閉じるボタンと「新規プレイリスト」と作成のチェック、真ん中にカバー写真の正方形、下に中央寄せの「リストタイトル」入力欄が出る。タイトルが空の間はチェックが灰色で押せず、入力すると赤くなって作成できる。カバーの正方形をタップするとカメラロールから写真を選べて、正方形に切り取って保存され、もう一度タップすれば変更できる。選んだカバーはライブラリのカード、プレイリスト一覧、プレイリストページの見出しに表示され、ページの背景色もカバーの色に合わせる。カバーを選ばなければ今まで通り1曲目のジャケ写、空なら音符の表示になる。カバーはプレイリストの記録と一緒に保存され、バックアップにも含まれ、プレイリストを削除すると一緒に消える。以前のバージョンで作ったプレイリストもそのまま読み込める。並び替え、削除、曲の追加と削除、プレイヤーの配置は変えていない。
+
+- Playlist creation now uses a sheet in the form of Apple Music's new-playlist screen, shared by the library and the player. It has a close button, the 「新規プレイリスト」 title and a create check along the top, a cover-photo square in the centre, and a centred 「リストタイトル」 field below. The check stays grey and disabled while the title is empty and turns red once a title is typed. Tapping the cover square picks a photo from the camera roll, stored centre-cropped to a square; tapping again changes it. The chosen cover shows on the library card, in the playlist list and in the playlist page header, and the page background tint follows the cover colour. Without a cover, the first track's jacket — or the note placeholder while empty — shows exactly as before. The cover is stored with the playlist record, included in backups, and deleted with the playlist; playlists saved by older versions still load. Sorting, deletion, adding and removing tracks, and the player layout are unchanged.
+
 ## v17.30.10
 
 - 同期歌詞のスクロールを軽くした。見た目と動きは変えていない。今までは行が変わるたびに、歌詞の流れ全体・パートの左右・各行の折り返しを、行の数だけ何度も計算し直していたため、スクロールが始まる最初のフレームに処理が集中していた。今は曲全体の情報を行ごとに計算し直さず一度だけ用意して全行で使い回し、折り返し結果も入力が同じ間は再利用する。見えていない行のハイライト描画も止め、背景は再生時刻の更新では再描画されず、音量のパルスだけが小さな部分で更新される。スクロールの速さと曲線、行の間隔、ぼかし・濃さ・大きさ、ハイライトの浮きと太さ、間奏ドット、背景の見た目と動きは変えていない。

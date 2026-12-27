@@ -166,8 +166,7 @@ struct PlayerView: View {
     @State private var showShareSheet = false
     @State private var showCredits = false
     @State private var shareLyricsRequest = 0
-    @State private var showCreatePlaylistAlert = false
-    @State private var newPlaylistName = ""
+    @State private var showCreatePlaylist = false
     @ObservedObject private var lyricsPrefs = LyricsPrefsStore.shared
     /// The drag-to-dismiss offset, owned by the overlay
     /// shell (see FullPlayerOverlay in ContentView): this
@@ -529,17 +528,14 @@ struct PlayerView: View {
         } message: {
             Text("Singは開発中のベータ機能です。曲によってはボーカルが残ったり、音質が変わったり、簡易モードになったりすることがあります。最初に使うときはモデルのダウンロードとボーカルの分離に少し時間がかかります。")
         }
-        .alert("新規プレイリスト", isPresented: $showCreatePlaylistAlert) {
-            TextField("プレイリスト名", text: $newPlaylistName)
-            Button("作成") {
+        .sheet(isPresented: $showCreatePlaylist) {
+            NewPlaylistSheet { name, coverImageData in
                 if let track = player.currentTrack {
-                    let name = newPlaylistName.trimmingCharacters(in: .whitespaces)
-                    let playlist = library.createPlaylist(name: name.isEmpty ? "プレイリスト" : name)
+                    let playlist = library.createPlaylist(
+                        name: name, coverImageData: coverImageData)
                     library.addToPlaylist(track, playlistId: playlist.id)
                 }
-                newPlaylistName = ""
             }
-            Button("キャンセル", role: .cancel) { newPlaylistName = "" }
         }
         .sheet(isPresented: $showShareSheet) {
             if let track = player.currentTrack {
@@ -1443,7 +1439,7 @@ struct PlayerView: View {
                 library.addToPlaylist(track, playlistId: playlist.id)
             },
             onShare: { showShareSheet = true },
-            onCreatePlaylist: { showCreatePlaylistAlert = true },
+            onCreatePlaylist: { showCreatePlaylist = true },
             onPin: { library.togglePinned(track) },
             onStation: { player.createStation(track, library: library) },
             onCredits: { showCredits = true },

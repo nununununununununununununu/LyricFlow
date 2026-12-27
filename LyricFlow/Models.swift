@@ -488,12 +488,16 @@ struct FavoriteArtist: Codable, Equatable {
 }
 
 /// A user-created playlist (the library header's create
-/// button): a name and its tracks, stored
-/// with the rest of the library.
+/// button): a name, its tracks and an optional cover
+/// photo, stored with the rest of the library. The
+/// cover is optional so playlists saved before covers
+/// existed still decode; it travels with the playlist
+/// record in the library file and in backups.
 struct UserPlaylist: Codable, Identifiable, Equatable {
     let id: String
     var name: String
     var tracks: [Track]
+    var coverImageData: Data? = nil
 }
 
 /// One entry in the listening log behind the
@@ -958,8 +962,11 @@ final class LibraryStore: ObservableObject {
     // MARK: User playlists
 
     @discardableResult
-    func createPlaylist(name: String) -> UserPlaylist {
-        let playlist = UserPlaylist(id: UUID().uuidString, name: name, tracks: [])
+    func createPlaylist(name: String,
+                        coverImageData: Data? = nil) -> UserPlaylist {
+        let playlist = UserPlaylist(id: UUID().uuidString, name: name,
+                                    tracks: [],
+                                    coverImageData: coverImageData)
         userPlaylists.insert(playlist, at: 0)
         save()
         return playlist
