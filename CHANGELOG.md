@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.4
+
+- カラオケハイライトで歌い終わった文字が太くなる膨らみを弱めた。太め固定の土台では、非ラテン文字の加算が+0.08から+0.04、英字が+0.02から+0.01になった。iOS設定のアクセシビリティ「文字を太くする」がオンのときも加算は+0.02以下に収まる。歌い終わった部分が少し太く見える差は残し、浮きやスクロール、折り返しは変えていない。
+
+- The weight swell on sung glyphs under the karaoke highlight is weaker. On the fixed thick base the extra drops from +0.08 to +0.04 for non-Latin glyphs and from +0.02 to +0.01 for Latin glyphs. With the iOS Accessibility Bold Text setting on, the extra stays at +0.02 or less. Sung text still reads a little heavier than the rest, and lift, scrolling and wrapping are unchanged.
+
 ## v17.33.3
 
 - 同期歌詞で前後の行のタイミングが少しだけ被っているとき、ハイライトが両方の行で同時に進まないようにした。前の行の歌い終わりが次の行の開始を1秒以内だけ過ぎている場合はタイミングの誤差として扱い、前の行のハイライトは次の行が始まるまでに完了する。1秒を超える被りはデュエットやコーラスとして今までどおり両方進み、背景ボーカルの行やパートの違う行同士の被りも長さにかかわらず今までどおり。取得した音節タイミング、編集した歌詞、手作りの文節タイミングのすべてに効き、保存されたタイミング自体は変えていない。スクロールや浮き、間奏ドットは今までどおり。

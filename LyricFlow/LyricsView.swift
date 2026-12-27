@@ -5383,7 +5383,7 @@ private struct ActiveSweepLine: View {
         /// it never lays out or rasterises text.
         var image: CGImage? = nil
         /// The same glyph rendered a little heavier
-        /// (weight +0.02 for Latin glyphs, +0.18 for
+        /// (weight +0.01 for Latin glyphs, +0.04 for
         /// the rest, combined weight capped), for the bright
         /// layer the highlight reveals. Same origin
         /// and image size, so nothing shifts when
@@ -5459,29 +5459,24 @@ private struct ActiveSweepLine: View {
                 // little heavier than its own weight, so
                 // the stretch the highlight has passed
                 // reads a little bolder as it lifts, and
-                // the rest is untouched. Latin glyphs
-                // already sit one weight step above the
-                // base and their font interpolates the
-                // weight axis continuously, so a small
-                // extra step (+0.02) is enough. The
-                // fallback faces behind dense glyphs
-                // change in coarser steps, where a step
-                // of that size can land on nearly the
-                // same face, so the rest take +0.18.
-                // The combined sung weight is capped at
-                // the level the standard semibold base
-                // reached (semibold + 0.18, and bold +
-                // 0.02 for Latin runs, which already sit
-                // one step up), so a heavier base does
+                // the rest is untouched. The extra is
+                // kept weak on the thick standard base:
+                // +0.01 for Latin glyphs, whose font
+                // interpolates the weight axis
+                // continuously, and +0.04 for the rest,
+                // whose fallback faces change in
+                // coarser steps. The combined sung
+                // weight is capped (bold + 0.01 for
+                // Latin runs, bold + 0.04 for the rest),
+                // so the heavier Bold Text base does
                 // not stack the full extra on top; a
                 // small minimum step keeps the sung
-                // stretch visibly heavier than the rest.
-                let sungCap = isLatin
-                    ? UIFont.Weight.bold.rawValue + 0.02
-                    : UIFont.Weight.semibold.rawValue + 0.18
+                // stretch perceptibly heavier.
+                let sungCap = UIFont.Weight.bold.rawValue
+                    + (isLatin ? 0.01 : 0.04)
                 let sungWeight = min(
-                    weight.rawValue + (isLatin ? 0.02 : 0.18),
-                    max(sungCap, weight.rawValue + 0.04))
+                    weight.rawValue + (isLatin ? 0.01 : 0.04),
+                    max(sungCap, weight.rawValue + 0.02))
                 let sungFont = hasSyllableTiming
                     ? UIFont.systemFont(
                         ofSize: size,
