@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.9
+
+- ハイライト行全体の大きさは1.05倍のままで、非アクティブの歌詞を少し大きくした。ハイライト行の次に来る行は0.995倍、その次は0.98倍、さらに次は0.965倍で、離れた行の下限も0.96倍になった。距離ごとの差、不透明度、ぼかし、文字の太さの膨らみ、浮き、スクロールは今までどおり。
+
+- The highlighted line stays at 1.05 scale, and inactive lines are a little larger: 0.995 for the next line, 0.98 and 0.965 for the ones after, with the floor for distant lines at 0.96. The step between distances, opacity, blur, sung-weight swell, lift and scrolling behave as before.
+
 ## v17.33.8
 
 - ハイライト行全体が大きくなる倍率を1.05倍から1.03倍に下げた。未唱行の縮小率、文字の太さの膨らみ、浮き、スクロールは今までどおり。

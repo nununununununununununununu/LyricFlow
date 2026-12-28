@@ -543,7 +543,7 @@ private func lyricUIFont(fontSize: Double, weightName: String) -> UIFont {
 /// display width divided by it: a row folded to the
 /// full unscaled width grows past the display area
 /// the moment it becomes the current line.
-private let lyricLitScale: CGFloat = 1.03
+private let lyricLitScale: CGFloat = 1.05
 
 /// Plain TextKit wrapping of a string at a fixed width —
 /// the fallback fold, used for lines with no syllable data
@@ -4191,7 +4191,7 @@ struct SyncedLyricsScroller: View, Equatable {
             : (alignment == .trailing ? .trailing : .leading)
         let baseOpacity: Double = (isCurrent ? 1.0 : max(0.37 - Double(appearanceDistance - 1) * 0.03, 0.2))
             * (attachedHost != nil ? 0.55 : (line.isBackground ? 0.72 : 1.0))
-        let scale: CGFloat = (lit ? lyricLitScale : max(1.0 - CGFloat(appearanceDistance) * 0.015, 0.95))
+        let scale: CGFloat = (lit ? lyricLitScale : max(1.01 - CGFloat(appearanceDistance) * 0.015, 0.96))
             * (attachedHost != nil ? 0.62 : (line.isBackground ? 0.85 : 1.0))
         // The highlight FADES out instead of snapping
         // off: the
