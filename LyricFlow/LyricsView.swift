@@ -4379,9 +4379,9 @@ private struct CascadeTravelEffect: GeometryEffect {
         // at ten rows down; the focus and everything
         // above it travel the plain 0.66s at once.
         // The curve's per-row step widens with
-        // distance -- about 0.06s between the focus
-        // and the row below it, about 0.08s between
-        // the fifth and sixth rows down, about 0.10s
+        // distance -- about 0.047s between the focus
+        // and the row below it, about 0.067s between
+        // the fifth and sixth rows down, about 0.083s
         // between the ninth and tenth -- so the lower
         // rows never bunch up and start together.
         let steps = Double(min(max(distance, 0), 10))
@@ -4398,17 +4398,17 @@ private struct CascadeTravelEffect: GeometryEffect {
 
 /// How long a row below the focus waits before it
 /// starts travelling, by its distance in rows. The
-/// delay grows on a widening curve -- 0.055 * n +
-/// 0.0025 * n * n -- so each further row adds more
-/// delay than the one before it: about 0.06s one
-/// row down, 0.12s two rows down, 0.34s five rows
-/// down and 0.80s ten rows down, with the step
+/// delay grows on a widening curve -- 0.045 * n +
+/// 0.002 * n * n -- so each further row adds more
+/// delay than the one before it: about 0.047s one
+/// row down, 0.098s two rows down, 0.275s five rows
+/// down and 0.65s ten rows down, with the step
 /// between neighbouring rows growing from about
-/// 0.06s near the focus to about 0.10s at the
+/// 0.047s near the focus to about 0.083s at the
 /// bottom instead of shrinking until the lowest
 /// rows start together.
 private func cascadeRowDelay(_ steps: Double) -> Double {
-    0.055 * steps + 0.0025 * steps * steps
+    0.045 * steps + 0.002 * steps * steps
 }
 
 /// How long a row below the focus takes to travel:

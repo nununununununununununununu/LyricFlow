@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.10
+
+- 歌詞のカスケードで、行ごとに動き始める間隔を狭めた。ハイライト行の1行下の遅れは0.047秒、2行下は0.098秒、5行下は0.275秒、10行下は0.65秒になった。移動にかかる時間とカーブ、スクロール、間奏ドット、歌詞の大きさ、不透明度、ぼかし、文字の太さの膨らみ、浮きは今までどおり。
+
+- The lyric cascade's per-row start interval is narrower: the row below the highlighted line now waits 0.047s, two rows down 0.098s, five rows down 0.275s and ten rows down 0.65s. Travel time and curve, scrolling, interlude dots, lyric scale, opacity, blur, sung-weight swell and lift behave as before.
+
 ## v17.33.9
 
 - ハイライト行全体の大きさは1.05倍のままで、非アクティブの歌詞を少し大きくした。ハイライト行の次に来る行は0.995倍、その次は0.98倍、さらに次は0.965倍で、離れた行の下限も0.96倍になった。距離ごとの差、不透明度、ぼかし、文字の太さの膨らみ、浮き、スクロールは今までどおり。
