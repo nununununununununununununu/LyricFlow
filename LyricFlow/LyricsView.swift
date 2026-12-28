@@ -543,7 +543,7 @@ private func lyricUIFont(fontSize: Double, weightName: String) -> UIFont {
 /// display width divided by it: a row folded to the
 /// full unscaled width grows past the display area
 /// the moment it becomes the current line.
-private let lyricLitScale: CGFloat = 1.05
+private let lyricLitScale: CGFloat = 1.03
 
 /// Plain TextKit wrapping of a string at a fixed width —
 /// the fallback fold, used for lines with no syllable data
