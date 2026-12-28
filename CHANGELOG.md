@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.7
+
+- 1行目が曲頭から数秒で始まる曲で、開始時刻より前から1行目にハイライトが付いていたのを直した。冒頭ドットが出ない短いイントロでは、開始までは1行目が未唱行と同じ灰色の待機状態になり、開始時刻でハイライトが付く。開始前にシークで戻ったときも灰色に戻る。冒頭ドットが出る曲、1行目が0秒から始まる曲、スクロールや間奏ドットは今までどおり。
+
+- The first line no longer lights up before it starts on songs where it begins a few seconds in. With a short intro and no opening dots, the first line now waits in the same grey unsung appearance as the lines below it and highlights at its start time; seeking back before the start returns it to grey. Songs with opening dots, first lines starting at zero, scrolling and interlude dots behave as before.
+
 ## v17.33.6
 
 - 歌詞カードの歌詞を大きく太くし、カードの位置を少し上げた。細くなったカード幅に合わせて折り返しも変わる。

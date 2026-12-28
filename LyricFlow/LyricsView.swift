@@ -1768,6 +1768,17 @@ struct SyncedLyricsScroller: View, Equatable {
     @ObservedObject private var manualTranslations = ManualTranslationStore.shared
 
     @State private var followPos: Int = 0
+    /// Whether playback is still before the first
+    /// lyric line's start, when that line heads the
+    /// flow with no intro dots before it. The flow
+    /// context derives the same answer from the
+    /// clock on every body pass, so the first frame
+    /// is already right; this state only exists to
+    /// re-run the body on the tick that crosses the
+    /// start (or seeks back before it), when the
+    /// follow position itself does not change.
+    /// Stored only when it flips, never per tick.
+    @State private var waitingForFirstLine = false
     /// The first follow position after the scroller
     /// appears is where the song already is, not a
     /// line change: landing there must not run the
@@ -2823,11 +2834,33 @@ struct SyncedLyricsScroller: View, Equatable {
         var text: String?
     }
 
+    /// Playback before the first line starts, with
+    /// that line heading the flow: no intro dots
+    /// precede it (a short intro, or dots hidden),
+    /// so the follow position already rests on it
+    /// even though nothing has been sung yet. The
+    /// line waits in the ordinary unsung appearance
+    /// until its start instead of lighting early.
+    /// With intro dots the dots hold the focus as
+    /// before, and a first line starting at zero
+    /// never waits.
+    private func isWaitingForFirstLine(
+        in flow: [FlowItem], at adjusted: Double
+    ) -> Bool {
+        guard let first = flow.first,
+              first.lineIndex != nil else { return false }
+        return adjusted < first.start
+    }
+
     private func makeFlowContext() -> FlowContext {
         let flow = items
-        let focusLineIndex = flow.indices.contains(followPos)
-            ? flow[followPos].lineIndex : nil
-        let focusIsCredits = flow.indices.contains(followPos)
+        let waiting = isWaitingForFirstLine(
+            in: flow, at: player.currentTime + timingOffset)
+        let focusLineIndex = waiting ? nil
+            : (flow.indices.contains(followPos)
+                ? flow[followPos].lineIndex : nil)
+        let focusIsCredits = !waiting
+            && flow.indices.contains(followPos)
             && flow[followPos].isCredits
         // The reference line for appearance distances:
         // the last line at or before the focused item.
@@ -2836,9 +2869,12 @@ struct SyncedLyricsScroller: View, Equatable {
         // the credits it is the line just before them,
         // so the lines below keep exactly the distances
         // (and therefore the blur, opacity and scale)
-        // they had while that line was active.
+        // they had while that line was active. While
+        // waiting for the first line there is no such
+        // line yet, so the reference stays before it
+        // and the first line takes the unsung distance.
         var referenceLineIndex = -1
-        if flow.indices.contains(followPos) {
+        if !waiting, flow.indices.contains(followPos) {
             for i in 0...followPos {
                 if let li = flow[i].lineIndex { referenceLineIndex = li }
             }
@@ -3390,6 +3426,8 @@ struct SyncedLyricsScroller: View, Equatable {
                         }
                 )
                 .onAppear {
+                    waitingForFirstLine = isWaitingForFirstLine(
+                        in: flow, at: player.currentTime + timingOffset)
                     overlappingIndices = overlappingLineIndices(
                         at: player.currentTime + timingOffset)
                     let ordinaryPos = focusPos(
@@ -3605,6 +3643,11 @@ struct SyncedLyricsScroller: View, Equatable {
                 // ActiveSweepLine, so nothing highlights
                 // early; the line is simply in place and
                 // lit the moment its singing starts.
+                let waiting = isWaitingForFirstLine(
+                    in: flow, at: t + timingOffset)
+                if waiting != waitingForFirstLine {
+                    waitingForFirstLine = waiting
+                }
                 let overlap = overlappingLineIndices(at: t + timingOffset)
                 if overlap != overlappingIndices {
                     overlappingIndices = overlap
