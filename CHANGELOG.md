@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.21
+
+- 歌詞カードで、歌詞の部分とジャケ写の列の境目にあった区切り線がなくなった。黒の重ねも部分ごとではなくカード全体に1枚になったので、境目に線や帯が出ず、カードが1枚の面として見える。カード全体の黒30%、余白、中央配置、文字の大きさと太さ、背景の動き、保存と共有は今までどおり。
+
+- On the lyric card, the divider line between the lyric area and the jacket row is gone. The darkening is now a single layer behind the whole card instead of one per area, so no line or band appears at the boundary and the card reads as one surface. The overall 30% black, padding, centring, text size and weight, moving background, and save/share are unchanged.
+
 ## v17.33.20
 
 - 歌詞の長押しで選択シートが開くようになった。触れた瞬間に灰色のカードが出て、0.20秒押し続けると選択シートが開く。歌詞の手動スクロールもできるようになった。短いタップでのシーク、選択中のタップでの範囲変更、カードとシートの見た目は今までどおり。

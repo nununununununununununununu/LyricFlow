@@ -7832,26 +7832,20 @@ private struct LyricCardView: View {
             .padding(.horizontal, 24)
             .padding(.top, 18)
             .padding(.bottom, 18)
-            // The wash spans the card's full width,
-            // like the jacket row's band below; sized
-            // to the longest line it stopped short
-            // and left a darker strip at the right.
+            // The wash spans the card's full width;
+            // sized to the longest line it stopped
+            // short and left a darker strip at
+            // the right.
             .frame(maxWidth: .infinity, alignment: .leading)
             // The lyric area keeps a lighter wash
             // than the jacket row below, fading
-            // out at the divider so the two areas
-            // meet without a step.
+            // to nothing at its bottom edge so
+            // the two areas meet without a step.
             .background(LinearGradient(
                 colors: [Color.white.opacity(0.04),
                          Color.white.opacity(0)],
                 startPoint: .top,
                 endPoint: .bottom))
-            // The darkening matches the jacket
-            // row's value below, so the boundary
-            // between the two areas is continuous
-            // rather than a hard band.
-            .background(Color.black.opacity(0.30))
-            Divider().overlay(Color.white.opacity(0.14))
             HStack(spacing: 16) {
                 Group {
                     if let artwork {
@@ -7879,15 +7873,14 @@ private struct LyricCardView: View {
             .padding(.horizontal, 24)
             .padding(.top, 24)
             .padding(.bottom, 16)
-            // The jacket row sits on the same
-            // darkening as the lyric area above
-            // it, over the same background at
-            // lyrics mode's brightness, so the
-            // card reads as one surface.
-            .background(Color.black.opacity(0.30))
         }
+        // One darkening layer behind the whole
+        // card, rather than a layer per area,
+        // so no seam can form where the lyric
+        // area and the jacket row meet.
         // Translucent, so the lyrics-mode
         // background shows through the card.
+        .background(Color.black.opacity(0.30))
         .clipShape(RoundedRectangle(cornerRadius: 24))
     }
 }
