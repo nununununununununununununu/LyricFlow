@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.34
+
+- 設定の「鼓動の強さ」を上げると、背景の鼓動がはっきり強くなるようになった。今までは音量から作る値を二乗していたので、普通の音量では上限の10%まで上げても背景は1%ほどしか拡大せず、ぼかしの効いた背景では変化がほとんど見えなかった。これからは二乗をやめて、既定の4%付近の見え方は今までと大きく変えずに、上限側では最大で12%ほどの深さまで効く形にした。スライダーの範囲（0〜10%）と保存済みの値の意味は今までどおり。歌詞カードの背景と選択行の静止画にも同じ効き方になる。背景の種類の固定（歌詞モードはハイブリッド、通常は自動、ANTENNAのジャケットだけ例外）は今までどおり。
+
+- Raising the pulse-strength slider in Settings now strengthens the background pulse clearly. The value derived from the audio level used to be squared, so at ordinary levels even the slider's 10% top scaled the background by barely 1% -- invisible over blurred pools with no edges to read the zoom against. The squaring is gone: the default 4% area looks much as it did, while the top of the range now reaches about 12% depth. The slider's range (0-10%) and the meaning of a saved value are unchanged. The lyric card background and the selected-row still follow the same response, and the fixed background styles (hybrid in lyrics mode, automatic normally, the ANTENNA jacket exception) are unchanged.
+
 ## v17.33.33
 
 - 間奏の3点ドットが左に寄って、歌詞の文字の左端に揃うようになった。今まではドットの左端が歌詞の左端より12pt内側にあった。ドットの大きさ、間隔、膨らみと収縮の形（最後の大きな収縮を含む）、真ん中のドットの中心が固定される形は今までどおり。あわせて、プレイヤー右上の三点リーダーは元の位置に戻った。v17.33.17で4pt左にずらしていた分を外したので、通常モードでも歌詞モードでも星との間隔は元の形に戻る。星の位置は今までどおり。

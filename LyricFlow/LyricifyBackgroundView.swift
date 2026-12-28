@@ -805,22 +805,31 @@ final class LyricifyBackgroundRenderer: NSObject, MTKViewDelegate {
         } else {
             transitionMix = 1
         }
-        // Bass pulse: the original derives the image
-        // scale from smoothed spectrum power as
-        // 1 + 0.33 * power^2 (pulse scale 1). Here the
-        // power is LyricFlow's audio level through the
-        // same smootherstep the original applies, at
-        // about an eighth of the original's depth
-        // (the pulse
-        // movement is too big, then still too strong
-        // at half depth, then far too much movement
-        // and too big again at a quarter).
+        // Bass pulse: the power is the audio level
+        // through a smootherstep. Squaring that power
+        // again crushed the movement at ordinary
+        // levels -- at a level of 0.4 the power is
+        // about 0.32, so even the slider's 10% top
+        // scaled the image by barely 1%, invisible
+        // over blurred pools with no edges to read
+        // the zoom against. The scale now follows
+        // the power itself, and the slider value maps
+        // to a depth that keeps the 4% default where
+        // it was (about 1% at mid power, 2% at full)
+        // while the top of the range reaches a 12%
+        // depth, so raising the slider past the
+        // default strengthens the pulse clearly
+        // instead of by fractions of a percent.
         var imageScale: Float = 1
         if lyricsMode, pulse, !paused {
             let level = Float(min(max(audioLevel, 0), 1))
             let power = level * level * level
                 * (level * (level * 6 - 15) + 10)
-            imageScale = 1 + Float(pulseStrength) * power * power
+            let strength = Float(min(max(pulseStrength, 0), 0.10))
+            let depth = strength <= 0.04
+                ? strength * 0.5
+                : 0.02 + (strength - 0.04) * (0.10 / 0.06)
+            imageScale = 1 + depth * power
         }
         // Classic always samples the central 0.8 of the
         // backdrop (ClassicTextureScale); modern uses 1
