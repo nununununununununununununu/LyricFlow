@@ -50,19 +50,20 @@ extension View {
     }
 }
 
-/// The queue panel catches gently at its resting
-/// places: the current track's header at the top (the
+/// The queue panel catches at its resting places:
+/// the current track's header at the top (the
 /// position the panel opens at, history hidden above
 /// it), the very top of the history, and — when the
 /// history is longer than the panel — the place where
 /// the most recent history track sits at the very
 /// bottom of the panel, just above where the header
-/// would peek in. A scroll landing between that place
-/// and the header settles on whichever one it is
-/// nearer, so the panel never comes to rest half-way
-/// with the header cut off below the history. Browsing
-/// further up a long history passes through untouched,
-/// apart from the catch at the history's top.
+/// would peek in. A short scroll away from the header
+/// or from that history place is drawn onto the other
+/// one, so the panel never comes to rest half-way
+/// with the header cut off below the history.
+/// Browsing further up a long history, or further
+/// down the queue, passes through untouched, apart
+/// from the catch at the history's top.
 private struct PanelSnapBehavior: ScrollTargetBehavior {
     var headerOffset: CGFloat
 
@@ -97,46 +98,90 @@ private struct PanelSnapBehavior: ScrollTargetBehavior {
         Self.catchGenerator.prepare()
     }
 
-    func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
-        let proposed = target.rect.minY
+    /// Where the current scroll set out from, and
+    /// where the last one came to rest. A short
+    /// scroll's direction only reads against its
+    /// starting place: the same landing a little
+    /// below the history's place means returning to
+    /// the header when the scroll set out from the
+    /// history, and settling back on the history
+    /// when it set out from the header and fell
+    /// short. The starting place is recorded when
+    /// scrolling begins where the system reports the
+    /// phase; elsewhere the last resting place
+    /// stands in for it.
+    private static var scrollStartOffset: CGFloat = .nan
+    private static var lastRestingOffset: CGFloat = .nan
+
+    static func recordScrollStart(offset: CGFloat) {
+        scrollStartOffset = offset
+    }
+
+    static func recordResting(offset: CGFloat) {
+        lastRestingOffset = offset
+    }
+
+    static func resetResting() {
+        scrollStartOffset = .nan
+        lastRestingOffset = .nan
+    }
+
+    /// Where a scroll proposing `proposed` should
+    /// come to rest, or nil when it may rest there
+    /// freely. Between the history's place and the
+    /// header the panel always settles on one of the
+    /// two: a scroll that set out from either place
+    /// and moved a short way toward the other is
+    /// drawn onto the other, however short the move,
+    /// while one that barely moved stays where it
+    /// was. A scroll from elsewhere between the two
+    /// settles on the nearer, with the history's
+    /// place winning a little past the midpoint.
+    /// Above the history's place the catch reaches
+    /// 200pt back down toward it and 88pt at the
+    /// history's top; beyond that, browsing the
+    /// history is free. Past the header only a
+    /// landing within 88pt catches back, so
+    /// scrolling the queue itself is not held up.
+    static func settledPlace(proposed: CGFloat,
+                             headerOffset: CGFloat,
+                             containerHeight: CGFloat) -> CGFloat? {
         guard headerOffset > 40 else {
-            if proposed < 0 {
-                target.rect.origin.y = 0
+            return proposed < 0 ? 0 : nil
+        }
+        // The place where the most recent history
+        // track rests at the panel's bottom edge:
+        // the header's top level with the bottom of
+        // the container. It is the history's top
+        // itself when the whole history fits.
+        let historyBottom = max(headerOffset - containerHeight, 0)
+        let start = scrollStartOffset.isNaN
+            ? lastRestingOffset : scrollStartOffset
+        // A short move toward the other resting
+        // place is enough to be drawn onto it; a
+        // move smaller than this is a nudge that
+        // stays where it was.
+        let drawThreshold: CGFloat = 24
+        if !start.isNaN, abs(start - headerOffset) <= 8 {
+            if proposed <= headerOffset - drawThreshold,
+               proposed >= historyBottom - 200 {
+                if proposed <= 88, proposed < historyBottom - proposed {
+                    return 0
+                }
+                return historyBottom
             }
-            return
+        } else if !start.isNaN, abs(start - historyBottom) <= 8 {
+            if proposed >= historyBottom + drawThreshold,
+               proposed <= headerOffset + 88 {
+                return headerOffset
+            }
         }
         if proposed <= headerOffset {
-            // The place where the most recent history
-            // track rests at the panel's bottom edge:
-            // the header's top level with the bottom of
-            // the container. It is the history's top
-            // itself when the whole history fits.
-            let historyBottom = max(headerOffset - context.containerSize.height, 0)
             if proposed >= historyBottom {
-                // Between that place and the header the
-                // header would rest cut off below the
-                // history, so settle on the nearer of
-                // the two, with the history's place
-                // winning a little past the midpoint so
-                // a scroll easing toward the history
-                // still catches there. The proposed
-                // resting place already carries the
-                // gesture's momentum, so a flick toward
-                // either state lands on that state.
-                let settled =
-                    proposed - historyBottom
-                        <= (headerOffset - proposed) * 1.2
+                return proposed - historyBottom
+                    <= (headerOffset - proposed) * 1.2
                     ? historyBottom : headerOffset
-                target.rect.origin.y = settled
-                if abs(proposed - settled) > 0.25 {
-                    catchHaptic(at: settled)
-                }
-                return
             }
-            // Browsing further up a history longer than
-            // the panel stays free, apart from the
-            // catches at its top and at the place where
-            // the most recent track reaches the bottom.
             if historyBottom - proposed <= 200 {
                 // Coming back down the history, the
                 // catch reaches further so a scroll
@@ -144,37 +189,43 @@ private struct PanelSnapBehavior: ScrollTargetBehavior {
                 // recent track still stops with it at
                 // the panel's bottom instead of resting
                 // short of it with the history cut off
-                // at the top. Browsing higher up the
-                // history stays free. When the history
-                // only just overflows the panel this
-                // place sits near the top, so a landing
+                // at the top. When the history only
+                // just overflows the panel this place
+                // sits near the top, so a landing
                 // nearer the top than this place rests
                 // at the top instead; every landing in
                 // between settles on one of the two, so
                 // no resting place is left half-way.
                 if proposed <= 88, proposed < historyBottom - proposed {
-                    target.rect.origin.y = 0
-                } else {
-                    target.rect.origin.y = historyBottom
-                    catchHaptic(at: historyBottom)
+                    return 0
                 }
-            } else if proposed <= 88 {
-                target.rect.origin.y = 0
-                // With the whole history fitting, the
-                // top is the history's resting place.
-                if historyBottom == 0, abs(proposed) > 0.25 {
-                    catchHaptic(at: 0)
-                }
+                return historyBottom
             }
+            if proposed <= 88 {
+                return 0
+            }
+            return nil
+        }
+        if proposed - headerOffset <= 88 {
+            return headerOffset
+        }
+        return nil
+    }
+
+    func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
+        let proposed = target.rect.minY
+        guard let settled = Self.settledPlace(
+            proposed: proposed,
+            headerOffset: headerOffset,
+            containerHeight: context.containerSize.height
+        ) else {
+            Self.recordResting(offset: proposed)
             return
         }
-        // Past the header, into the queue: only a
-        // landing just past it catches back on the
-        // header, so scrolling the queue itself, a row
-        // at a time or further, is not held up.
-        if proposed - headerOffset <= 88 {
-            target.rect.origin.y = headerOffset
-            catchHaptic(at: headerOffset)
+        target.rect.origin.y = settled
+        Self.recordResting(offset: settled)
+        if abs(proposed - settled) > 0.25 {
+            catchHaptic(at: settled)
         }
     }
 }
@@ -2549,6 +2600,10 @@ struct PlayerView: View {
                     }
                 )
                 .panelScrollActivity { active in
+                    if active, !panelScrollActive {
+                        PanelSnapBehavior.recordScrollStart(
+                            offset: panelHeaderContentY + 4 - panelHeaderTop)
+                    }
                     panelScrollActive = active
                     if !active {
                         schedulePanelRestSettle(proxy: proxy)
@@ -2573,6 +2628,7 @@ struct PlayerView: View {
                     }
                 }
                 .onAppear {
+                    PanelSnapBehavior.resetResting()
                     proxy.scrollTo("panelHeader", anchor: .top)
                     DispatchQueue.main.async {
                         // Align once more after layout, so
@@ -2606,14 +2662,16 @@ struct PlayerView: View {
     }
 
     /// The scroll target behavior chooses where a scroll
-    /// ends, but a scroll that comes to rest inside the
-    /// catch range without settling — eased to a stop,
-    /// or carried past a resting place by its momentum
-    /// and left with the history cut off at the top —
-    /// is settled here once it has stopped moving, on
-    /// the same resting places and within the same
-    /// range. Browsing higher up the history and
-    /// scrolling further into the queue stay free.
+    /// ends, but a scroll that comes to rest without
+    /// settling — eased to a stop, or carried past a
+    /// resting place by its momentum and left with the
+    /// history cut off at the top — is settled here
+    /// once it has stopped moving, by the same decision
+    /// the target behavior makes, starting place and
+    /// all. Browsing higher up the history and
+    /// scrolling further into the queue stay free, and
+    /// nothing here runs while a finger still holds
+    /// the panel where the scroll phase is reported.
     private func schedulePanelRestSettle(proxy: ScrollViewProxy) {
         panelRestSettleTask?.cancel()
         panelRestSettleTask = Task { @MainActor in
@@ -2629,19 +2687,15 @@ struct PlayerView: View {
         guard headerOffset > 40, panelContainerHeight > 0,
               panelHeaderTracking else { return }
         let offset = headerOffset - panelHeaderTop
-        let historyBottom = max(headerOffset - panelContainerHeight, 0)
-        guard offset > historyBottom - 200,
-              offset < headerOffset + 88 else { return }
-        let settled: CGFloat
-        if offset >= historyBottom {
-            settled = offset - historyBottom
-                <= (headerOffset - offset) * 1.2
-                ? historyBottom : headerOffset
-        } else if offset <= 88, offset < historyBottom - offset {
-            settled = 0
-        } else {
-            settled = historyBottom
+        guard let settled = PanelSnapBehavior.settledPlace(
+            proposed: offset,
+            headerOffset: headerOffset,
+            containerHeight: panelContainerHeight
+        ) else {
+            PanelSnapBehavior.recordResting(offset: offset)
+            return
         }
+        PanelSnapBehavior.recordResting(offset: settled)
         guard abs(offset - settled) > 1 else { return }
         let generator = UIImpactFeedbackGenerator(style: .rigid)
         generator.prepare()
@@ -2656,7 +2710,6 @@ struct PlayerView: View {
             }
         }
     }
-
     /// The current track's header as part of the panel's
     /// scroll column: the same artwork, title, artist and
     /// star/menu the morph overlays carry, at the same

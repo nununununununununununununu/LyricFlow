@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.39
+
+- キューのパネルが、少しのスクロールで初期画面の位置と履歴の位置のどちらかへ吸われて止まるようになった。今までは、初期画面から少しだけ履歴の方へスクロールしても、真ん中を越えないと元の初期画面へ戻ってしまい、履歴の位置から少しだけ戻るスクロールでも同じだった。これからは、どちらかの位置から24pt以上もう一方の方へ動いたスクロールは、そのままもう一方の位置まで吸われて止まる。ほんの少しだけ動かした場合は元の位置のまま。履歴をさらに上へ大きくスクロールして見返す操作と、初期画面より下へキューを大きくスクロールする操作は今までどおり自由にできる。吸われたときの軽い触覚フィードバックも今までどおりで、指で押さえている間は吸われない。
+
+- The queue panel is now drawn onto one of its two resting places by a short scroll. A small scroll from the opening position toward the history used to fall back to the opening position unless it crossed the midpoint, and the same held for a small scroll back from the history position. Now a scroll that moves 24pt or more from either place toward the other is drawn the rest of the way onto the other place; a smaller nudge stays where it was. Scrolling well up into the history to browse it, and well down past the opening position into the queue, stay free as before. The light haptic tap when the panel is drawn in is unchanged, and nothing pulls while a finger still holds the panel.
+
 ## v17.33.38
 
 - キューのパネルが履歴の位置（最新の履歴曲が一番下になる場所）と初期画面の位置で確実に引っかかって止まるようになった。今までは、履歴の位置の少し手前で止まるスクロールや、勢いで引っかかり位置を通り過ぎて履歴が上部に中途半端に残るスクロールでは、引っかからずにそのまま止まってしまうことがあった。履歴の位置への引っかかり範囲を広げ、履歴が少しだけはみ出す場合に残っていた引っかからない隙間もなくした。あわせて、引っかかり範囲の中で止まったスクロールは、止まった後に履歴の位置か初期画面の位置へ寄せ直される。引っかかったときの軽い触覚フィードバックは今までどおり。履歴をさらに上へ自由に見返すスクロールと、キューをさらに下へ見るスクロールは今までどおり自由にできる。
