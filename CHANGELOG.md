@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.27
+
+- 歌詞カードの色が鮮やかになった。カードの中の黒の重ねが、歌詞の部分で20%から10%、ジャケ写の列で30%から20%になり、背景の色が歌詞モードに近い強さで透けるようになった。薄い方と濃い方の差と、境目ではっきり切り替わる形、余白、カードの中央配置、文字の大きさと太さ、背景の動き、保存と共有は今までどおり。
+
+- The lyric card's colours are more vivid. The black layer inside the card drops from 20% to 10% over the lyric area and from 30% to 20% over the jacket row, so the background colour shows through at close to its lyrics-mode strength. The step between the lighter and deeper areas, the sharp boundary, padding, the card's centring, text size and weight, the moving background, and save/share are unchanged.
+
 ## v17.33.26
 
 - 歌詞カードで、歌詞の部分（薄い方）とジャケ写の列（濃い方）の境目がはっきりするようになった。今までは歌詞の部分の下の方で濃さがなだらかに移っていたので、境目がぼんやりしていた。これからは境目の位置で濃さがぱっと切り替わる。歌詞の部分の黒20%とジャケ写の列の黒30%、余白、カードの中央配置、文字の大きさと太さ、背景の動き、保存と共有は今までどおり。

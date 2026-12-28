@@ -7845,8 +7845,11 @@ private struct LyricCardView: View {
             // its own level right up to the
             // boundary, with no fade between
             // them and no gap or line at the
-            // join.
-            .background(Color.black.opacity(0.20))
+            // join. Both levels are light
+            // enough that the background's own
+            // colour shows through at close to
+            // its lyrics-mode strength.
+            .background(Color.black.opacity(0.10))
             HStack(spacing: 16) {
                 Group {
                     if let artwork {
@@ -7883,7 +7886,7 @@ private struct LyricCardView: View {
             // layers are translucent, so the
             // lyrics-mode background shows
             // through the card.
-            .background(Color.black.opacity(0.30))
+            .background(Color.black.opacity(0.20))
         }
         .clipShape(RoundedRectangle(cornerRadius: 24))
     }
