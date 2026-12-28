@@ -377,8 +377,14 @@ final class LyricsClient {
             return handmade
         }
         resultCacheLock.lock()
-        defer { resultCacheLock.unlock() }
-        return resultCache[cacheKey(for: track)]
+        let cached = resultCache[cacheKey(for: track)]
+        resultCacheLock.unlock()
+        // Run the header strip on the way out as well,
+        // so a result cached before a strip rule
+        // existed is cleaned the same way as a fresh
+        // fetch. Hand-timed lyrics return above and
+        // never pass through here.
+        return cached.map { Self.strippingTitleHeader($0, track: track) }
     }
 
     /// Stores a result (or an updated copy, e.g. with
@@ -476,7 +482,69 @@ final class LyricsClient {
         let artistCandidates = [track.artist, track.displayArtist]
             .map { normalizedForMatch($0) }
             .filter { $0.count >= 2 }
+        // Every spelling of the artist (primary name,
+        // collaboration sides, shown artist), for the
+        // exact-side match below.
+        let artistSideCandidates = Array(Set(
+            creatorArtistVariants(track)
+                .map { normalizedForMatch($0) }
+                .filter { $0.count >= 2 }))
         let composer = result.composer.map { normalizedForMatch($0) } ?? ""
+        // A leading line shaped "something - Artist" (or
+        // "Artist - something") is a baked-in header even
+        // when the something is the title in another
+        // spelling — a reading in kana for a Latin-letter
+        // title, say — which the title match below cannot
+        // see. The artist side must match a known artist
+        // spelling exactly (a bracketed reading after it
+        // is allowed), and the other side must be short
+        // and free of sentence punctuation, so a sung
+        // line that merely mentions the artist is safe.
+        func isArtistSide(_ side: String) -> Bool {
+            let n = normalizedForMatch(side)
+            guard !n.isEmpty else { return false }
+            for artist in artistSideCandidates {
+                if n == artist { return true }
+                // "Artist (reading)": the name followed by
+                // a bracketed extra.
+                if n.hasPrefix(artist),
+                   side.contains("(") || side.contains("（")
+                    || side.contains("[") || side.contains("【") {
+                    return true
+                }
+            }
+            return false
+        }
+        func isTitleSide(_ side: String) -> Bool {
+            let n = normalizedForMatch(side)
+            guard !n.isEmpty, n.count <= 80 else { return false }
+            return !side.contains("。") && !side.contains("！")
+                && !side.contains("？") && !side.contains("!")
+                && !side.contains("?")
+        }
+        func isArtistDelimitedHeader(_ trimmed: String) -> Bool {
+            guard !artistSideCandidates.isEmpty else { return false }
+            // Any dash or slash can be the delimiter
+            // ("Title - Artist", "Title（reading）-Artist");
+            // try each one, since the artist's own name
+            // may contain a dash too.
+            for index in trimmed.indices
+            where "-–—－‐−/／".contains(trimmed[index]) {
+                let before = String(trimmed[..<index])
+                let after = String(trimmed[trimmed.index(after: index)...])
+                if isArtistSide(after), isTitleSide(before) { return true }
+                if isArtistSide(before), isTitleSide(after) { return true }
+            }
+            // No delimiter: a bracketed title or reading
+            // directly followed by the artist
+            // ("（reading）Artist").
+            if let close = trimmed.lastIndex(where: { ")）]】".contains($0) }) {
+                let before = String(trimmed[...close])
+                let after = String(trimmed[trimmed.index(after: close)...])
+                if isArtistSide(after), isTitleSide(before) { return true }
+            }
+            return false
+        }
         func isHeader(_ text: String) -> Bool {
             let trimmed = text.trimmingCharacters(in: .whitespaces)
             if trimmed.hasPrefix("作詞") || trimmed.hasPrefix("作曲") || trimmed.hasPrefix("編曲")
@@ -491,6 +559,7 @@ final class LyricsClient {
             }
             let n = normalizedForMatch(text)
             if !composer.isEmpty, n == composer { return true }
+            if isArtistDelimitedHeader(trimmed) { return true }
             guard title.count >= 2, !artistCandidates.isEmpty else { return false }
             guard n.contains(title) else { return false }
             if artistCandidates.contains(where: { n.contains($0) }) { return true }

@@ -1779,6 +1779,18 @@ struct SyncedLyricsScroller: View, Equatable {
     /// follow position itself does not change.
     /// Stored only when it flips, never per tick.
     @State private var waitingForFirstLine = false
+    /// Whether playback sits inside a short gap
+    /// between lines (see shortGapStart): no dots
+    /// are shown there and nothing scrolls, the
+    /// previous line's highlight simply goes away
+    /// until the next line begins. Like the waiting
+    /// state above, the flow context derives the
+    /// same answer from the clock on every body
+    /// pass; this state only exists to re-run the
+    /// body on the ticks that enter and leave the
+    /// gap, when the follow position itself does
+    /// not change. Stored only when it flips.
+    @State private var inShortGap = false
     /// The first follow position after the scroller
     /// appears is where the song already is, not a
     /// line change: landing there must not run the
@@ -2823,7 +2835,7 @@ struct SyncedLyricsScroller: View, Equatable {
     private var spacing: CGFloat { CGFloat(fontSize) * 0.65 }
 
     /// One row of the flow: either a lyric line or an interlude-dots
-    /// slot inserted where the gap to the next line is 5s or more
+    /// slot inserted where the gap to the next line is 8s or more
     /// (including the intro before the first line).
     private struct FlowItem {
         var id: Int
@@ -2892,10 +2904,17 @@ struct SyncedLyricsScroller: View, Equatable {
         let flow = items
         let waiting = isWaitingForFirstLine(
             in: flow, at: player.currentTime + timingOffset)
-        let focusLineIndex = waiting ? nil
+        // Inside a short gap no line is current: the
+        // previous line recedes exactly as it does
+        // while the dots hold the focus, with no dots
+        // slot and no scroll movement, and the next
+        // line lights when it begins.
+        let gap = !waiting && isInShortGap(
+            at: player.currentTime + timingOffset)
+        let focusLineIndex = (waiting || gap) ? nil
             : (flow.indices.contains(followPos)
                 ? flow[followPos].lineIndex : nil)
-        let focusIsCredits = !waiting
+        let focusIsCredits = !waiting && !gap
             && flow.indices.contains(followPos)
             && flow[followPos].isCredits
         // The reference line for appearance distances:
@@ -2962,7 +2981,7 @@ struct SyncedLyricsScroller: View, Equatable {
         var nextId = 0
         if showDots, !hiddenDotsBefore.contains(0),
            let first = lines.first,
-           first.time >= 5 || forcedDotsBefore[0] != nil {
+           first.time >= 8 || forcedDotsBefore[0] != nil {
             result.append(FlowItem(id: nextId, lineIndex: nil,
                                    start: forcedDotsBefore[0] ?? 0,
                                    dotsEnd: first.time))
@@ -3048,7 +3067,8 @@ struct SyncedLyricsScroller: View, Equatable {
     private func attachedHostIndex(for position: Int) -> Int? {
         guard lines.indices.contains(position),
               lines[position].isBackground, position > 0,
-              interludeStart(after: position - 1) == nil else { return nil }
+              interludeStart(after: position - 1) == nil,
+              shortGapStart(after: position - 1) == nil else { return nil }
         var host = position - 1
         while host > 0, lines[host].isBackground {
             host -= 1
@@ -3502,6 +3522,8 @@ struct SyncedLyricsScroller: View, Equatable {
                 .onAppear {
                     waitingForFirstLine = isWaitingForFirstLine(
                         in: flow, at: player.currentTime + timingOffset)
+                    inShortGap = isInShortGap(
+                        at: player.currentTime + timingOffset)
                     overlappingIndices = overlappingLineIndices(
                         at: player.currentTime + timingOffset)
                     let ordinaryPos = focusPos(
@@ -3722,6 +3744,10 @@ struct SyncedLyricsScroller: View, Equatable {
                 if waiting != waitingForFirstLine {
                     waitingForFirstLine = waiting
                 }
+                let gap = isInShortGap(at: t + timingOffset)
+                if gap != inShortGap {
+                    inShortGap = gap
+                }
                 let overlap = overlappingLineIndices(at: t + timingOffset)
                 if overlap != overlappingIndices {
                     overlappingIndices = overlap
@@ -3844,9 +3870,15 @@ struct SyncedLyricsScroller: View, Equatable {
     /// When the interlude after the given line begins, or nil if
     /// there is none. With syllable timing the singing end is
     /// known exactly: an interlude is the SILENCE after it, and
-    /// needs a full 5s. Without syllables the line's end is
-    /// unknown, so only a very long start-to-start gap (8s+) is
+    /// needs a full 8s. Without syllables the line's end is
+    /// unknown, so only a very long start-to-start gap (12s+) is
     /// treated as an interlude, starting halfway through it.
+    /// A shorter gap that used to earn dots (5s to under 8s of
+    /// silence, or an 8s to under 12s start-to-start span with
+    /// no syllable timing) gets none now: the line before it
+    /// simply loses its highlight for the gap, with no dots
+    /// slot and no scroll movement, and the next line lights
+    /// as usual when it begins. See shortGapStart.
     private func interludeStart(after index: Int) -> Double? {
         guard index >= 0, index + 1 < lines.count else { return nil }
         // Suppressed by hand for the next line: no
@@ -3867,14 +3899,67 @@ struct SyncedLyricsScroller: View, Equatable {
         // judgement too: the silence after it is what
         // counts, syllable timing or not.
         if let endTime = line.endTime {
-            return next.time - endTime >= 5 ? endTime : nil
+            return next.time - endTime >= 8 ? endTime : nil
         }
         if let syllables = line.syllables, let last = syllables.last {
             let sungEnd = last.time + last.duration
-            return next.time - sungEnd >= 5 ? sungEnd : nil
+            return next.time - sungEnd >= 8 ? sungEnd : nil
         }
         let span = next.time - line.time
-        return span >= 8 ? line.time + span * 0.5 : nil
+        return span >= 12 ? line.time + span * 0.5 : nil
+    }
+
+    /// When a short gap after the given line begins,
+    /// or nil if there is none: a gap long enough
+    /// that the line before it should stop reading
+    /// as current (5s or more of silence, or an 8s
+    /// or more start-to-start span with no syllable
+    /// timing, judged halfway through as the dots
+    /// were), but under the 8s of silence (12s span)
+    /// that earns interlude dots. During such a gap
+    /// no dots are shown and nothing scrolls; the
+    /// previous line's highlight simply goes away
+    /// and the next line lights when it begins.
+    /// Hand-set dots and hand-hidden dots keep their
+    /// own behaviour, as does the dots setting being
+    /// off: in those cases the line before stays up
+    /// as before.
+    private func shortGapStart(after index: Int) -> Double? {
+        guard showDots, index >= 0, index + 1 < lines.count else { return nil }
+        guard !hiddenDotsBefore.contains(index + 1),
+              forcedDotsBefore[index + 1] == nil else { return nil }
+        let line = lines[index]
+        let next = lines[index + 1]
+        if let endTime = line.endTime {
+            let silence = next.time - endTime
+            return silence >= 5 && silence < 8 ? endTime : nil
+        }
+        if let syllables = line.syllables, let last = syllables.last {
+            let sungEnd = last.time + last.duration
+            let silence = next.time - sungEnd
+            return silence >= 5 && silence < 8 ? sungEnd : nil
+        }
+        let span = next.time - line.time
+        return span >= 8 && span < 12 ? line.time + span * 0.5 : nil
+    }
+
+    /// Whether playback sits inside a short gap at
+    /// the given adjusted time: past the gap's start
+    /// and not yet at the next line, allowing for
+    /// the 0.15s anticipation the focus flip uses so
+    /// the next line lights in the same frame the
+    /// gap ends. That flip is also the frame the
+    /// cascade starts the waiting line travelling
+    /// up, so the highlight is already on it as it
+    /// begins to move, never trailing behind it.
+    private func isInShortGap(at adjusted: Double) -> Bool {
+        guard let index = lines.indices.last(where: {
+            lines[$0].time <= adjusted
+        }), index + 1 < lines.count,
+              let start = shortGapStart(after: index)
+        else { return false }
+        return adjusted >= start
+            && adjusted < lines[index + 1].time - 0.15
     }
 
     /// The end the provider or the editor actually
@@ -4003,9 +4088,15 @@ struct SyncedLyricsScroller: View, Equatable {
             return end
         }
         // If an interlude follows this line, its sweep completes
-        // exactly when the dots take over.
+        // exactly when the dots take over. A short gap takes
+        // over the same way, minus the dots: the sweep ends
+        // where the gap begins instead of stretching across
+        // the silence to the next line.
         if let dotsStart = interludeStart(after: index) {
             return dotsStart
+        }
+        if let gapStart = shortGapStart(after: index) {
+            return gapStart
         }
         // A hand-set end ends the sweep there even
         // when no dots follow (or they are hidden):
@@ -5633,7 +5724,7 @@ private struct ActiveSweepLine: View {
 }
 
 // MARK: - Interlude dots
-// Three dots shown during a 5s+ gap (intro or interlude). They
+// Three dots shown during an 8s+ gap (intro or interlude). They
 // spring open when the gap begins, light up one by one so all
 // three are white by the time the gap ends, then collapse with a
 // fast spring in the last 0.25s. This leaf observes the player
@@ -7480,9 +7571,9 @@ final class CustomLyricsStore: ObservableObject {
     /// The positions in an applied line list before
     /// which interlude dots would be generated if
     /// nothing suppressed them -- the same condition
-    /// the scroller's flow uses (intro of 5s or more;
-    /// after a line, 5s of silence past the sung end
-    /// with syllable timing, else an 8s start-to-start
+    /// the scroller's flow uses (intro of 8s or more;
+    /// after a line, 8s of silence past the sung end
+    /// with syllable timing, else a 12s start-to-start
     /// gap). The editor shows its hide-dots toggle
     /// exactly on these lines, so the toggle never
     /// sits somewhere it could not take effect, and
@@ -7490,7 +7581,7 @@ final class CustomLyricsStore: ObservableObject {
     /// itself vanish.
     static func dotsWouldGenerateBefore(_ lines: [LyricLine]) -> Set<Int> {
         var positions: Set<Int> = []
-        if let first = lines.first, first.time >= 5 {
+        if let first = lines.first, first.time >= 8 {
             positions.insert(0)
         }
         for index in lines.indices where index + 1 < lines.count {
@@ -7498,11 +7589,11 @@ final class CustomLyricsStore: ObservableObject {
             let next = lines[index + 1]
             let generates: Bool
             if let endTime = line.endTime {
-                generates = next.time - endTime >= 5
+                generates = next.time - endTime >= 8
             } else if let syllables = line.syllables, let last = syllables.last {
-                generates = next.time - (last.time + last.duration) >= 5
+                generates = next.time - (last.time + last.duration) >= 8
             } else {
-                generates = next.time - line.time >= 8
+                generates = next.time - line.time >= 12
             }
             if generates {
                 positions.insert(index + 1)

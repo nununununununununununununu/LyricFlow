@@ -1,5 +1,17 @@
 # Changelog
 
+## v17.33.31
+
+- 5秒くらいの短い間では間奏ドットが出なくなった。今までは歌い終わりから5秒以上の無音（音節の時刻がない歌詞では行の開始同士で8秒以上）でドットが出ていた。これからは無音8秒以上（開始同士では12秒以上、冒頭も最初の行まで8秒以上）の長い間だけドットが出る。5秒から8秒未満の短い間では、ドットは出ず、スクロールも動かず、前の行のハイライトが消えるだけになる。次の待機中の行が動き始めた時点で、ハイライトはもうそちらへ移っている。手動で付けた間奏ドット、手動で非表示にした指定、間奏ドット表示の設定がオフのときの見え方は今までどおり。歌詞カードと選択シートの表示も今までどおり。
+
+- Interlude dots no longer appear in a short gap of about five seconds. They used to appear after 5s or more of silence past the sung end (an 8s or more start-to-start span when there is no syllable timing). Now only a long gap earns dots: 8s or more of silence, a 12s or more start-to-start span, and an intro of 8s or more before the first line. In a short gap of 5s to under 8s there are no dots and no scroll movement; the previous line's highlight simply goes away, and the highlight has already moved to the next waiting line by the time it starts travelling up. Hand-set interlude dots, hand-hidden dots, and how things look with the interlude-dots setting off are unchanged, as are the lyric card and the selection sheet.
+
+## v17.33.30
+
+- 歌詞の先頭に「曲名の読み - アーティスト名」のようなタイトル行が混ざって表示されることがなくなった。今までは曲名そのものとアーティスト名の両方が入った行だけをタイトル行として除いていたので、英字の曲名がカタカナの読みで書かれた行は残ってしまっていた。これからは、先頭付近の行が「短いタイトル側 - アーティスト名」（逆順や、括弧付きの読みの直後にアーティスト名が続く形も含む）になっていれば、曲名の表記が違っていてもタイトル行として除く。アーティスト側は既知の表記との完全一致が必要で、タイトル側に文の区切り記号がある行は除かないので、アーティスト名に触れた本物の歌詞行はそのまま残る。既に読み込んでキャッシュされた歌詞にも同じ除外が効く。手打ち歌詞や編集した歌詞には影響しない。
+
+- A title line shaped like "title reading - artist" no longer shows at the top of the lyrics. Only leading lines containing both the track's title as written and its artist used to be dropped, so a line giving a Latin-letter title in kana reading survived. A leading line shaped as a short title side, a dash, and the artist — in either order, or with the artist directly after a bracketed reading — is now dropped whatever spelling the title side uses. The artist side must match a known artist spelling exactly and the title side must carry no sentence punctuation, so a real lyric line that mentions the artist stays. The same strip applies to lyrics already loaded into the cache. Hand-timed and edited lyrics are unaffected.
+
 ## v17.33.29
 
 - 歌詞カードのプレビューと保存・共有画像の背景が、枠の中に色が全部入った状態で、歌詞モードと同じ模様・同じ鮮やかさで出るようになった。v17.33.28では画面と同じ縦横比で描いて9:16に切り取っていたので、上下の色が枠の外に出て、枠の中は拡大された一部だけが見えていた。これからは9:16の枠いっぱいに背景を描き、プールの縦方向の届く範囲とぼかしだけを画面の縦横比に合わせて補正するので、色が縦に混ざりすぎて茶色っぽくなることもない。あわせて、背景の模様の位相とメッシュをアプリ全体で共有するようになった。今までは画面ごとに位相の起点とメッシュが別だったので、同じ曲でも歌詞モードとカードで模様の出方が違っていた。これからはプレビューも保存・共有の画像も、歌詞モードと同じ模様が同じ場所に出る。保存・共有は押した瞬間の模様のまま。カードの中の黒の重ね（歌詞の部分20%・ジャケ写の列30%）、薄い方と濃い方の差と境目の形、余白、カードの中央配置、文字の大きさと太さは今までどおり。
