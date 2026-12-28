@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.11
+
+- 歌詞カードの歌詞の太さをheavyからboldに落とし、カードの枠線を外した。歌詞の大きさ、行間、余白、カードの色と形、ジャケ写の列、曲名とアーティスト名の太さは今までどおり。
+
+- The lyric card's lyric text is bold instead of heavy, and the card's border is gone. Lyric size, line spacing, padding, the card's colours and shape, the jacket row, and the title and artist weights behave as before.
+
 ## v17.33.10
 
 - 歌詞のカスケードで、行ごとに動き始める間隔を狭めた。ハイライト行の1行下の遅れは0.047秒、2行下は0.098秒、5行下は0.275秒、10行下は0.65秒になった。移動にかかる時間とカーブ、スクロール、間奏ドット、歌詞の大きさ、不透明度、ぼかし、文字の太さの膨らみ、浮きは今までどおり。

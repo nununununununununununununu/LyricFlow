@@ -7684,7 +7684,7 @@ private struct LyricCardView: View {
             VStack(alignment: .leading, spacing: lyricSize * 0.42) {
                 ForEach(Array(texts.enumerated()), id: \.offset) { _, text in
                     Text(text)
-                        .font(.system(size: lyricSize, weight: .heavy))
+                        .font(.system(size: lyricSize, weight: .bold))
                         .foregroundStyle(.white)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -7740,12 +7740,8 @@ private struct LyricCardView: View {
             .background(Color.black.opacity(0.52))
         }
         // Translucent, so the lyrics-mode
-        // background shows through
-        // the card, and the hairline edge keeps
-        // the card's shape over dark pools.
+        // background shows through the card.
         .clipShape(RoundedRectangle(cornerRadius: 24))
-        .overlay(RoundedRectangle(cornerRadius: 24)
-            .stroke(Color.white.opacity(0.20)))
     }
 }
 
