@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.25
+
+- 同期歌詞で、ハイライトが次の行へ移るタイミングが、行が上に動き始める瞬間と同時になった。今までは上に動き始めてからも前の行のハイライトが少し残って見え、次の行の明るさも遅れてついてきていた。これからは動き始める瞬間に前の行のハイライトは消えていて、次の行がすぐ光る。行の大きさの変化とカスケードの動き、スクロール、間奏のドットは今までどおりなめらか。
+
+- In synced lyrics, the highlight now moves to the next line in the same moment the lines start travelling up. Before, the outgoing line's highlight lingered a little while it was already moving, and the next line's brightness caught up late. Now the outgoing line's highlight is already gone as it starts moving, and the next line lights at once. The size change, cascade travel, scrolling and interlude dots stay smooth as before.
+
 ## v17.33.24
 
 - 歌詞カードで、歌詞の部分の色が薄くなった。歌詞の部分の黒の重ねが30%から20%になり、ジャケ写の列は今までどおり30%。歌詞の部分の下の方でなだらかに30%へ移るので、境目に線や段差は出ない。余白、カードの中央配置、文字の大きさと太さ、背景の動き、保存と共有は今までどおり。

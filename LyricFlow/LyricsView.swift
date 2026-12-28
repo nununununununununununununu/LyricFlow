@@ -4182,8 +4182,8 @@ struct SyncedLyricsScroller: View, Equatable {
         // same anticipation the singing window uses, so
         // the incoming line is still current — and
         // highlighting — while it rises into the slot,
-        // and the outgoing line's sweep now fades as the
-        // focus leaves it.
+        // and the outgoing line's sweep cuts in the same
+        // frame the focus leaves it.
         let adjustedNow = player.currentTime + timingOffset
         // An attached background line is current
         // with its main line: it comes in under
@@ -4232,6 +4232,20 @@ struct SyncedLyricsScroller: View, Equatable {
         // readable — the request.
         let creditsHandover = context.focusIsCredits && appearanceIndex == context.referenceLineIndex
         let lit = isCurrent || creditsHandover
+        // The highlight moves in the same frame the
+        // focus flips — the frame the cascade starts
+        // the outgoing line travelling up (the focus
+        // line and everything above it travel with no
+        // stagger delay). The incoming line is lit at
+        // once and the outgoing line carries no
+        // highlight while it moves up: its sweep,
+        // brightness and blur cut instantly instead of
+        // easing off over the follow animation. Only
+        // the size change below still eases. Upcoming
+        // lines keep easing their dimming and blur as
+        // before, and the credits handover keeps its
+        // gentle fade, since nothing travels there.
+        let highlightCutsInstantly = (isCurrent || alreadySung) && !creditsHandover
         let blurRadius: CGFloat = (lit || interacting) ? 0 : min(1.5 + CGFloat(appearanceDistance - 1) * 0.5, 3.0)
         // On the credits handover only the highlight
         // clears: the last line keeps its size and
@@ -4257,17 +4271,16 @@ struct SyncedLyricsScroller: View, Equatable {
             * (attachedHost != nil ? 0.55 : (line.isBackground ? 0.72 : 1.0))
         let scale: CGFloat = (lit ? lyricLitScale : max(1.01 - CGFloat(appearanceDistance) * 0.015, 0.96))
             * (attachedHost != nil ? 0.62 : (line.isBackground ? 0.85 : 1.0))
-        // The highlight FADES out instead of snapping
-        // off: the
-        // sweep view and the plain view are stacked and
-        // crossfaded. The sweep stays mounted for the
-        // current line AND the line just sung (the one
-        // before the focus, or the reference line while
-        // the dots hold the focus), so when the focus
-        // moves on, that line's white sweep eases to 0
-        // over the plain rows fading in beneath it,
-        // instead of the branch swap that used to cut
-        // the white off in one frame.
+        // The sweep view and the plain view are
+        // stacked, and which one shows cuts instantly
+        // with the focus (see highlightCutsInstantly):
+        // no crossfade, so a line travelling up never
+        // still carries its highlight. The sweep stays
+        // mounted for the current line AND the line
+        // just sung (the one before the focus, or the
+        // reference line while the dots hold the
+        // focus), so seeking back onto it lights it
+        // again without a remount.
         let previousIndex: Int = context.focusLineIndex.map { $0 - 1 } ?? context.referenceLineIndex
         // The sweep also pre-mounts shortly before the
         // line starts, so it is already running when the
@@ -4306,48 +4319,35 @@ struct SyncedLyricsScroller: View, Equatable {
             if showSweep {
                 ActiveSweepLine(player: player, line: line, end: lineEnd(at: line.index), contentWidth: contentWidth, fontSize: fontSize, fontWeightName: weightName, timingOffset: timingOffset, alignment: alignment, isCurrent: isCurrent, fadeDuration: animationsPaused ? 0 : (cascadeActive ? 0.15 : 0.45), maxCharacters: rowCharacterCap(for: line))
                     .opacity(isCurrent ? 1 : 0)
-                    // The crossfade animation applies to
-                    // the SWEEP layer only. It used to
-                    // cover the whole stack, so the plain
-                    // layer — solid white text — faded out
-                    // over the same interval while the row
-                    // itself was undimming to full
-                    // opacity: for the first instants of
-                    // every line change the ENTIRE line
-                    // rendered solid white, reading as a
-                    // full-line highlight flash when the
-                    // line reached the focus slot (the
-                    // report). The
-                    // plain layer now cuts instantly; the
-                    // sweep still fades, which keeps the
-                    // outgoing line's highlight fade-out
-                    // from v1.40 intact.
-                    // Asymmetric on purpose: the fade
-                    // exists for the OUTGOING line
-                    // (its highlight eases off), but
-                    // the INCOMING line must be solid
-                    // from the first frame. With the
-                    // same easeInOut both ways, a
-                    // short line's sweep front raced
-                    // ahead while its layer was still
-                    // fading in, so the highlight
-                    // itself read as a fade-in (the
-                    // report — only
-                    // some lines: the short, fast
-                    // ones where the front outruns
-                    // the 0.45s fade).
-                    .animation(animationsPaused ? nil : (isCurrent ? .linear(duration: 0.01) : .easeInOut(duration: cascadeActive ? 0.15 : 0.45)), value: isCurrent)
+                    // No fade on a highlight flip: the
+                    // sweep cuts off the outgoing line
+                    // and onto the incoming line in the
+                    // frame the focus moves, which is
+                    // the frame the upward travel
+                    // starts. The gentle fade remains
+                    // only where nothing travels (the
+                    // credits handover).
+                    .animation(highlightCutsInstantly || animationsPaused ? nil : (isCurrent ? .linear(duration: 0.01) : .easeInOut(duration: cascadeActive ? 0.15 : 0.45)), value: isCurrent)
             }
         }
         .font(.system(size: CGFloat(fontSize), weight: AppSettings.fontWeight(for: weightName)))
         .opacity(baseOpacity)
         .blur(radius: blurRadius)
+        // Brightness, blur and the sweep/plain cut
+        // inside this transaction land in the flip
+        // frame; the scale outside it keeps easing
+        // over the follow animation, so the size
+        // change stays smooth while the highlight
+        // itself has already moved.
+        .transaction { tx in
+            if highlightCutsInstantly { tx.animation = nil }
+        }
         .scaleEffect(scale, anchor: scaleAnchor)
         .animation(followAnimation, value: followPos)
         // Becoming (or stopping being) current
         // through an overlap does not move the
-        // focus, so the undim/unblur needs its
-        // own trigger or it would snap.
+        // focus, so the size change needs its own
+        // trigger there as well.
         .animation(followAnimation, value: isCurrent)
         .frame(maxWidth: .infinity, alignment: frameAlignment)
         // Always reserve the translation row height so
@@ -4381,10 +4381,11 @@ struct SyncedLyricsScroller: View, Equatable {
                 // The faint highlight on the current
                 // line's translation brightens and
                 // dims on exactly the lyric line's
-                // timing: same animation, same
-                // trigger as the base line above.
-                .animation(followAnimation, value: followPos)
-                .animation(followAnimation, value: isCurrent)
+                // timing: instant on a highlight
+                // flip, easing otherwise, on the same
+                // triggers as the base line above.
+                .animation(highlightCutsInstantly ? nil : followAnimation, value: followPos)
+                .animation(highlightCutsInstantly ? nil : followAnimation, value: isCurrent)
                 .frame(maxWidth: .infinity,
                        alignment: alignment == .trailing ? .trailing : .leading)
                 .frame(height: attachedHost != nil ? 0 : translationRowHeight(for: line, contentWidth: contentWidth, context: context, manualState: manualState),
