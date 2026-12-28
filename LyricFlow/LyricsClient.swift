@@ -11,7 +11,7 @@ import CryptoKit
 /// (작사/작곡/편곡) as well as Japanese/Chinese/English — and
 /// every shape that slipped through showed up as a lyric line
 ///so the matcher covers them all.
-private let creditPrefixes = ["作詞・作曲", "作詞/作曲", "作詞／作曲", "作詞&作曲", "作詞＆作曲", "作詞作曲", "作曲・編曲", "作詞者", "作曲者", "編曲者", "作词", "作曲", "编曲", "編曲", "制作人", "製作人", "監製", "监制", "混音", "母帶", "母带", "錄音", "录音", "和聲", "和声", "吉他", "貝斯", "贝斯", "鍵盤", "键盘", "弦樂", "弦乐", "作詞", "作詩", "歌詞", "制作", "プロデュース", "コーラス", "작사", "작곡", "편곡", "프로듀싱", "프로듀서", "词", "曲", "Words and Music by", "Music and Lyrics by", "Lyrics and Music by", "Lyrics & Music by", "Music & Lyrics by", "Written & Produced by", "Produced & Written by", "Composed & Arranged by", "Produced by", "Lyrics by", "Composed by", "Arranged by", "Written by", "Music by", "Words by", "Mixed by", "Mastered by", "Recorded by", "Engineered by", "Additional Production by", "Vocal Production by", "Composers", "Lyricists", "Producers", "Songwriters", "Songwriter", "Composer", "Lyricist", "Producer", "Executive Producer", "Arranger", "Credits", "Credit", "Guitar", "Bass", "Drums", "Piano", "Keyboard", "Chorus Arrange", "Chorus", "Arrange", "Arrangement", "Vocal", "Vocals", "Mix", "Mastering", "Recording", "Programming", "Strings", "Brass"]
+private let creditPrefixes = ["作詞・作曲", "作詞/作曲", "作詞／作曲", "作詞&作曲", "作詞＆作曲", "作詞作曲", "作曲・編曲", "作詞者", "作曲者", "編曲者", "作词", "作曲", "编曲", "編曲", "制作人", "製作人", "監製", "监制", "混音", "母帶", "母带", "錄音", "录音", "和聲", "和声", "吉他", "貝斯", "贝斯", "鍵盤", "键盘", "弦樂", "弦乐", "作詞", "作詩", "歌詞", "制作", "プロデュース", "コーラス", "작사", "작곡", "편곡", "프로듀싱", "프로듀서", "词", "曲", "Words and Music by", "Music and Lyrics by", "Lyrics and Music by", "Lyrics & Music by", "Music & Lyrics by", "Written & Produced by", "Produced & Written by", "Composed & Arranged by", "Produced by", "Lyrics by", "Composed by", "Arranged by", "Written by", "Music by", "Words by", "Mixed by", "Mastered by", "Recorded by", "Engineered by", "Additional Production by", "Vocal Production by", "Composers", "Lyricists", "Producers", "Songwriters", "Songwriter", "Composer", "Lyricist", "Producer", "Executive Producer", "Arranger", "Credits", "Credit", "Guitar", "Bass", "Drums", "Piano", "Keyboard", "Chorus Arrange", "Chorus", "Arrange", "Arrangement", "Vocal", "Vocals", "Mix", "Mastering", "Recording", "Programming", "Strings", "Brass", "Vocal Arrangement", "Vocal Arranged by", "Digital Editing", "Digital Editor", "Vocal Editing", "Vocal Direction", "Vocal Director", "Background Vocals", "Backing Vocals", "Chorus Arrangement", "String Arrangement", "Strings Arrangement", "Horn Arrangement", "Brass Arrangement", "Rhythm Arrangement", "Additional Arrangement", "Arranged & Produced by", "Produced & Arranged by", "Co-Produced by", "Executive Produced by", "Mixing Engineer", "Mastering Engineer", "Recording Engineer", "Sound Engineer", "Assistant Engineer", "Performed by", "Published by", "All Instruments", "Bass Guitar", "Electric Guitar", "Acoustic Guitar", "ボーカルアレンジ", "コーラスアレンジ", "ストリングスアレンジ", "보컬 디렉팅", "디지털 에디팅", "코러스 편곡", "스트링 편곡"]
 
 /// The line with any leading bracket decoration removed, so
 /// "【作詞】X" and "[Produced by] X" match their labels.
@@ -66,6 +66,29 @@ private func creditName(in trimmed: String, prefix: String) -> String? {
 
 private func isCreditLine(_ trimmed: String) -> Bool {
     creditPrefixes.contains { creditName(in: trimmed, prefix: $0) != nil }
+}
+
+/// Shorter, more generic role labels ("Editing: X",
+/// "Studio: X", "ミキシング：X"). A sung line could
+/// plausibly start with one of these words, so they
+/// only count as credits in the leading block, before
+/// the first real lyric line; the unambiguous roles
+/// above are dropped wherever a provider puts them.
+private let leadingCreditPrefixes = ["Editing", "Editor", "Mixing", "Engineer", "Studio", "Publisher", "Label", "Copyright", "Instruments", "Performance", "Synth", "Synthesizer", "ミキシング", "マスタリング", "レコーディング", "エンジニア", "演奏", "歌唱", "ギター", "ベース", "ドラム", "ピアノ", "キーボード", "シンセサイザー", "믹싱", "마스터링", "녹음", "엔지니어", "기타", "베이스", "드럼", "피아노", "키보드", "코러스", "보컬"]
+
+private func isLeadingCreditLine(_ trimmed: String) -> Bool {
+    if isCreditLine(trimmed) { return true }
+    // Generic labels need the colon form ("Editing: X")
+    // so a line that merely starts with the word stays.
+    return leadingCreditPrefixes.contains { prefix in
+        guard let name = creditName(in: trimmed, prefix: prefix)
+        else { return false }
+        let text = creditLineText(trimmed)
+        let rest = String(text.dropFirst(prefix.count))
+            .trimmingCharacters(in: .whitespaces)
+        return (rest.hasPrefix(":") || rest.hasPrefix("："))
+            && !name.isEmpty
+    }
 }
 
 private func creditNameValue(in trimmed: String, labels: [String]) -> String? {
@@ -548,7 +571,7 @@ final class LyricsClient {
         func isHeader(_ text: String) -> Bool {
             let trimmed = text.trimmingCharacters(in: .whitespaces)
             if trimmed.hasPrefix("作詞") || trimmed.hasPrefix("作曲") || trimmed.hasPrefix("編曲")
-                || isCreditLine(trimmed) {
+                || isLeadingCreditLine(trimmed) {
                 return true
             }
             // Credit names spilling onto their own lines,
@@ -641,7 +664,7 @@ final class LyricsClient {
                 lines = kept
             }
             var headerRemoved = 0
-            while headerRemoved < 6, let first = lines.first, isHeader(first.text) {
+            while headerRemoved < 16, let first = lines.first, isHeader(first.text) {
                 noteComposer(first.text.trimmingCharacters(in: .whitespaces))
                 lines.removeFirst()
                 headerRemoved += 1
@@ -672,7 +695,7 @@ final class LyricsClient {
                 lines = kept
             }
             var removed = 0
-            while removed < 6, let first = lines.first, isHeader(first) {
+            while removed < 16, let first = lines.first, isHeader(first) {
                 noteComposer(first.trimmingCharacters(in: .whitespaces))
                 lines.removeFirst()
                 removed += 1

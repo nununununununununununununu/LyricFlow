@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.37
+
+- 歌詞の先頭に「Vocal Arrangement : ...」「Digital Editing : ...」のようなクレジット行が混ざって表示されることがなくなった。今までは作詞・作曲・Produced byなどの決まった役割名だけをクレジット行として除いていたので、ボーカルアレンジやデジタル編集のような役割名の行は残ってしまっていた。これからは、そうした役割名の行もクレジットとして除く。EditingやStudioのような短い役割名は、先頭のクレジットの塊の中にあるときだけ除くので、歌詞が始まった後の行や、役割名で始まるだけの歌詞行はそのまま残る。先頭にクレジット行が長く続いていても、塊ごと除かれる。既に読み込んでキャッシュされた歌詞にも同じ除外が効く。手打ち歌詞や編集した歌詞には影響しない。
+
+- Credit lines such as "Vocal Arrangement : ..." and "Digital Editing : ..." no longer show at the top of the lyrics. Only a fixed set of role labels (lyricist, composer, Produced by, and the like) used to be dropped as credits, so lines naming roles like vocal arrangement or digital editing survived. Those role lines are now dropped as credits too. Shorter labels such as Editing or Studio only count inside the leading credit block, so lines after the lyrics have started, and sung lines that merely begin with such a word, stay. A long run of credit lines at the top is removed as one block. The same strip applies to lyrics already loaded into the cache. Hand-timed and edited lyrics are unaffected.
+
 ## v17.33.36
 
 - 同期歌詞で、ハイライトの移り方がv17.33.22時点の形に戻った。v17.33.25からは、行が上に動き始める瞬間に前の行のハイライトが消えて次の行がすぐ光る即時切替になっていたけど、これからは明るさ・ぼかし・大きさがなめらかに移り、カラオケの塗りも前の行からなだらかに消えていく。ドットが出る条件は今までどおりで、無音8秒以上の長い間だけドットが出て、短い間では出ない。間奏ドットの左位置、鼓動の効き、歌詞先頭のタイトル行の除外、歌詞カードの背景は今までどおり。
