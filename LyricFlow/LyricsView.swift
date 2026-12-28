@@ -4285,20 +4285,6 @@ struct SyncedLyricsScroller: View, Equatable {
         // readable — the request.
         let creditsHandover = context.focusIsCredits && appearanceIndex == context.referenceLineIndex
         let lit = isCurrent || creditsHandover
-        // The highlight moves in the same frame the
-        // focus flips — the frame the cascade starts
-        // the outgoing line travelling up (the focus
-        // line and everything above it travel with no
-        // stagger delay). The incoming line is lit at
-        // once and the outgoing line carries no
-        // highlight while it moves up: its sweep,
-        // brightness and blur cut instantly instead of
-        // easing off over the follow animation. Only
-        // the size change below still eases. Upcoming
-        // lines keep easing their dimming and blur as
-        // before, and the credits handover keeps its
-        // gentle fade, since nothing travels there.
-        let highlightCutsInstantly = (isCurrent || alreadySung) && !creditsHandover
         let blurRadius: CGFloat = (lit || interacting) ? 0 : min(1.5 + CGFloat(appearanceDistance - 1) * 0.5, 3.0)
         // On the credits handover only the highlight
         // clears: the last line keeps its size and
@@ -4325,15 +4311,14 @@ struct SyncedLyricsScroller: View, Equatable {
         let scale: CGFloat = (lit ? lyricLitScale : max(1.01 - CGFloat(appearanceDistance) * 0.015, 0.96))
             * (attachedHost != nil ? 0.62 : (line.isBackground ? 0.85 : 1.0))
         // The sweep view and the plain view are
-        // stacked, and which one shows cuts instantly
-        // with the focus (see highlightCutsInstantly):
-        // no crossfade, so a line travelling up never
-        // still carries its highlight. The sweep stays
-        // mounted for the current line AND the line
-        // just sung (the one before the focus, or the
-        // reference line while the dots hold the
-        // focus), so seeking back onto it lights it
-        // again without a remount.
+        // stacked and crossfade as the focus moves:
+        // the outgoing line's sweep eases off while
+        // the incoming line's sweep comes in. The
+        // sweep stays mounted for the current line
+        // AND the line just sung (the one before the
+        // focus, or the reference line while the dots
+        // hold the focus), so seeking back onto it
+        // lights it again without a remount.
         let previousIndex: Int = context.focusLineIndex.map { $0 - 1 } ?? context.referenceLineIndex
         // The sweep also pre-mounts shortly before the
         // line starts, so it is already running when the
@@ -4372,29 +4357,18 @@ struct SyncedLyricsScroller: View, Equatable {
             if showSweep {
                 ActiveSweepLine(player: player, line: line, end: lineEnd(at: line.index), contentWidth: contentWidth, fontSize: fontSize, fontWeightName: weightName, timingOffset: timingOffset, alignment: alignment, isCurrent: isCurrent, fadeDuration: animationsPaused ? 0 : (cascadeActive ? 0.15 : 0.45), maxCharacters: rowCharacterCap(for: line))
                     .opacity(isCurrent ? 1 : 0)
-                    // No fade on a highlight flip: the
-                    // sweep cuts off the outgoing line
-                    // and onto the incoming line in the
-                    // frame the focus moves, which is
-                    // the frame the upward travel
-                    // starts. The gentle fade remains
-                    // only where nothing travels (the
-                    // credits handover).
-                    .animation(highlightCutsInstantly || animationsPaused ? nil : (isCurrent ? .linear(duration: 0.01) : .easeInOut(duration: cascadeActive ? 0.15 : 0.45)), value: isCurrent)
+                    // The sweep crossfades with the
+                    // focus: it comes in almost at
+                    // once on the incoming line and
+                    // eases off the outgoing line,
+                    // faster while a cascade is
+                    // travelling than at rest.
+                    .animation(animationsPaused ? nil : (isCurrent ? .linear(duration: 0.01) : .easeInOut(duration: cascadeActive ? 0.15 : 0.45)), value: isCurrent)
             }
         }
         .font(.system(size: CGFloat(fontSize), weight: AppSettings.fontWeight(for: weightName)))
         .opacity(baseOpacity)
         .blur(radius: blurRadius)
-        // Brightness, blur and the sweep/plain cut
-        // inside this transaction land in the flip
-        // frame; the scale outside it keeps easing
-        // over the follow animation, so the size
-        // change stays smooth while the highlight
-        // itself has already moved.
-        .transaction { tx in
-            if highlightCutsInstantly { tx.animation = nil }
-        }
         .scaleEffect(scale, anchor: scaleAnchor)
         .animation(followAnimation, value: followPos)
         // Becoming (or stopping being) current
@@ -4434,11 +4408,10 @@ struct SyncedLyricsScroller: View, Equatable {
                 // The faint highlight on the current
                 // line's translation brightens and
                 // dims on exactly the lyric line's
-                // timing: instant on a highlight
-                // flip, easing otherwise, on the same
+                // timing, easing on the same
                 // triggers as the base line above.
-                .animation(highlightCutsInstantly ? nil : followAnimation, value: followPos)
-                .animation(highlightCutsInstantly ? nil : followAnimation, value: isCurrent)
+                .animation(followAnimation, value: followPos)
+                .animation(followAnimation, value: isCurrent)
                 .frame(maxWidth: .infinity,
                        alignment: alignment == .trailing ? .trailing : .leading)
                 .frame(height: attachedHost != nil ? 0 : translationRowHeight(for: line, contentWidth: contentWidth, context: context, manualState: manualState),

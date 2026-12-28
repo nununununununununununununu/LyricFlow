@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.36
+
+- 同期歌詞で、ハイライトの移り方がv17.33.22時点の形に戻った。v17.33.25からは、行が上に動き始める瞬間に前の行のハイライトが消えて次の行がすぐ光る即時切替になっていたけど、これからは明るさ・ぼかし・大きさがなめらかに移り、カラオケの塗りも前の行からなだらかに消えていく。ドットが出る条件は今までどおりで、無音8秒以上の長い間だけドットが出て、短い間では出ない。間奏ドットの左位置、鼓動の効き、歌詞先頭のタイトル行の除外、歌詞カードの背景は今までどおり。
+
+- In synced lyrics, the highlight moves between lines as it did in v17.33.22 again. Since v17.33.25 it cut instantly in the moment the lines started travelling up, the outgoing line's highlight already gone and the next line lit at once; now brightness, blur and size ease across, and the karaoke sweep fades off the outgoing line gradually. When dots appear is unchanged: only a long gap of 8s or more of silence earns them, and a short gap gets none. The interlude dots' left position, the pulse response, the lyric title-header strip, and the lyric card background are unchanged.
+
 ## v17.33.35
 
 - ハイライトの消え方が、v17.33.31より前の形に戻った。短い間（無音5秒から8秒未満）では前の行のハイライトが消えるだけになっていたけど、これからはドットなしのまま前の行が次の行までそのまま残る。カラオケの塗りに付けていた0.15秒の先行も外して、塗りは歌唱の時刻どおりに進む。ドットが出る条件は今までどおりで、無音8秒以上の長い間だけドットが出て、短い間では出ない。行が上に動き始める瞬間にハイライトが次の行へ移る形、間奏ドットの左位置、三点リーダーの位置、鼓動の効き、歌詞先頭のタイトル行の除外は今までどおり。
