@@ -1980,8 +1980,11 @@ struct SyncedLyricsScroller: View, Equatable {
     @State private var cardSharePresented: Bool = false
     @State private var cardShareItem: LyricCardShareItem? = nil
     @State private var cardPreviewPresented: Bool = false
-    @State private var cardPreviewImage: UIImage? = nil
-    @State private var cardRendering: Bool = false
+    /// The preview canvas's live background
+    /// renderer, so saving or sharing renders the
+    /// still from the instance on screen, at the
+    /// phase showing when the button is tapped.
+    @State private var cardRendererBox = LyricifyRendererBox()
     @AppStorage("bgBrightnessLyrics") private var bgBrightnessLyrics: Double = 0
     @AppStorage("bgSaturation") private var bgSaturation: Double = 1
 
@@ -2524,10 +2527,14 @@ struct SyncedLyricsScroller: View, Equatable {
         }
     }
 
-    /// The rendered card at its full 9:16
-    /// shape before it goes anywhere: saving
-    /// to Photos and the system share sheet
-    /// sit side by side at the bottom right.
+    /// The card at its full 9:16 shape before it
+    /// goes anywhere, with its background moving
+    /// exactly as lyrics mode moves it: the same
+    /// live renderer draws the canvas, and saving
+    /// or sharing captures the pattern showing at
+    /// the moment the button is tapped. Saving to
+    /// Photos and the system share sheet sit side
+    /// by side at the bottom right.
     @ViewBuilder
     private var cardPreview: some View {
         GeometryReader { geo in
@@ -2535,83 +2542,68 @@ struct SyncedLyricsScroller: View, Equatable {
                             (geo.size.height - 96) * 9 / 16)
             VStack(spacing: 0) {
                 Spacer(minLength: 0)
-                if cardPreviewImage == nil, cardRendering {
-                    // The preview presents at once with
-                    // the card itself live on screen;
-                    // the rendered image swaps in when
-                    // it is ready, identical in look.
-                    LyricCardExportView(
-                        texts: selectedTexts, title: cardTitle,
-                        artist: cardArtist, artwork: cardArtwork,
-                        player: player,
-                        backgroundStill: selectionBackgroundStill)
-                        .frame(width: 540, height: 960)
-                        .scaleEffect(width / 540, anchor: .topLeading)
-                        .frame(width: width, height: width * 16 / 9,
-                               alignment: .topLeading)
-                        .clipShape(RoundedRectangle(cornerRadius: 20))
-                        .shadow(color: .black.opacity(0.25),
-                                radius: 18, y: 8)
-                }
-                if let cardPreviewImage {
-                    Image(uiImage: cardPreviewImage)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: width, height: width * 16 / 9)
-                        .clipShape(RoundedRectangle(cornerRadius: 20))
-                        .shadow(color: .black.opacity(0.25),
-                                radius: 18, y: 8)
-                        .overlay(alignment: .bottomTrailing) {
-                            VStack(alignment: .trailing, spacing: 10) {
-                                if cardSaved {
-                                    Label("保存しました",
-                                          systemImage: "checkmark.circle.fill")
-                                        .font(.system(size: 14, weight: .semibold))
-                                        .foregroundStyle(.white)
-                                        .padding(.horizontal, 14)
-                                        .frame(height: 40)
-                                        .background(Color.black.opacity(0.55),
-                                                    in: Capsule())
-                                } else if cardSaveFailed {
-                                    Text("保存できませんでした")
-                                        .font(.system(size: 14, weight: .semibold))
-                                        .foregroundStyle(.white)
-                                        .padding(.horizontal, 14)
-                                        .frame(height: 40)
-                                        .background(Color.black.opacity(0.55),
-                                                    in: Capsule())
-                                }
-                                HStack(spacing: 10) {
-                                    Button {
-                                        saveLyricCard()
-                                    } label: {
-                                        Label("保存",
-                                              systemImage: "square.and.arrow.down")
-                                            .font(.system(size: 15, weight: .semibold))
-                                            .foregroundStyle(.black)
-                                            .padding(.horizontal, 16)
-                                            .frame(height: 44)
-                                            .background(Color.white, in: Capsule())
-                                    }
-                                    .accessibilityLabel("写真に保存します")
-                                    Button {
-                                        cardSharePresented = true
-                                    } label: {
-                                        Label("共有",
-                                              systemImage: "square.and.arrow.up")
-                                            .font(.system(size: 15, weight: .semibold))
-                                            .foregroundStyle(.white)
-                                            .padding(.horizontal, 16)
-                                            .frame(height: 44)
-                                            .background(Color(red: 0.05, green: 0.45, blue: 1.0),
-                                                        in: Capsule())
-                                    }
-                                    .accessibilityLabel("共有します")
-                                }
+                LyricCardExportView(
+                    texts: selectedTexts, title: cardTitle,
+                    artist: cardArtist, artwork: cardArtwork,
+                    player: player,
+                    liveRendererBox: cardRendererBox)
+                    .frame(width: 540, height: 960)
+                    .scaleEffect(width / 540, anchor: .topLeading)
+                    .frame(width: width, height: width * 16 / 9,
+                           alignment: .topLeading)
+                    .clipShape(RoundedRectangle(cornerRadius: 20))
+                    .shadow(color: .black.opacity(0.25),
+                            radius: 18, y: 8)
+                    .overlay(alignment: .bottomTrailing) {
+                        VStack(alignment: .trailing, spacing: 10) {
+                            if cardSaved {
+                                Label("保存しました",
+                                      systemImage: "checkmark.circle.fill")
+                                    .font(.system(size: 14, weight: .semibold))
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 14)
+                                    .frame(height: 40)
+                                    .background(Color.black.opacity(0.55),
+                                                in: Capsule())
+                            } else if cardSaveFailed {
+                                Text("保存できませんでした")
+                                    .font(.system(size: 14, weight: .semibold))
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 14)
+                                    .frame(height: 40)
+                                    .background(Color.black.opacity(0.55),
+                                                in: Capsule())
                             }
-                            .padding(14)
+                            HStack(spacing: 10) {
+                                Button {
+                                    saveLyricCard()
+                                } label: {
+                                    Label("保存",
+                                          systemImage: "square.and.arrow.down")
+                                        .font(.system(size: 15, weight: .semibold))
+                                        .foregroundStyle(.black)
+                                        .padding(.horizontal, 16)
+                                        .frame(height: 44)
+                                        .background(Color.white, in: Capsule())
+                                }
+                                .accessibilityLabel("写真に保存します")
+                                Button {
+                                    shareCardImage()
+                                } label: {
+                                    Label("共有",
+                                          systemImage: "square.and.arrow.up")
+                                        .font(.system(size: 15, weight: .semibold))
+                                        .foregroundStyle(.white)
+                                        .padding(.horizontal, 16)
+                                        .frame(height: 44)
+                                        .background(Color(red: 0.05, green: 0.45, blue: 1.0),
+                                                    in: Capsule())
+                                }
+                                .accessibilityLabel("共有します")
+                            }
                         }
-                }
+                        .padding(14)
+                    }
                 Spacer(minLength: 0)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -2644,11 +2636,56 @@ struct SyncedLyricsScroller: View, Equatable {
         }
     }
 
-    /// Adds the previewed card to Photos,
-    /// asking for add-only access the usual
-    /// way, and says so on the preview.
+    /// The card image at the pattern showing right
+    /// now, 1080x1920: the background still comes
+    /// from the preview canvas's own live renderer
+    /// -- same instance, mesh preset, artwork,
+    /// colours, audio level and animation time --
+    /// rendered synchronously on the main actor so
+    /// no frame can advance between the tap and
+    /// the capture, then composed with the card
+    /// exactly as the preview composes it. The
+    /// logical width matches the output size at
+    /// screen scale, so the blur covers the same
+    /// fraction of the width as in the preview.
+    /// Without a palette or artwork the live
+    /// background is not showing and the export
+    /// view's own fallback draws instead, as
+    /// before.
+    @MainActor
+    private func makeCardImage() -> UIImage? {
+        guard !selectedTexts.isEmpty else { return nil }
+        var backgroundStill: UIImage? = nil
+        if !player.backgroundPalette.isEmpty,
+           player.backgroundImage != nil {
+            backgroundStill = cardRendererBox.renderer?
+                .captureStill(
+                    width: 1080, height: 1920,
+                    logicalWidth: Float(
+                        1080 / UIScreen.main.scale))
+        }
+        let renderer = ImageRenderer(content:
+            LyricCardExportView(texts: selectedTexts,
+                                title: cardTitle,
+                                artist: cardArtist,
+                                artwork: cardArtwork,
+                                player: player,
+                                backgroundStill: backgroundStill)
+                .frame(width: 540, height: 960))
+        renderer.scale = 2
+        return renderer.uiImage
+    }
+
+    /// Adds the card, at the pattern showing when
+    /// the button was tapped, to Photos, asking
+    /// for add-only access the usual way, and
+    /// says so on the preview.
+    @MainActor
     private func saveLyricCard() {
-        guard let cardPreviewImage else { return }
+        guard let image = makeCardImage() else {
+            cardSaveFailed = true
+            return
+        }
         PHPhotoLibrary.requestAuthorization(for: .addOnly) { status in
             guard status == .authorized || status == .limited else {
                 DispatchQueue.main.async { cardSaveFailed = true }
@@ -2656,7 +2693,7 @@ struct SyncedLyricsScroller: View, Equatable {
             }
             PHPhotoLibrary.shared().performChanges {
                 PHAssetChangeRequest.creationRequestForAsset(
-                    from: cardPreviewImage)
+                    from: image)
             } completionHandler: { success, _ in
                 DispatchQueue.main.async {
                     cardSaved = success
@@ -2670,65 +2707,30 @@ struct SyncedLyricsScroller: View, Equatable {
         }
     }
 
-    /// Renders the chosen lines as the lyric
-    /// card image for the preview, where saving
-    /// to Photos and the system share sheet sit
-    /// side by side. The full-resolution still
-    /// renders off the main actor (reusing the
-    /// selection sheet's cached still when it is
-    /// already there at card size); only the
-    /// final ImageRenderer pass runs on the main
-    /// actor, after the preview is already up.
+    /// Shares the card at the pattern showing when
+    /// the button was tapped, through the system
+    /// share sheet.
     @MainActor
-    private func renderLyricCard() async {
-        guard !selectedTexts.isEmpty else { return }
-        let texts = selectedTexts
-        let title = cardTitle
-        let artist = cardArtist
-        let artwork = cardArtwork
-        let key = selectionBackgroundRenderKey + "|card"
-        var backgroundStill = HybridStillCache.shared.image(for: key)
-        if backgroundStill == nil, let request = hybridStillRequest() {
-            backgroundStill = await Task.detached(
-                priority: .userInitiated) {
-                Self.renderHybridStill(request, width: 1080, height: 1920)
-            }.value
-            if let backgroundStill {
-                HybridStillCache.shared.store(backgroundStill, for: key)
-            }
-        }
-        let renderer = ImageRenderer(content:
-            LyricCardExportView(texts: texts, title: title,
-                                artist: artist, artwork: artwork,
-                                player: player,
-                                backgroundStill: backgroundStill)
-                .frame(width: 540, height: 960))
-        renderer.scale = 2
-        guard let image = renderer.uiImage else {
-            cardRendering = false
-            return
-        }
-        cardPreviewImage = image
-        cardSaved = false
-        cardSaveFailed = false
-        cardShareItem = LyricCardShareItem(image: image,
-                                           title: title,
-                                           artist: artist,
-                                           artwork: artwork)
-        cardRendering = false
+    private func shareCardImage() {
+        guard let image = makeCardImage() else { return }
+        cardShareItem = LyricCardShareItem(
+            image: image, title: cardTitle,
+            artist: cardArtist, artwork: cardArtwork)
+        cardSharePresented = true
     }
 
     /// The card preview, where saving to Photos
-    /// and the system share sheet sit side by side.
-    /// It presents immediately; the card image
-    /// renders behind the live placeholder.
+    /// and the system share sheet sit side by
+    /// side. The canvas background moves live, so
+    /// the preview presents at once with nothing
+    /// to render first.
     @MainActor
     private func shareLyricCard() {
         guard !selectedTexts.isEmpty else { return }
-        cardPreviewImage = nil
-        cardRendering = true
+        cardSaved = false
+        cardSaveFailed = false
+        cardShareItem = nil
         cardPreviewPresented = true
-        Task { await renderLyricCard() }
     }
 
     /// One round action under the lyric list,
@@ -3313,7 +3315,7 @@ struct SyncedLyricsScroller: View, Equatable {
                             // without jumping.
                         })
                     .onLongPressGesture(
-                        minimumDuration: 0.30,
+                        minimumDuration: 0.20,
                         maximumDistance: 10,
                         pressing: { pressing in
                             if pressing {
@@ -7444,20 +7446,59 @@ final class CustomLyricsStore: ObservableObject {
 }
 
 
+/// The preview canvas's live background: the
+/// one leaf that observes the audio level, so
+/// a level change re-runs only this
+/// representable's update and never the card
+/// around it, exactly as the player's own
+/// pulsing background leaf is split.
+private struct LyricCardLiveBackground: View {
+    @ObservedObject var audioLevels: AudioLevelStore
+    var image: UIImage
+    var trackId: String
+    var variant: LyricifyBackgroundVariant
+    var poolColors: [UIColor]
+    var baseColor: UIColor
+    var baseTopColor: UIColor
+    var baseBottomColor: UIColor
+    var pulse: Bool
+    var rendererBox: LyricifyRendererBox
+
+    var body: some View {
+        LyricifyBackgroundView(
+            image: image,
+            trackId: trackId,
+            variant: variant,
+            poolColors: poolColors,
+            baseColor: baseColor,
+            baseTopColor: baseTopColor,
+            baseBottomColor: baseBottomColor,
+            lyricsMode: true,
+            pulse: pulse,
+            audioLevel: audioLevels.level,
+            paused: false,
+            rendererBox: rendererBox)
+    }
+}
+
 /// The shareable picture itself: the
 /// current-colours hybrid background filling
 /// the frame and the translucent card centred
-/// on it. The background arrives as a still
-/// frame rendered through the live
-/// background's own passes (the live view
-/// cannot go through ImageRenderer: its
+/// on it. In the preview the background is the
+/// live renderer itself, moving exactly as
+/// lyrics mode moves it; for the saved or
+/// shared image it arrives as a still frame
+/// captured from that same live instance at
+/// the tap, through the same passes (the live
+/// view cannot go through ImageRenderer: its
 /// timeline and Metal layers render as a
-/// placeholder), and the scrim, brightness,
-/// saturation and darkening overlay below are
-/// the ones the player lays over that
-/// background in lyrics mode. The plain-shape
-/// pools remain only as the fallback for when
-/// no still could be rendered.
+/// placeholder). Either way the scrim,
+/// brightness, saturation and darkening
+/// overlay below are the ones the player lays
+/// over that background in lyrics mode. The
+/// plain-shape pools remain only as the
+/// fallback for when no live background is
+/// showing.
 private struct LyricCardExportView: View {
     var texts: [String]
     var title: String
@@ -7465,6 +7506,10 @@ private struct LyricCardExportView: View {
     var artwork: UIImage?
     var player: PlayerController
     var backgroundStill: UIImage? = nil
+    /// Set only in the preview: the background
+    /// draws live through this box's renderer,
+    /// which saving and sharing then capture.
+    var liveRendererBox: LyricifyRendererBox? = nil
     @AppStorage("bgBrightnessLyrics") private var bgBrightnessLyrics: Double = 0
     @AppStorage("bgSaturation") private var bgSaturation: Double = 1
 
@@ -7561,7 +7606,36 @@ private struct LyricCardExportView: View {
                     startPoint: .top,
                     endPoint: .bottom
                 )
-                if let backgroundStill {
+                if let liveRendererBox,
+                   !palette.isEmpty,
+                   let image = player.backgroundImage {
+                    // The preview: the same live
+                    // renderer lyrics mode draws
+                    // with, at the same variant,
+                    // colours and pulse, inside the
+                    // same gradient, scrim,
+                    // brightness and saturation the
+                    // captured still is composed
+                    // with below.
+                    LyricCardLiveBackground(
+                        audioLevels: player.clock.audioLevels,
+                        image: image,
+                        trackId: player.currentTrack?.videoId ?? "",
+                        variant: materialScrim
+                            ? .hybrid : .currentHybrid,
+                        poolColors: [0, 1, 2, 3, 4, 0, 1].map { index in
+                            index < palette.count
+                                ? palette[index]
+                                    .backgroundPoolColor()
+                                : UIColor(white: 0, alpha: 0)
+                        },
+                        baseColor: base,
+                        baseTopColor: base.darkened(by: 0.08),
+                        baseBottomColor: base.darkened(by: 0.45),
+                        pulse: UserDefaults.standard
+                            .bool(forKey: "bgLyricifyPulse"),
+                        rendererBox: liveRendererBox)
+                } else if let backgroundStill {
                     Image(uiImage: backgroundStill)
                         .resizable()
                         .scaledToFill()

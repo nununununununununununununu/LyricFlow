@@ -1,5 +1,13 @@
 # Changelog
 
+## v17.33.12
+
+- 歌詞カードのプレビューで、背景が静止画ではなく歌詞モードと同じライブ背景で動くようになった。保存と共有は、ボタンを押した瞬間に見えている模様のまま1080x1920の画像になる。今までは別に描き直した静止画を使っていて、模様が潰れてほぼ一様な色に見えることがあった。カードの大きさや位置、カード自体の色、保存・共有の流れは今までどおり。
+- 歌詞の長押しが反応するまでの時間を0.30秒から0.20秒に短くした。指を動かせばスクロールになり、短く押せば今までどおりその行へ飛ぶ。
+
+- The lyric card preview now moves: its background is the same live renderer lyrics mode draws with, instead of a still. Saving and sharing capture the pattern showing at the moment the button is tapped, as a 1080x1920 image. The separately re-rendered still used before could flatten the pattern into a near-uniform colour. The card's size, position and colours, and the save and share flow, behave as before.
+- Long-pressing a lyric line answers sooner: recognition is 0.20 seconds instead of 0.30. Moving the finger still scrolls and a short tap still seeks to the line, as before.
+
 ## v17.33.11
 
 - 歌詞カードの歌詞の太さをheavyからboldに落とし、カードの枠線を外した。歌詞の大きさ、行間、余白、カードの色と形、ジャケ写の列、曲名とアーティスト名の太さは今までどおり。

@@ -84,6 +84,15 @@ enum LyricifyBackgroundVariant {
     case amll
 }
 
+/// Holds the renderer behind a live background
+/// view so the lyric card can render a still from
+/// that same instance -- same artwork, colours,
+/// mesh preset and animation time -- at the moment
+/// saving or sharing is tapped.
+final class LyricifyRendererBox {
+    weak var renderer: LyricifyBackgroundRenderer?
+}
+
 /// A Lyricify background drawn with Metal over
 /// whatever is behind it. If Metal or the shader is
 /// unavailable the view stays transparent and the
@@ -111,9 +120,14 @@ struct LyricifyBackgroundView: UIViewRepresentable {
     /// While the player is dragged closed, time stops
     /// advancing (same pause as the pool background).
     var paused: Bool
+    /// When set, receives this view's renderer so a
+    /// still can be captured from the live instance.
+    var rendererBox: LyricifyRendererBox? = nil
 
     func makeCoordinator() -> LyricifyBackgroundRenderer {
-        LyricifyBackgroundRenderer()
+        let renderer = LyricifyBackgroundRenderer()
+        rendererBox?.renderer = renderer
+        return renderer
     }
 
     func makeUIView(context: Context) -> MTKView {
@@ -145,6 +159,7 @@ struct LyricifyBackgroundView: UIViewRepresentable {
     }
 
     func updateUIView(_ view: MTKView, context: Context) {
+        rendererBox?.renderer = context.coordinator
         context.coordinator.update(
             image: image, trackId: trackId, variant: variant,
             poolColors: poolColors, baseColor: baseColor,
@@ -507,9 +522,21 @@ final class LyricifyBackgroundRenderer: NSObject, MTKViewDelegate {
         // The still stands where the current pools
         // stand now: their drift runs on wall-clock
         // time, so the still's phase does too,
-        // instead of the renderer's own zero.
+        // instead of the renderer's own zero. The
+        // raw wall-clock value is around 8.2e8
+        // seconds, and the shader's time uniform is
+        // a Float with a spacing of 64 at that
+        // magnitude, so every sin/cos phase in the
+        // pool drift and the mesh warp collapsed to
+        // a coarse grid and the pattern flattened.
+        // Folding the time into one hour keeps the
+        // phases distinct at Float precision (the
+        // largest shader argument stays under 400
+        // radians) while the pools still stand at
+        // a wall-clock phase.
         renderer.animationTime =
             Date().timeIntervalSinceReferenceDate
+                .truncatingRemainder(dividingBy: 3600)
         renderer.update(
             image: image, trackId: trackId,
             variant: variant,
@@ -519,6 +546,27 @@ final class LyricifyBackgroundRenderer: NSObject, MTKViewDelegate {
             lyricsMode: true, pulse: pulse,
             audioLevel: audioLevel, paused: false)
         return renderer.renderStill(
+            width: width, height: height,
+            logicalWidth: logicalWidth)
+    }
+
+    /// One still frame from this live instance, at
+    /// its current animation time, mesh preset,
+    /// artwork, colours and audio level: the frame
+    /// the preview is showing at the moment of the
+    /// call, rendered at the requested size through
+    /// the same passes. The caller passes the
+    /// logical width matching the output size at
+    /// screen scale, so the blur covers the same
+    /// fraction of the width as on screen. Runs
+    /// synchronously on the caller's thread; the
+    /// live view draws on the main run loop, so a
+    /// main-actor call cannot interleave with a
+    /// frame and the captured phase is exact.
+    func captureStill(
+        width: Int, height: Int, logicalWidth: Float
+    ) -> UIImage? {
+        renderStill(
             width: width, height: height,
             logicalWidth: logicalWidth)
     }
