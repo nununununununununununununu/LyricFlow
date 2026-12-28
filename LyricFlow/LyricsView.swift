@@ -7839,21 +7839,14 @@ private struct LyricCardView: View {
             // the right.
             .frame(maxWidth: .infinity, alignment: .leading)
             // The lyric area is darkened less
-            // than the jacket row below, easing
-            // down to the jacket row's level at
-            // its bottom edge so the two areas
-            // meet without a step or a line.
-            .background(LinearGradient(
-                stops: [
-                    .init(color: Color.black.opacity(0.20),
-                          location: 0),
-                    .init(color: Color.black.opacity(0.20),
-                          location: 0.75),
-                    .init(color: Color.black.opacity(0.30),
-                          location: 1)
-                ],
-                startPoint: .top,
-                endPoint: .bottom))
+            // than the jacket row below, and
+            // the two levels meet at a clean
+            // edge: the lyric area stays at
+            // its own level right up to the
+            // boundary, with no fade between
+            // them and no gap or line at the
+            // join.
+            .background(Color.black.opacity(0.20))
             HStack(spacing: 16) {
                 Group {
                     if let artwork {
@@ -7882,12 +7875,14 @@ private struct LyricCardView: View {
             .padding(.top, 24)
             .padding(.bottom, 24)
             .frame(maxWidth: .infinity, alignment: .leading)
-            // The jacket row keeps the deeper
-            // level the lyric area eases down
-            // to, so the boundary between them
-            // carries no seam. Both layers are
-            // translucent, so the lyrics-mode
-            // background shows through the card.
+            // The jacket row keeps its deeper
+            // level right up to the boundary
+            // with the lyric area above, so
+            // the step between the two levels
+            // reads as one clean edge. Both
+            // layers are translucent, so the
+            // lyrics-mode background shows
+            // through the card.
             .background(Color.black.opacity(0.30))
         }
         .clipShape(RoundedRectangle(cornerRadius: 24))

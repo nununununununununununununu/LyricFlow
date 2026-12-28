@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.26
+
+- 歌詞カードで、歌詞の部分（薄い方）とジャケ写の列（濃い方）の境目がはっきりするようになった。今までは歌詞の部分の下の方で濃さがなだらかに移っていたので、境目がぼんやりしていた。これからは境目の位置で濃さがぱっと切り替わる。歌詞の部分の黒20%とジャケ写の列の黒30%、余白、カードの中央配置、文字の大きさと太さ、背景の動き、保存と共有は今までどおり。
+
+- On the lyric card, the boundary between the lighter lyric area and the deeper jacket row is now sharp. The lyric area used to ease into the deeper level near its bottom, so the boundary looked blurred. Now the level switches cleanly at the boundary. The lyric area's 20% black and the jacket row's 30%, the padding, the card's centring, text size and weight, the moving background, and save/share are unchanged.
+
 ## v17.33.25
 
 - 同期歌詞で、ハイライトが次の行へ移るタイミングが、行が上に動き始める瞬間と同時になった。今までは上に動き始めてからも前の行のハイライトが少し残って見え、次の行の明るさも遅れてついてきていた。これからは動き始める瞬間に前の行のハイライトは消えていて、次の行がすぐ光る。行の大きさの変化とカスケードの動き、スクロール、間奏のドットは今までどおりなめらか。
