@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.40
+
+- キューのパネルが、履歴の位置から少しずれただけの状態でも、吸われて履歴だけの位置に直るようになった。v17.33.39では、履歴の位置から24pt以上初期画面の方へ動くと初期画面へ吸われていたので、再生中のヘッダーが下に少し見える程度にずれただけでも初期画面まで行ってしまうことがあった。これからは、どちらかの位置から88pt未満のずれは元の位置へ戻り、88pt以上動いたスクロールや、勢いで着地がそこまで届くフリックだけがもう一方の位置へ吸われる。初期画面の位置から少しずれた場合も同じで、初期画面へ直る。履歴をさらに上へ大きくスクロールして見返す操作と、初期画面より下へキューを大きくスクロールする操作は今までどおり自由にできる。吸われたときの軽い触覚フィードバックも今までどおりで、指で押さえている間は吸われない。
+
+- The queue panel now settles back onto the history-only position even when it has slipped only a little way off it. Since v17.33.39, moving 24pt or more from the history position toward the opening position drew the panel all the way there, so even a slip that merely let the now-playing header peek in at the bottom could end up at the opening position. Now a slip of under 88pt from either resting place returns to that place, and only a scroll that moves 88pt or more, or a flick whose momentum carries its landing that far, is drawn onto the other place. Slipping a little way off the opening position likewise settles back there. Scrolling well up into the history to browse it, and well down past the opening position into the queue, stay free as before. The light haptic tap when the panel is drawn in is unchanged, and nothing pulls while a finger still holds the panel.
+
 ## v17.33.39
 
 - キューのパネルが、少しのスクロールで初期画面の位置と履歴の位置のどちらかへ吸われて止まるようになった。今までは、初期画面から少しだけ履歴の方へスクロールしても、真ん中を越えないと元の初期画面へ戻ってしまい、履歴の位置から少しだけ戻るスクロールでも同じだった。これからは、どちらかの位置から24pt以上もう一方の方へ動いたスクロールは、そのままもう一方の位置まで吸われて止まる。ほんの少しだけ動かした場合は元の位置のまま。履歴をさらに上へ大きくスクロールして見返す操作と、初期画面より下へキューを大きくスクロールする操作は今までどおり自由にできる。吸われたときの軽い触覚フィードバックも今までどおりで、指で押さえている間は吸われない。

@@ -57,10 +57,12 @@ extension View {
 /// history is longer than the panel — the place where
 /// the most recent history track sits at the very
 /// bottom of the panel, just above where the header
-/// would peek in. A short scroll away from the header
-/// or from that history place is drawn onto the other
-/// one, so the panel never comes to rest half-way
-/// with the header cut off below the history.
+/// would peek in. A scroll that moves well away from
+/// the header or from that history place is drawn
+/// onto the other one, while one that only slips a
+/// little way off either place settles back onto it,
+/// so the panel never comes to rest half-way with
+/// the header peeking in below the history.
 /// Browsing further up a long history, or further
 /// down the queue, passes through untouched, apart
 /// from the catch at the history's top.
@@ -99,14 +101,15 @@ private struct PanelSnapBehavior: ScrollTargetBehavior {
     }
 
     /// Where the current scroll set out from, and
-    /// where the last one came to rest. A short
-    /// scroll's direction only reads against its
-    /// starting place: the same landing a little
-    /// below the history's place means returning to
-    /// the header when the scroll set out from the
-    /// history, and settling back on the history
-    /// when it set out from the header and fell
-    /// short. The starting place is recorded when
+    /// where the last one came to rest. A scroll's
+    /// direction only reads against its starting
+    /// place: a landing well below the history's
+    /// place means returning to the header when the
+    /// scroll set out from the history, while a
+    /// landing only a little below it is a slip that
+    /// settles back on the history, just as one a
+    /// little above the header settles back there.
+    /// The starting place is recorded when
     /// scrolling begins where the system reports the
     /// phase; elsewhere the last resting place
     /// stands in for it.
@@ -130,19 +133,22 @@ private struct PanelSnapBehavior: ScrollTargetBehavior {
     /// come to rest, or nil when it may rest there
     /// freely. Between the history's place and the
     /// header the panel always settles on one of the
-    /// two: a scroll that set out from either place
-    /// and moved a short way toward the other is
-    /// drawn onto the other, however short the move,
-    /// while one that barely moved stays where it
-    /// was. A scroll from elsewhere between the two
-    /// settles on the nearer, with the history's
-    /// place winning a little past the midpoint.
-    /// Above the history's place the catch reaches
-    /// 200pt back down toward it and 88pt at the
-    /// history's top; beyond that, browsing the
-    /// history is free. Past the header only a
-    /// landing within 88pt catches back, so
-    /// scrolling the queue itself is not held up.
+    /// two. A scroll that set out from either place
+    /// and slips only a little way toward the other
+    /// -- the header just peeking in below the
+    /// history, say -- settles back onto the place
+    /// it set out from; only a move well clear of
+    /// that place, or a flick whose landing carries
+    /// that far, is drawn onto the other. A scroll
+    /// from elsewhere between the two settles on the
+    /// nearer, with the history's place winning a
+    /// little past the midpoint. Above the history's
+    /// place the catch reaches 200pt back down
+    /// toward it and 88pt at the history's top;
+    /// beyond that, browsing the history is free.
+    /// Past the header only a landing within 88pt
+    /// catches back, so scrolling the queue itself
+    /// is not held up.
     static func settledPlace(proposed: CGFloat,
                              headerOffset: CGFloat,
                              containerHeight: CGFloat) -> CGFloat? {
@@ -157,11 +163,21 @@ private struct PanelSnapBehavior: ScrollTargetBehavior {
         let historyBottom = max(headerOffset - containerHeight, 0)
         let start = scrollStartOffset.isNaN
             ? lastRestingOffset : scrollStartOffset
-        // A short move toward the other resting
-        // place is enough to be drawn onto it; a
-        // move smaller than this is a nudge that
-        // stays where it was.
-        let drawThreshold: CGFloat = 24
+        // How far a landing must sit from the place
+        // a scroll set out from before it counts as
+        // heading for the other place rather than
+        // slipping off this one: a header's height,
+        // the same reach the catch past the header
+        // already uses, so a header merely peeking
+        // in below the history settles back out of
+        // sight. A flick reads through its landing,
+        // which its momentum carries well past this,
+        // while a slow drag let go inside it returns.
+        // When the two places sit closer than twice
+        // that -- a short history -- the boundary
+        // halves with the gap, never below a nudge.
+        let drawThreshold = min(
+            88, max(24, (headerOffset - historyBottom) / 2))
         if !start.isNaN, abs(start - headerOffset) <= 8 {
             if proposed <= headerOffset - drawThreshold,
                proposed >= historyBottom - 200 {
@@ -170,10 +186,21 @@ private struct PanelSnapBehavior: ScrollTargetBehavior {
                 }
                 return historyBottom
             }
+            if proposed > headerOffset - drawThreshold,
+               proposed <= headerOffset + 88 {
+                return headerOffset
+            }
         } else if !start.isNaN, abs(start - historyBottom) <= 8 {
             if proposed >= historyBottom + drawThreshold,
                proposed <= headerOffset + 88 {
                 return headerOffset
+            }
+            if proposed < historyBottom + drawThreshold,
+               proposed >= historyBottom - 200 {
+                if proposed <= 88, proposed < historyBottom - proposed {
+                    return 0
+                }
+                return historyBottom
             }
         }
         if proposed <= headerOffset {
