@@ -2682,11 +2682,31 @@ struct SyncedLyricsScroller: View, Equatable {
         var backgroundStill: UIImage? = nil
         if !player.backgroundPalette.isEmpty,
            player.backgroundImage != nil {
-            backgroundStill = cardRendererBox.renderer?
+            // Captured at the screen's own
+            // aspect and cropped to 9:16, the
+            // same field the preview draws:
+            // at the canvas's wider aspect the
+            // pools and blur mix vertically
+            // more than they do on the full
+            // screen, muting the colours.
+            let screenBounds = UIScreen.main.bounds
+            let captureHeight = max(1920, Int(
+                (1080 * screenBounds.height
+                    / max(screenBounds.width, 1)).rounded()))
+            if let captured = cardRendererBox.renderer?
                 .captureStill(
-                    width: 1080, height: 1920,
+                    width: 1080, height: captureHeight,
                     logicalWidth: Float(
-                        1080 / UIScreen.main.scale))
+                        1080 / UIScreen.main.scale)),
+               let cgImage = captured.cgImage,
+               let cropped = cgImage.cropping(to: CGRect(
+                    x: 0,
+                    y: CGFloat(captureHeight - 1920) / 2,
+                    width: 1080, height: 1920)) {
+                backgroundStill = UIImage(
+                    cgImage: cropped, scale: captured.scale,
+                    orientation: captured.imageOrientation)
+            }
         }
         let renderer = ImageRenderer(content:
             LyricCardExportView(texts: selectedTexts,
@@ -7703,6 +7723,23 @@ private struct LyricCardExportView: View {
                             .object(forKey: "bgLyricifyPulseStrength")
                             as? Double) ?? 0.04,
                         rendererBox: liveRendererBox)
+                    // Drawn at the screen's own
+                    // aspect, taller than the 9:16
+                    // canvas, and cropped to it by
+                    // the frame below. At the
+                    // canvas's wider aspect the
+                    // pools' vertical reach and the
+                    // blur cover a larger share of
+                    // the height than they do on
+                    // the full screen, so colours
+                    // stacked vertically mix into
+                    // one muted tone where lyrics
+                    // mode keeps them apart and
+                    // vivid. Same field, cropped,
+                    // mixes the same way.
+                    .frame(width: 540,
+                           height: 540 * UIScreen.main.bounds.height
+                               / max(UIScreen.main.bounds.width, 1))
                 } else if let backgroundStill {
                     Image(uiImage: backgroundStill)
                         .resizable()
@@ -7760,6 +7797,7 @@ private struct LyricCardExportView: View {
                 .frame(width: 408)
                 .shadow(color: .black.opacity(0.35), radius: 24, y: 10)
         }
+        .frame(width: 540, height: 960)
         .clipped()
     }
 
@@ -7845,11 +7883,10 @@ private struct LyricCardView: View {
             // its own level right up to the
             // boundary, with no fade between
             // them and no gap or line at the
-            // join. Both levels are light
-            // enough that the background's own
-            // colour shows through at close to
-            // its lyrics-mode strength.
-            .background(Color.black.opacity(0.10))
+            // join. Both layers are translucent,
+            // so the background colour shows
+            // through the card.
+            .background(Color.black.opacity(0.20))
             HStack(spacing: 16) {
                 Group {
                     if let artwork {
@@ -7886,7 +7923,7 @@ private struct LyricCardView: View {
             // layers are translucent, so the
             // lyrics-mode background shows
             // through the card.
-            .background(Color.black.opacity(0.20))
+            .background(Color.black.opacity(0.30))
         }
         .clipShape(RoundedRectangle(cornerRadius: 24))
     }

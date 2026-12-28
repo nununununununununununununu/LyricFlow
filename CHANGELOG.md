@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.28
+
+- 歌詞カードのプレビューと保存・共有画像の背景の色が、歌詞モードと同じ鮮やかさで出るようになった。今までは9:16のキャンバスの縦横比で背景を描いていたので、画面いっぱいの歌詞モードより縦方向に色が混ざりやすく、青とオレンジのような色が茶色っぽく控えめになっていた。これからは画面と同じ縦横比で描いて9:16に切り取るので、色の混ざり方が歌詞モードと揃う。あわせて、v17.33.27で下げたカードの中の黒の重ねは元の歌詞の部分20%・ジャケ写の列30%に戻した。薄い方と濃い方の差と境目の形、余白、カードの中央配置、文字の大きさと太さ、背景の動きは今までどおり。
+
+- The lyric card preview and the saved/shared image now show the background at the same vividness as lyrics mode. The background used to be drawn at the 9:16 canvas's aspect, where colours mix vertically more than they do full-screen in lyrics mode, so pairings like blue and orange came out muted and brownish. It is now drawn at the screen's own aspect and cropped to 9:16, so the colours mix the same way as in lyrics mode. The card's inner black layers, lowered in v17.33.27, are back to 20% over the lyric area and 30% over the jacket row. The step between the lighter and deeper areas, the sharp boundary, padding, the card's centring, text size and weight, and the moving background are unchanged.
+
 ## v17.33.27
 
 - 歌詞カードの色が鮮やかになった。カードの中の黒の重ねが、歌詞の部分で20%から10%、ジャケ写の列で30%から20%になり、背景の色が歌詞モードに近い強さで透けるようになった。薄い方と濃い方の差と、境目ではっきり切り替わる形、余白、カードの中央配置、文字の大きさと太さ、背景の動き、保存と共有は今までどおり。
