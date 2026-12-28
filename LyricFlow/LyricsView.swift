@@ -2043,15 +2043,21 @@ struct SyncedLyricsScroller: View, Equatable {
     /// the same faint card the tap flash draws,
     /// shown from touch down instead of waiting
     /// for the tap or the long press to land.
-    /// Cleared when the finger lifts, when the
-    /// touch turns into a scroll, and when the
-    /// long press opens the selection sheet.
+    /// Driven by the long press's pressing state,
+    /// so it clears when the finger lifts, when
+    /// the touch turns into a scroll and the long
+    /// press fails, and when the long press opens
+    /// the selection sheet.
     @State private var pressedLineIndex: Int? = nil
-    /// Whether the resting touch has moved far
-    /// enough to count as a scroll, so the card
-    /// stays off for the rest of that touch even
-    /// if the finger drifts back.
-    @State private var pressedTouchMoved: Bool = false
+    /// The line whose long press just opened the
+    /// selection sheet. The finger is still down
+    /// at that moment, and its release can still
+    /// land as a tap on the row, which would run
+    /// as a selection tap on the just-chosen line
+    /// and clear it. Taps on this line are ignored
+    /// until the guard lapses shortly after.
+    @State private var longPressReleaseGuardIndex: Int? = nil
+    @State private var longPressReleaseGuardTask: Task<Void, Never>? = nil
     @Environment(\.openURL) private var openURL
 
     private var selectedRange: ClosedRange<Int>? {
@@ -3316,7 +3322,11 @@ struct SyncedLyricsScroller: View, Equatable {
                     .contentShape(Rectangle())
                     .simultaneousGesture(SpatialTapGesture(coordinateSpace: .local)
                         .onEnded { value in
-                            if selectionAnchor != nil {
+                            if longPressReleaseGuardIndex == lineIndex {
+                                longPressReleaseGuardIndex = nil
+                                longPressReleaseGuardTask?.cancel()
+                                longPressReleaseGuardTask = nil
+                            } else if selectionAnchor != nil {
                                 extendSelection(to: lineIndex)
                             } else if isLyricTextTap(value.location,
                                                       line: lines[lineIndex],
@@ -3336,49 +3346,41 @@ struct SyncedLyricsScroller: View, Equatable {
                             // to tap for the controls
                             // without jumping.
                         })
-                    .simultaneousGesture(DragGesture(minimumDistance: 0)
-                        .onChanged { value in
-                            // Touch down rests the card
-                            // on the line at once, over
-                            // the same text area a tap
-                            // seeks from (anywhere on
-                            // the row while selecting,
-                            // matching the tap there).
-                            // Moving past the long
-                            // press's own distance turns
-                            // the touch into a scroll
-                            // and takes the card away.
-                            if hypot(value.translation.width,
-                                     value.translation.height) > 10 {
-                                pressedTouchMoved = true
-                                if pressedLineIndex == lineIndex {
-                                    pressedLineIndex = nil
-                                }
-                            } else if !pressedTouchMoved,
-                                      selectionAnchor != nil
-                                        || isLyricTextTap(
-                                            value.startLocation,
-                                            line: lines[lineIndex],
-                                            contentWidth: contentWidth,
-                                            context: context) {
-                                pressedLineIndex = lineIndex
-                            }
-                        }
-                        .onEnded { _ in
-                            pressedTouchMoved = false
-                            if pressedLineIndex == lineIndex {
-                                pressedLineIndex = nil
-                            }
-                        })
                     .onLongPressGesture(
                         minimumDuration: 0.20,
                         maximumDistance: 10,
                         pressing: { pressing in
+                            // The pressing state turns on
+                            // at touch down, before the
+                            // duration elapses, so the
+                            // resting card appears the
+                            // moment the finger lands.
+                            // It turns off when the finger
+                            // lifts and when the touch
+                            // becomes a scroll and the
+                            // long press fails, taking the
+                            // card away with it. The
+                            // gesture carries no touch
+                            // location, so the card rests
+                            // on the whole row; only the
+                            // tap seek is limited to the
+                            // text, as before.
                             if pressing {
                                 UIImpactFeedbackGenerator(
                                     style: .medium).prepare()
+                                pressedLineIndex = lineIndex
+                            } else if pressedLineIndex == lineIndex {
+                                pressedLineIndex = nil
                             }
                         }) {
+                        longPressReleaseGuardIndex = lineIndex
+                        longPressReleaseGuardTask?.cancel()
+                        longPressReleaseGuardTask = Task { @MainActor in
+                            try? await Task.sleep(nanoseconds: 1_000_000_000)
+                            guard !Task.isCancelled else { return }
+                            longPressReleaseGuardIndex = nil
+                            longPressReleaseGuardTask = nil
+                        }
                         beginSelection(at: lineIndex)
                     }
             } else if item.isCredits {

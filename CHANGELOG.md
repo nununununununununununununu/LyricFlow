@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.20
+
+- 歌詞の長押しで選択シートが開くようになった。触れた瞬間に灰色のカードが出て、0.20秒押し続けると選択シートが開く。歌詞の手動スクロールもできるようになった。短いタップでのシーク、選択中のタップでの範囲変更、カードとシートの見た目は今までどおり。
+
+- Long-pressing a lyric line opens the selection sheet again. The grey card appears the moment a finger lands, and holding for 0.20 seconds opens the sheet. Manual scrolling of the lyrics works again too. Tap-to-seek, tapping to change the selection, and how the card and sheet look are unchanged.
+
 ## v17.33.19
 
 - 歌詞選択シートの行カードの歌詞文字が2pt大きくなった。未選択の行も選択中の行も同じ大きさで、カードの角の丸み、余白、影、色、選択の仕組みは今までどおり。
