@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.33
+
+- 間奏の3点ドットが左に寄って、歌詞の文字の左端に揃うようになった。今まではドットの左端が歌詞の左端より12pt内側にあった。ドットの大きさ、間隔、膨らみと収縮の形（最後の大きな収縮を含む）、真ん中のドットの中心が固定される形は今までどおり。あわせて、プレイヤー右上の三点リーダーは元の位置に戻った。v17.33.17で4pt左にずらしていた分を外したので、通常モードでも歌詞モードでも星との間隔は元の形に戻る。星の位置は今までどおり。
+
+- The three interlude dots now sit further left, with the first dot's leading edge aligned to the lyric text's leading edge. It used to sit 12pt inside that edge. The dots' size, spacing, swell and contraction shapes (including the final large contraction), and the middle dot's fixed centre are unchanged. The ellipsis at the player's top right is also back in its original position: the 4pt leftward nudge from v17.33.17 is removed, so its gap from the star is back to the original in both normal and lyrics modes. The star's position is unchanged.
+
 ## v17.33.32
 
 - 同期歌詞で、ハイライトが次の待機中の行へ移るのが早くなった。今までは、行が上に動き始める瞬間に明るさと鮮明さは切り替わっていたけど、カラオケの塗り自体は歌い始めの時刻から始まっていたので、動き始めた行はしばらく薄いままで、ハイライトが遅れてついてくるように見えていた。これからは塗りも行の動き始めに合わせて入り始めるので、動き始める時点でハイライトはもう次の行に移っている。塗りの先行は最初の1秒ほどでなだらかに消えて、歌唱の時刻にそのまま合うようになる。カスケードの間隔と移動、スクロール、短い間のドットなしの形、重なった行の扱い、行の大きさの変化は今までどおり。

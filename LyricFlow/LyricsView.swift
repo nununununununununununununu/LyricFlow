@@ -6002,7 +6002,6 @@ struct InterludeDotsView: View {
             }
             .offset(x: middleOffset)
             .animation(nil, value: s)
-            .padding(.leading, 12)
             .frame(maxWidth: .infinity, alignment: .leading))
         }
         // Pre-finale: the same geometry (middle dot
@@ -6032,7 +6031,7 @@ struct InterludeDotsView: View {
             liveNow: liveNow,
             isPlaying: player.isPlaying
         )
-        .frame(width: 80, height: 11)
+        .frame(width: 68, height: 11)
         .frame(maxWidth: .infinity, alignment: .leading))
     }
 
@@ -6150,7 +6149,8 @@ struct InterludeDotsView: View {
 /// side-dot positions follow the same cosine wave
 /// the SwiftUI version sampled (rest 1.0, peak 1.20,
 /// spacing 8 + 3.2 * wave, middle centre fixed at
-/// 36.5), and each dot's opacity ramps to full white
+/// 24.5, so the first dot's leading edge sits on
+/// the lyric text's leading edge), and each dot's opacity ramps to full white
 /// in turn across the pre-finale span, exactly as
 /// `lit` computed it. Animations are (re)built only
 /// when the window, cycle or play state changes, or
@@ -6223,7 +6223,7 @@ private final class PulseDotsUIView: UIView {
         let phase = min(max(liveNow - start, 0), span)
         let waveNow = 0.5 - 0.5 * cos(phase / pulseCycle * 2 * Double.pi)
         let scaleNow = 1.0 + 0.20 * waveNow
-        let centresNow: [Double] = [17.5 - 3.2 * waveNow, 36.5, 55.5 + 3.2 * waveNow]
+        let centresNow: [Double] = [5.5 - 3.2 * waveNow, 24.5, 43.5 + 3.2 * waveNow]
 
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -6250,8 +6250,8 @@ private final class PulseDotsUIView: UIView {
             let f = Double(k) / Double(samples)
             let wave = 0.5 - 0.5 * cos(f * 2 * Double.pi)
             scaleValues.append(NSNumber(value: 1.0 + 0.20 * wave))
-            leftValues.append(NSNumber(value: 17.5 - 3.2 * wave))
-            rightValues.append(NSNumber(value: 55.5 + 3.2 * wave))
+            leftValues.append(NSNumber(value: 5.5 - 3.2 * wave))
+            rightValues.append(NSNumber(value: 43.5 + 3.2 * wave))
             keyTimes.append(NSNumber(value: f))
         }
         // Begin in the past by the position inside the
