@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.29
+
+- 歌詞カードのプレビューと保存・共有画像の背景が、枠の中に色が全部入った状態で、歌詞モードと同じ模様・同じ鮮やかさで出るようになった。v17.33.28では画面と同じ縦横比で描いて9:16に切り取っていたので、上下の色が枠の外に出て、枠の中は拡大された一部だけが見えていた。これからは9:16の枠いっぱいに背景を描き、プールの縦方向の届く範囲とぼかしだけを画面の縦横比に合わせて補正するので、色が縦に混ざりすぎて茶色っぽくなることもない。あわせて、背景の模様の位相とメッシュをアプリ全体で共有するようになった。今までは画面ごとに位相の起点とメッシュが別だったので、同じ曲でも歌詞モードとカードで模様の出方が違っていた。これからはプレビューも保存・共有の画像も、歌詞モードと同じ模様が同じ場所に出る。保存・共有は押した瞬間の模様のまま。カードの中の黒の重ね（歌詞の部分20%・ジャケ写の列30%）、薄い方と濃い方の差と境目の形、余白、カードの中央配置、文字の大きさと太さは今までどおり。
+
+- The lyric card preview and the saved/shared image now show the background with all of its colours inside the frame, in the same pattern and at the same vividness as lyrics mode. v17.33.28 drew the background at the screen's aspect and cropped it to 9:16, so the colours at the top and bottom fell outside the frame and only an enlarged part of the field showed inside it. The background is now drawn into the 9:16 frame itself, with only the pools' vertical reach and the blur corrected to the screen's aspect, so colours stacked vertically no longer mix into a muted brown. The background's pattern phase and mesh are also shared across the whole app now. Each surface used to start its phase at its own point under its own mesh, so the same track showed a different pattern in lyrics mode and on the card. The preview and the saved/shared image now show the same pattern in the same places as lyrics mode, and saving/sharing still captures the pattern at the moment of the tap. The card's inner black layers (20% over the lyric area, 30% over the jacket row), the step and sharp boundary between them, padding, the card's centring, and text size and weight are unchanged.
+
 ## v17.33.28
 
 - 歌詞カードのプレビューと保存・共有画像の背景の色が、歌詞モードと同じ鮮やかさで出るようになった。今までは9:16のキャンバスの縦横比で背景を描いていたので、画面いっぱいの歌詞モードより縦方向に色が混ざりやすく、青とオレンジのような色が茶色っぽく控えめになっていた。これからは画面と同じ縦横比で描いて9:16に切り取るので、色の混ざり方が歌詞モードと揃う。あわせて、v17.33.27で下げたカードの中の黒の重ねは元の歌詞の部分20%・ジャケ写の列30%に戻した。薄い方と濃い方の差と境目の形、余白、カードの中央配置、文字の大きさと太さ、背景の動きは今までどおり。

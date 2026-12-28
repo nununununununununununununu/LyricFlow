@@ -123,6 +123,16 @@ struct LyricifyBackgroundView: UIViewRepresentable {
     /// While the player is dragged closed, time stops
     /// advancing (same pause as the pool background).
     var paused: Bool
+    /// The aspect (width / height) whose vertical
+    /// colour mixing the hybrid pool field and the
+    /// vertical blur should match, when this view's
+    /// own frame has a different aspect. The pool
+    /// homes stay at their frame fractions, so the
+    /// whole field stands inside this frame; only
+    /// how far each pool and the blur reach
+    /// vertically follows the reference aspect.
+    /// Nil draws with this frame's own aspect.
+    var referenceAspect: Float? = nil
     /// When set, receives this view's renderer so a
     /// still can be captured from the live instance.
     var rendererBox: LyricifyRendererBox? = nil
@@ -157,7 +167,8 @@ struct LyricifyBackgroundView: UIViewRepresentable {
             baseBottomColor: baseBottomColor,
             lyricsMode: lyricsMode, pulse: pulse,
             pulseStrength: pulseStrength,
-            audioLevel: audioLevel, paused: paused)
+            audioLevel: audioLevel, paused: paused,
+            referenceAspect: referenceAspect)
         view.isPaused = paused
         return view
     }
@@ -171,13 +182,69 @@ struct LyricifyBackgroundView: UIViewRepresentable {
             baseBottomColor: baseBottomColor,
             lyricsMode: lyricsMode, pulse: pulse,
             pulseStrength: pulseStrength,
-            audioLevel: audioLevel, paused: paused)
+            audioLevel: audioLevel, paused: paused,
+            referenceAspect: referenceAspect)
         view.isPaused = paused
         if paused {
             // Render one frozen frame so artwork or size
             // changes still show while time is stopped.
             view.draw()
         }
+    }
+}
+
+/// The pattern state every background renderer
+/// shares: one animation clock and one mesh preset
+/// slot for the whole app. Each surface -- lyrics
+/// mode, the card preview canvas, a captured still
+/// -- draws through its own renderer, and with a
+/// clock and a preset slot per renderer the pools
+/// stood at a different phase under a different
+/// mesh on every surface, so the same track's
+/// background showed a different pattern in each
+/// place. Sharing both keeps the pattern the same
+/// wherever it is drawn; a still captured from a
+/// live renderer reads the phase that renderer is
+/// showing. The clock advances once per frame
+/// timestamp however many renderers draw that
+/// frame, and a paused renderer leaves it alone,
+/// so pausing one surface neither freezes nor
+/// steals time from the others.
+private final class LyricifySharedPattern {
+    static let shared = LyricifySharedPattern()
+
+    /// Random preset slot chosen once, like the
+    /// original renderer: portrait resolves the
+    /// slot to one of four meshes, landscape uses
+    /// it as-is.
+    let presetSlot = Int.random(in: 0..<5)
+
+    private let lock = NSLock()
+    private var time: Double = 0
+    private var lastTimestamp: Double = 0
+
+    var currentTime: Double {
+        lock.lock()
+        defer { lock.unlock() }
+        return time
+    }
+
+    /// Advances the clock to a frame timestamp and
+    /// returns the time to draw that frame with.
+    /// The step is capped the way each renderer
+    /// capped its own, so returning from a pause
+    /// or from the background moves the pattern by
+    /// at most a frame's worth.
+    func advance(to timestamp: Double) -> Double {
+        lock.lock()
+        defer { lock.unlock() }
+        if lastTimestamp > 0, timestamp > lastTimestamp {
+            time += min(timestamp - lastTimestamp, 0.1)
+        }
+        if timestamp > lastTimestamp {
+            lastTimestamp = timestamp
+        }
+        return time
     }
 }
 
@@ -192,6 +259,7 @@ final class LyricifyBackgroundRenderer: NSObject, MTKViewDelegate {
     private var pulseStrength: Double = 0.04
     private var audioLevel: Double = 0
     private var paused = false
+    private var referenceAspect: Float? = nil
 
     private var currentArtwork: MTLTexture?
     private var previousArtwork: MTLTexture?
@@ -214,8 +282,13 @@ final class LyricifyBackgroundRenderer: NSObject, MTKViewDelegate {
     private var transitionStart: Double = 0
     private var hasArtwork = false
 
-    private var animationTime: Double = 0
-    private var lastTimestamp: Double = 0
+    /// The shared pattern clock's current time:
+    /// every renderer draws the same phase, so the
+    /// pools and the mesh warp stand in the same
+    /// place on every surface.
+    private var animationTime: Double {
+        LyricifySharedPattern.shared.currentTime
+    }
 
     private var rotationSurface: MTLTexture?
     private var horizontalBlurSurface: MTLTexture?
@@ -231,10 +304,10 @@ final class LyricifyBackgroundRenderer: NSObject, MTKViewDelegate {
     private var amllMeshVertexBuffer: MTLBuffer?
     private var amllMeshIndexBuffer: MTLBuffer?
     private var amllMeshIndexCount = 0
-    // Random preset slot chosen once, like the
-    // original renderer: portrait resolves the slot
-    // to one of four meshes, landscape uses it as-is.
-    private let presetSlot = Int.random(in: 0..<5)
+    // The shared mesh preset slot: the same mesh
+    // warps the pattern on every surface.
+    private let presetSlot =
+        LyricifySharedPattern.shared.presetSlot
 
     // Defaults from the WinUI renderers and the public
     // settings: rotation scale 1, blur scale 1, modern
@@ -268,7 +341,8 @@ final class LyricifyBackgroundRenderer: NSObject, MTKViewDelegate {
         baseTopColor: UIColor, baseBottomColor: UIColor,
         lyricsMode: Bool,
         pulse: Bool, pulseStrength: Double = 0.04,
-        audioLevel: Double, paused: Bool
+        audioLevel: Double, paused: Bool,
+        referenceAspect: Float? = nil
     ) {
         self.variant = variant
         self.lyricsMode = lyricsMode
@@ -276,6 +350,7 @@ final class LyricifyBackgroundRenderer: NSObject, MTKViewDelegate {
         self.pulseStrength = pulseStrength
         self.audioLevel = audioLevel
         self.paused = paused
+        self.referenceAspect = referenceAspect
         let packed = Self.packPoolColors(
             poolColors: poolColors, baseColor: baseColor,
             baseTopColor: baseTopColor,
@@ -528,24 +603,11 @@ final class LyricifyBackgroundRenderer: NSObject, MTKViewDelegate {
         variant: LyricifyBackgroundVariant = .currentHybrid
     ) -> UIImage? {
         let renderer = LyricifyBackgroundRenderer()
-        // The still stands where the current pools
-        // stand now: their drift runs on wall-clock
-        // time, so the still's phase does too,
-        // instead of the renderer's own zero. The
-        // raw wall-clock value is around 8.2e8
-        // seconds, and the shader's time uniform is
-        // a Float with a spacing of 64 at that
-        // magnitude, so every sin/cos phase in the
-        // pool drift and the mesh warp collapsed to
-        // a coarse grid and the pattern flattened.
-        // Folding the time into one hour keeps the
-        // phases distinct at Float precision (the
-        // largest shader argument stays under 400
-        // radians) while the pools still stand at
-        // a wall-clock phase.
-        renderer.animationTime =
-            Date().timeIntervalSinceReferenceDate
-                .truncatingRemainder(dividingBy: 3600)
+        // The still stands where the pools stand
+        // now: it reads the shared pattern clock
+        // the live background draws with, so its
+        // phase and mesh are the ones on screen
+        // instead of a phase of its own.
         renderer.update(
             image: image, trackId: trackId,
             variant: variant,
@@ -630,11 +692,10 @@ final class LyricifyBackgroundRenderer: NSObject, MTKViewDelegate {
     }
 
     func draw(in view: MTKView) {
-        let now = CACurrentMediaTime()
-        if lastTimestamp > 0, !paused {
-            animationTime += min(now - lastTimestamp, 0.1)
+        if !paused {
+            _ = LyricifySharedPattern.shared
+                .advance(to: CACurrentMediaTime())
         }
-        lastTimestamp = now
 
         guard let drawable = view.currentDrawable,
               let outputDescriptor =
@@ -677,15 +738,38 @@ final class LyricifyBackgroundRenderer: NSObject, MTKViewDelegate {
         }
 
         let aspect = Float(outputWidth) / Float(outputHeight)
+        // A reference aspect keeps the hybrid field's
+        // vertical mixing at that aspect's rate while
+        // the field itself is drawn into this frame:
+        // the pool shader derives each pool's vertical
+        // reach from the aspect in viewScale (sigma is
+        // proportional to it), and the pool homes stay
+        // at their frame fractions either way, so
+        // every pool stands inside the frame and only
+        // its vertical reach follows the reference.
+        // The vertical blur is scaled by the same
+        // ratio below, so it covers the same fraction
+        // of the height as it does at the reference
+        // aspect instead of a larger one in a wider
+        // frame. Only the hybrid variants read
+        // viewScale this way; the rotating layers and
+        // the AMLL mesh keep the frame's own aspect.
+        let mixingAspect: Float
+        if variant == .hybrid || variant == .currentHybrid,
+           let referenceAspect, referenceAspect > 0 {
+            mixingAspect = referenceAspect
+        } else {
+            mixingAspect = aspect
+        }
         // The classic renderer uses its own view scale
         // (mirrored x, y = aspect); the modern one is
         // aspect-fill. The port originally used the
         // modern scale for both.
         let viewScale: SIMD2<Float> = variant == .classic
             ? SIMD2<Float>(-(aspect < 1 ? 1 / aspect : 1), aspect)
-            : (aspect >= 1
-                ? SIMD2<Float>(1, aspect)
-                : SIMD2<Float>(1 / aspect, 1))
+            : (mixingAspect >= 1
+                ? SIMD2<Float>(1, mixingAspect)
+                : SIMD2<Float>(1 / mixingAspect, 1))
         // The original sigma is an absolute logical-pixel
         // radius tuned on a desktop window (the demo
         // preview is ~1200 logical px wide): the formula
@@ -711,7 +795,8 @@ final class LyricifyBackgroundRenderer: NSObject, MTKViewDelegate {
             targetSigma * Float(rotationSurface.width)
                 / (Float(outputWidth) * Self.gaussianKernelSigma),
             targetSigma * Float(rotationSurface.height)
-                / (Float(outputHeight) * Self.gaussianKernelSigma))
+                / (Float(outputHeight) * Self.gaussianKernelSigma)
+                * mixingAspect / aspect)
         let transitionMix: Float
         if previousArtwork != nil {
             let progress = (animationTime - transitionStart)

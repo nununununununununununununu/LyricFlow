@@ -2682,31 +2682,21 @@ struct SyncedLyricsScroller: View, Equatable {
         var backgroundStill: UIImage? = nil
         if !player.backgroundPalette.isEmpty,
            player.backgroundImage != nil {
-            // Captured at the screen's own
-            // aspect and cropped to 9:16, the
-            // same field the preview draws:
-            // at the canvas's wider aspect the
-            // pools and blur mix vertically
-            // more than they do on the full
-            // screen, muting the colours.
-            let screenBounds = UIScreen.main.bounds
-            let captureHeight = max(1920, Int(
-                (1080 * screenBounds.height
-                    / max(screenBounds.width, 1)).rounded()))
-            if let captured = cardRendererBox.renderer?
+            // Captured at the canvas's own
+            // 1080x1920, the same field the
+            // preview draws inside its frame:
+            // the live renderer's reference
+            // aspect keeps the pools' vertical
+            // reach and the blur at the
+            // screen's rate, so the colours
+            // mix the way they do in lyrics
+            // mode with the whole field inside
+            // the picture.
+            backgroundStill = cardRendererBox.renderer?
                 .captureStill(
-                    width: 1080, height: captureHeight,
+                    width: 1080, height: 1920,
                     logicalWidth: Float(
-                        1080 / UIScreen.main.scale)),
-               let cgImage = captured.cgImage,
-               let cropped = cgImage.cropping(to: CGRect(
-                    x: 0,
-                    y: CGFloat(captureHeight - 1920) / 2,
-                    width: 1080, height: 1920)) {
-                backgroundStill = UIImage(
-                    cgImage: cropped, scale: captured.scale,
-                    orientation: captured.imageOrientation)
-            }
+                        1080 / UIScreen.main.scale))
         }
         let renderer = ImageRenderer(content:
             LyricCardExportView(texts: selectedTexts,
@@ -7562,6 +7552,17 @@ private struct LyricCardLiveBackground: View {
             pulseStrength: pulseStrength,
             audioLevel: audioLevels.level,
             paused: false,
+            // The canvas is wider than the screen,
+            // so its pools and blur would reach
+            // further down the frame and mix the
+            // colours vertically more than lyrics
+            // mode does. The screen's aspect as the
+            // reference keeps that vertical mixing
+            // at the screen's rate while the whole
+            // field is drawn inside the canvas.
+            referenceAspect: Float(
+                UIScreen.main.bounds.width
+                    / max(UIScreen.main.bounds.height, 1)),
             rendererBox: rendererBox)
     }
 }
@@ -7723,23 +7724,19 @@ private struct LyricCardExportView: View {
                             .object(forKey: "bgLyricifyPulseStrength")
                             as? Double) ?? 0.04,
                         rendererBox: liveRendererBox)
-                    // Drawn at the screen's own
-                    // aspect, taller than the 9:16
-                    // canvas, and cropped to it by
-                    // the frame below. At the
-                    // canvas's wider aspect the
-                    // pools' vertical reach and the
-                    // blur cover a larger share of
-                    // the height than they do on
-                    // the full screen, so colours
-                    // stacked vertically mix into
-                    // one muted tone where lyrics
-                    // mode keeps them apart and
-                    // vivid. Same field, cropped,
-                    // mixes the same way.
-                    .frame(width: 540,
-                           height: 540 * UIScreen.main.bounds.height
-                               / max(UIScreen.main.bounds.width, 1))
+                    // Drawn into the 9:16 canvas
+                    // itself, so every pool stands
+                    // inside the frame and nothing
+                    // is cropped away or enlarged.
+                    // The reference aspect above
+                    // keeps the pools' vertical
+                    // reach and the blur at the
+                    // screen's rate, so colours
+                    // stacked vertically stay apart
+                    // and vivid the way they do in
+                    // lyrics mode instead of mixing
+                    // into one muted tone.
+                    .frame(width: 540, height: 960)
                 } else if let backgroundStill {
                     Image(uiImage: backgroundStill)
                         .resizable()
