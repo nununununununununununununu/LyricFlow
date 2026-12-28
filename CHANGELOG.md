@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.35
+
+- ハイライトの消え方が、v17.33.31より前の形に戻った。短い間（無音5秒から8秒未満）では前の行のハイライトが消えるだけになっていたけど、これからはドットなしのまま前の行が次の行までそのまま残る。カラオケの塗りに付けていた0.15秒の先行も外して、塗りは歌唱の時刻どおりに進む。ドットが出る条件は今までどおりで、無音8秒以上の長い間だけドットが出て、短い間では出ない。行が上に動き始める瞬間にハイライトが次の行へ移る形、間奏ドットの左位置、三点リーダーの位置、鼓動の効き、歌詞先頭のタイトル行の除外は今までどおり。
+
+- How the highlight goes away is back to its form from before v17.33.31. In a short gap (5s to under 8s of silence) the previous line's highlight used to simply disappear; now, still with no dots, the previous line stays up until the next line begins. The karaoke sweep's 0.15s lead is also removed, so the sweep follows the sung timing exactly. When dots appear is unchanged: only a long gap of 8s or more of silence earns them, and a short gap gets none. The highlight moving to the next line in the moment the lines start travelling up, the interlude dots' left position, the ellipsis position, the pulse response, and the lyric title-header strip are unchanged.
+
 ## v17.33.34
 
 - 設定の「鼓動の強さ」を上げると、背景の鼓動がはっきり強くなるようになった。今までは音量から作る値を二乗していたので、普通の音量では上限の10%まで上げても背景は1%ほどしか拡大せず、ぼかしの効いた背景では変化がほとんど見えなかった。これからは二乗をやめて、既定の4%付近の見え方は今までと大きく変えずに、上限側では最大で12%ほどの深さまで効く形にした。スライダーの範囲（0〜10%）と保存済みの値の意味は今までどおり。歌詞カードの背景と選択行の静止画にも同じ効き方になる。背景の種類の固定（歌詞モードはハイブリッド、通常は自動、ANTENNAのジャケットだけ例外）は今までどおり。
