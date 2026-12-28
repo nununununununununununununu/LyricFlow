@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.18
+
+- 歌詞選択シートの行カードの角がもう少し丸くなった。白い未選択カードも選択中カードも同じ丸みで、カードの大きさ、余白、影、色、選択の仕組みは今までどおり。
+
+- The row cards in the lyric selection sheet are a little rounder at the corners. Unselected white cards and selected cards share the same rounding; card size, padding, shadow, colours, and how selection works are unchanged.
+
 ## v17.33.17
 
 - プレイヤーの3点ドットボタンが少し左に寄った。通常モードでも歌詞モードでも同じだけ左にずれ、星の位置、ジャケ写、曲名とアーティスト名、ボタンの大きさとタップ範囲は今までどおり。

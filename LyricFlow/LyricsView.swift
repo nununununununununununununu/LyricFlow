@@ -2282,13 +2282,13 @@ struct SyncedLyricsScroller: View, Equatable {
                                                     position: index
                                                         - (selectedRange?.lowerBound ?? index))
                                             } else {
-                                                RoundedRectangle(cornerRadius: 14)
+                                                RoundedRectangle(cornerRadius: 18)
                                                     .fill(Color(uiColor: .systemBackground))
                                                     .shadow(color: .black.opacity(0.10),
                                                             radius: 8, x: 0, y: 2)
                                             }
                                         }
-                                        .contentShape(RoundedRectangle(cornerRadius: 14))
+                                        .contentShape(RoundedRectangle(cornerRadius: 18))
                                         .animation(nil, value: chosen)
                                         .onTapGesture { extendSelection(to: index) }
                                         .id(index)
@@ -2539,7 +2539,7 @@ struct SyncedLyricsScroller: View, Equatable {
             .offset(y: -CGFloat(max(position, 0)) * pitch)
             .frame(width: geo.size.width, height: geo.size.height,
                    alignment: .topLeading)
-            .clipShape(RoundedRectangle(cornerRadius: 14))
+            .clipShape(RoundedRectangle(cornerRadius: 18))
             .shadow(color: .black.opacity(0.10),
                     radius: 8, x: 0, y: 2)
         }
