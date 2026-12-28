@@ -1,5 +1,13 @@
 # Changelog
 
+## v17.33.15
+
+- 歌詞に触れた瞬間に、灰色のカードがその行の後ろにすぐ出るようになった。今までは指を離したときか、長押しが成立するまで出なかった。離せば今までどおりその行へ飛び、長押しすれば歌詞カードの選択が開き、指を動かしてスクロールすればカードは消える。
+- 設定の「見た目」に「鼓動の強さ」スライダーを追加した。0%から10%まで1%刻みで、既定は今までどおりの4%。背景の鼓動がオンのとき、歌詞モードの背景と歌詞カードの背景の脈打ち方がこの強さになる。
+
+- Touching a lyric line now shows the grey card behind it at once, instead of only when the finger lifts or the long press lands. Lifting still seeks to that line, holding still opens the lyric-card selection, and moving into a scroll takes the card away.
+- Settings gained a pulse-strength slider under Appearance, from 0% to 10% in 1% steps, defaulting to the previous 4%. With the background pulse on, the lyrics-mode background and the lyric card's background pulse at this strength.
+
 ## v17.33.14
 
 - 明るいアルバム・プレイリストページで、真ん中の再生ボタンが黒のとき、両脇のシャッフルとダウンロードの丸ボタンも薄いグレーになり、アイコンは黒になった。今までは白っぽい丸に白いアイコンで、明るい背景では見えにくかった。暗いページでは今までどおり白っぽい丸に白いアイコン。ボタンの大きさと位置、真ん中のボタンの形と色、背景と文字は今までどおり。

@@ -2039,6 +2039,19 @@ struct SyncedLyricsScroller: View, Equatable {
     @State private var tapFlashIndex: Int? = nil
     @State private var tapFlashActive: Bool = false
     @State private var tapFlashTask: Task<Void, Never>? = nil
+    /// The line a finger is resting on right now:
+    /// the same faint card the tap flash draws,
+    /// shown from touch down instead of waiting
+    /// for the tap or the long press to land.
+    /// Cleared when the finger lifts, when the
+    /// touch turns into a scroll, and when the
+    /// long press opens the selection sheet.
+    @State private var pressedLineIndex: Int? = nil
+    /// Whether the resting touch has moved far
+    /// enough to count as a scroll, so the card
+    /// stays off for the rest of that touch even
+    /// if the finger drifts back.
+    @State private var pressedTouchMoved: Bool = false
     @Environment(\.openURL) private var openURL
 
     private var selectedRange: ClosedRange<Int>? {
@@ -2062,6 +2075,7 @@ struct SyncedLyricsScroller: View, Equatable {
         // recognised, before any state or sheet
         // work, so the gesture answers at once.
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        pressedLineIndex = nil
         settleTask?.cancel()
         interacting = true
         var transaction = Transaction()
@@ -2394,6 +2408,7 @@ struct SyncedLyricsScroller: View, Equatable {
         var baseTopColor: UIColor
         var baseBottomColor: UIColor
         var pulse: Bool
+        var pulseStrength: Double
         var audioLevel: Double
         var logicalWidth: Float
         var variant: LyricifyBackgroundVariant
@@ -2416,6 +2431,8 @@ struct SyncedLyricsScroller: View, Equatable {
             baseTopColor: base.darkened(by: 0.08),
             baseBottomColor: base.darkened(by: 0.45),
             pulse: UserDefaults.standard.bool(forKey: "bgLyricifyPulse"),
+            pulseStrength: (UserDefaults.standard
+                .object(forKey: "bgLyricifyPulseStrength") as? Double) ?? 0.04,
             audioLevel: player.clock.audioLevel,
             logicalWidth: Float(UIScreen.main.bounds.width),
             variant: cardBackgroundVariant)
@@ -2440,6 +2457,7 @@ struct SyncedLyricsScroller: View, Equatable {
             baseTopColor: request.baseTopColor,
             baseBottomColor: request.baseBottomColor,
             pulse: request.pulse,
+            pulseStrength: request.pulseStrength,
             audioLevel: request.audioLevel,
             width: width, height: height,
             logicalWidth: request.logicalWidth,
@@ -3274,7 +3292,8 @@ struct SyncedLyricsScroller: View, Equatable {
         Group {
             if let lineIndex = item.lineIndex, lines.indices.contains(lineIndex) {
                 lineView(line: lines[lineIndex], contentWidth: contentWidth, context: context)
-                    .scaleEffect(tapFlashIndex == lineIndex && tapFlashActive ? 0.97 : 1,
+                    .scaleEffect(pressedLineIndex == lineIndex
+                                     || (tapFlashIndex == lineIndex && tapFlashActive) ? 0.97 : 1,
                                  anchor: partAlignment(for: lines[lineIndex], sides: context.partSides) == .trailing
                                      ? .trailing : .leading)
                     .background {
@@ -3283,9 +3302,12 @@ struct SyncedLyricsScroller: View, Equatable {
                                 .fill(Color.white.opacity(0.16))
                                 .padding(.horizontal, -10)
                                 .padding(.vertical, -6)
-                        } else if tapFlashIndex == lineIndex {
+                        } else if pressedLineIndex == lineIndex
+                                    || tapFlashIndex == lineIndex {
                             RoundedRectangle(cornerRadius: 18)
-                                .fill(Color.white.opacity(tapFlashActive ? 0.14 : 0))
+                                .fill(Color.white.opacity(
+                                    pressedLineIndex == lineIndex
+                                        || tapFlashActive ? 0.14 : 0))
                                 .padding(.horizontal, -12)
                                 .padding(.vertical, -8)
                         }
@@ -3313,6 +3335,40 @@ struct SyncedLyricsScroller: View, Equatable {
                             // seek, so there was nowhere
                             // to tap for the controls
                             // without jumping.
+                        })
+                    .simultaneousGesture(DragGesture(minimumDistance: 0)
+                        .onChanged { value in
+                            // Touch down rests the card
+                            // on the line at once, over
+                            // the same text area a tap
+                            // seeks from (anywhere on
+                            // the row while selecting,
+                            // matching the tap there).
+                            // Moving past the long
+                            // press's own distance turns
+                            // the touch into a scroll
+                            // and takes the card away.
+                            if hypot(value.translation.width,
+                                     value.translation.height) > 10 {
+                                pressedTouchMoved = true
+                                if pressedLineIndex == lineIndex {
+                                    pressedLineIndex = nil
+                                }
+                            } else if !pressedTouchMoved,
+                                      selectionAnchor != nil
+                                        || isLyricTextTap(
+                                            value.startLocation,
+                                            line: lines[lineIndex],
+                                            contentWidth: contentWidth,
+                                            context: context) {
+                                pressedLineIndex = lineIndex
+                            }
+                        }
+                        .onEnded { _ in
+                            pressedTouchMoved = false
+                            if pressedLineIndex == lineIndex {
+                                pressedLineIndex = nil
+                            }
                         })
                     .onLongPressGesture(
                         minimumDuration: 0.20,
@@ -3408,6 +3464,10 @@ struct SyncedLyricsScroller: View, Equatable {
                                 dotsShiftIndex = nil
                             }
                             interacting = true
+                            // The touch is a scroll now,
+                            // so no line keeps the
+                            // resting card.
+                            pressedLineIndex = nil
                             // Watchdog: if the gesture is
                             // cancelled before it ends (view
                             // churn, a system interruption),
@@ -7462,6 +7522,7 @@ private struct LyricCardLiveBackground: View {
     var baseTopColor: UIColor
     var baseBottomColor: UIColor
     var pulse: Bool
+    var pulseStrength: Double
     var rendererBox: LyricifyRendererBox
 
     var body: some View {
@@ -7475,6 +7536,7 @@ private struct LyricCardLiveBackground: View {
             baseBottomColor: baseBottomColor,
             lyricsMode: true,
             pulse: pulse,
+            pulseStrength: pulseStrength,
             audioLevel: audioLevels.level,
             paused: false,
             rendererBox: rendererBox)
@@ -7634,6 +7696,9 @@ private struct LyricCardExportView: View {
                         baseBottomColor: base.darkened(by: 0.45),
                         pulse: UserDefaults.standard
                             .bool(forKey: "bgLyricifyPulse"),
+                        pulseStrength: (UserDefaults.standard
+                            .object(forKey: "bgLyricifyPulseStrength")
+                            as? Double) ?? 0.04,
                         rendererBox: liveRendererBox)
                 } else if let backgroundStill {
                     Image(uiImage: backgroundStill)

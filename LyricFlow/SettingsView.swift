@@ -11,6 +11,7 @@ struct SettingsView: View {
     @AppStorage("bgBrightnessNormal") private var bgBrightnessNormal: Double = 0
     @AppStorage("bgSaturation") private var bgSaturation: Double = 1
     @AppStorage("bgLyricifyPulse") private var bgLyricifyPulse = false
+    @AppStorage("bgLyricifyPulseStrength") private var bgLyricifyPulseStrength: Double = 0.04
     @AppStorage("motionArtwork") private var motionArtwork = "wifi"
     @AppStorage("spatialAudio") private var spatialAudio = false
     @AppStorage("hiResAudio") private var hiResAudio = false
@@ -128,6 +129,10 @@ struct SettingsView: View {
                     Text("分けない").tag("never")
                 }
                 Toggle("背景の鼓動（歌詞モード）", isOn: $bgLyricifyPulse)
+                VStack(alignment: .leading) {
+                    Text("鼓動の強さ: \(Int((bgLyricifyPulseStrength * 100).rounded()))%")
+                    Slider(value: $bgLyricifyPulseStrength, in: 0...0.10, step: 0.01)
+                }
                 VStack(alignment: .leading) {
                     Text("背景の明るさ（歌詞モード）: \(Int(bgBrightnessLyrics * 100))%")
                     Slider(value: $bgBrightnessLyrics, in: -0.4...0.4, step: 0.02)

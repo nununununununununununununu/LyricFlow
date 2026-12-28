@@ -6254,6 +6254,7 @@ private struct PulsingLyricifyBackgroundView: View {
     var baseBottomColor: UIColor
     var lyricsMode: Bool
     var pulse: Bool
+    var pulseStrength: Double
     var frozenAudioLevel: CGFloat
     var animationsPaused: Bool
 
@@ -6268,6 +6269,7 @@ private struct PulsingLyricifyBackgroundView: View {
             baseBottomColor: baseBottomColor,
             lyricsMode: lyricsMode,
             pulse: pulse,
+            pulseStrength: pulseStrength,
             audioLevel: animationsPaused
                 ? Double(frozenAudioLevel) : audioLevels.level,
             paused: animationsPaused)
@@ -6358,6 +6360,7 @@ struct PlayerBackgroundView: View {
         softened ? "auto" : "hybrid"
     }
     @AppStorage("bgLyricifyPulse") private var bgLyricifyPulse = false
+    @AppStorage("bgLyricifyPulseStrength") private var bgLyricifyPulseStrength: Double = 0.04
     /// "auto" measures the cover: a colourful,
     /// high-contrast cover keeps the current
     /// background, everything else uses hybrid
@@ -6619,6 +6622,7 @@ struct PlayerBackgroundView: View {
                         : base.darkened(by: 0.45),
                     lyricsMode: !softened,
                     pulse: bgLyricifyPulse,
+                    pulseStrength: bgLyricifyPulseStrength,
                     frozenAudioLevel: frozenAudioLevel,
                     animationsPaused: animationsPaused
                 )

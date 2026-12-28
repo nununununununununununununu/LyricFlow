@@ -116,6 +116,9 @@ struct LyricifyBackgroundView: UIViewRepresentable {
     var lyricsMode: Bool
     /// Bass pulse (lyrics mode only, user setting).
     var pulse: Bool
+    /// How far the pulse scales the image at full
+    /// power, as a fraction (0.04 by default).
+    var pulseStrength: Double = 0.04
     var audioLevel: Double
     /// While the player is dragged closed, time stops
     /// advancing (same pause as the pool background).
@@ -153,6 +156,7 @@ struct LyricifyBackgroundView: UIViewRepresentable {
             baseTopColor: baseTopColor,
             baseBottomColor: baseBottomColor,
             lyricsMode: lyricsMode, pulse: pulse,
+            pulseStrength: pulseStrength,
             audioLevel: audioLevel, paused: paused)
         view.isPaused = paused
         return view
@@ -166,6 +170,7 @@ struct LyricifyBackgroundView: UIViewRepresentable {
             baseTopColor: baseTopColor,
             baseBottomColor: baseBottomColor,
             lyricsMode: lyricsMode, pulse: pulse,
+            pulseStrength: pulseStrength,
             audioLevel: audioLevel, paused: paused)
         view.isPaused = paused
         if paused {
@@ -184,6 +189,7 @@ final class LyricifyBackgroundRenderer: NSObject, MTKViewDelegate {
     private var variant: LyricifyBackgroundVariant = .modern
     private var lyricsMode = false
     private var pulse = false
+    private var pulseStrength: Double = 0.04
     private var audioLevel: Double = 0
     private var paused = false
 
@@ -261,11 +267,13 @@ final class LyricifyBackgroundRenderer: NSObject, MTKViewDelegate {
         poolColors: [UIColor], baseColor: UIColor,
         baseTopColor: UIColor, baseBottomColor: UIColor,
         lyricsMode: Bool,
-        pulse: Bool, audioLevel: Double, paused: Bool
+        pulse: Bool, pulseStrength: Double = 0.04,
+        audioLevel: Double, paused: Bool
     ) {
         self.variant = variant
         self.lyricsMode = lyricsMode
         self.pulse = pulse
+        self.pulseStrength = pulseStrength
         self.audioLevel = audioLevel
         self.paused = paused
         let packed = Self.packPoolColors(
@@ -514,7 +522,8 @@ final class LyricifyBackgroundRenderer: NSObject, MTKViewDelegate {
         image: UIImage, trackId: String,
         poolColors: [UIColor], baseColor: UIColor,
         baseTopColor: UIColor, baseBottomColor: UIColor,
-        pulse: Bool, audioLevel: Double,
+        pulse: Bool, pulseStrength: Double = 0.04,
+        audioLevel: Double,
         width: Int, height: Int, logicalWidth: Float,
         variant: LyricifyBackgroundVariant = .currentHybrid
     ) -> UIImage? {
@@ -544,6 +553,7 @@ final class LyricifyBackgroundRenderer: NSObject, MTKViewDelegate {
             baseTopColor: baseTopColor,
             baseBottomColor: baseBottomColor,
             lyricsMode: true, pulse: pulse,
+            pulseStrength: pulseStrength,
             audioLevel: audioLevel, paused: false)
         return renderer.renderStill(
             width: width, height: height,
@@ -725,7 +735,7 @@ final class LyricifyBackgroundRenderer: NSObject, MTKViewDelegate {
             let level = Float(min(max(audioLevel, 0), 1))
             let power = level * level * level
                 * (level * (level * 6 - 15) + 10)
-            imageScale = 1 + 0.04 * power * power
+            imageScale = 1 + Float(pulseStrength) * power * power
         }
         // Classic always samples the central 0.8 of the
         // backdrop (ClassicTextureScale); modern uses 1
