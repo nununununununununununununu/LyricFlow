@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.13
+
+- 歌詞カードの歌詞まわりの余白を調整した。上下の余白が20ptになり（上は30ptから、下は24ptから）、左右は24ptのまま。ジャケ写の列の下の余白も24ptから20ptになった。カード自体もキャンバスの上下中央に置くようになり、少し上に寄っていた位置が中央になった。プレビューと保存・共有画像の両方で同じ位置になる。文字の大きさと太さ、行間、カードの幅、ジャケ写の大きさ、色と角丸、背景、保存と共有の流れは今までどおり。
+
+- The lyric card's padding around the lyrics changed: 20pt above and below (from 30pt and 24pt), with 24pt on the sides as before. The jacket row's bottom padding is also 20pt instead of 24pt. The card itself now sits at the vertical centre of the canvas instead of a little above it, in both the preview and the saved or shared image. Lyric size and weight, line spacing, the card's width, the artwork size, colours and corners, the background, and the save and share flow behave as before.
+
 ## v17.33.12
 
 - 歌詞カードのプレビューで、背景が静止画ではなく歌詞モードと同じライブ背景で動くようになった。保存と共有は、ボタンを押した瞬間に見えている模様のまま1080x1920の画像になる。今までは別に描き直した静止画を使っていて、模様が潰れてほぼ一様な色に見えることがあった。カードの大きさや位置、カード自体の色、保存・共有の流れは今までどおり。

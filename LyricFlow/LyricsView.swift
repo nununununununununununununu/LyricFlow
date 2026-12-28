@@ -7691,7 +7691,6 @@ private struct LyricCardExportView: View {
                           artist: artist, artwork: artwork)
                 .frame(width: 408)
                 .shadow(color: .black.opacity(0.35), radius: 24, y: 10)
-                .offset(y: -48)
         }
         .clipped()
     }
@@ -7764,8 +7763,8 @@ private struct LyricCardView: View {
                 }
             }
             .padding(.horizontal, 24)
-            .padding(.top, 30)
-            .padding(.bottom, 24)
+            .padding(.top, 20)
+            .padding(.bottom, 20)
             // The wash spans the card's full width,
             // like the jacket row's band below; sized
             // to the longest line it stopped short
@@ -7806,7 +7805,8 @@ private struct LyricCardView: View {
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 24)
-            .padding(.vertical, 24)
+            .padding(.top, 24)
+            .padding(.bottom, 20)
             // The jacket row sits on a deeper,
             // darker band than the lyric area
             // above it, over the same background
