@@ -7872,7 +7872,7 @@ private struct LyricCardView: View {
             }
             .padding(.horizontal, 24)
             .padding(.top, 24)
-            .padding(.bottom, 16)
+            .padding(.bottom, 24)
         }
         // One darkening layer behind the whole
         // card, rather than a layer per area,

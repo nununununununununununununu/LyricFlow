@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.22
+
+- 歌詞カードで、ジャケ写の列の下の余白が24ptになり、左の余白と同じになった。今までは16ptで、左より少し狭かった。ジャケ写の列の上と左右の余白24pt、歌詞の上下18pt・左右24pt、カードの中央配置、黒30%の重ねと区切り線なし、文字の大きさと太さ、背景の動き、保存と共有は今までどおり。
+
+- On the lyric card, the space below the jacket row is now 24pt, matching the space on its left. It was 16pt before, a little tighter than the left. The jacket row's 24pt top and side padding, the lyrics' 18pt top/bottom and 24pt sides, the card's centring, the 30% black layer with no divider, text size and weight, the moving background, and save/share are unchanged.
+
 ## v17.33.21
 
 - 歌詞カードで、歌詞の部分とジャケ写の列の境目にあった区切り線がなくなった。黒の重ねも部分ごとではなくカード全体に1枚になったので、境目に線や帯が出ず、カードが1枚の面として見える。カード全体の黒30%、余白、中央配置、文字の大きさと太さ、背景の動き、保存と共有は今までどおり。
