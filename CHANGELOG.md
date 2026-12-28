@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.38
+
+- キューのパネルが履歴の位置（最新の履歴曲が一番下になる場所）と初期画面の位置で確実に引っかかって止まるようになった。今までは、履歴の位置の少し手前で止まるスクロールや、勢いで引っかかり位置を通り過ぎて履歴が上部に中途半端に残るスクロールでは、引っかからずにそのまま止まってしまうことがあった。履歴の位置への引っかかり範囲を広げ、履歴が少しだけはみ出す場合に残っていた引っかからない隙間もなくした。あわせて、引っかかり範囲の中で止まったスクロールは、止まった後に履歴の位置か初期画面の位置へ寄せ直される。引っかかったときの軽い触覚フィードバックは今までどおり。履歴をさらに上へ自由に見返すスクロールと、キューをさらに下へ見るスクロールは今までどおり自由にできる。
+
+- The queue panel now catches reliably at the history position (the most recent history track at the very bottom) and at the opening position. A scroll easing to a stop short of the history position, or carried past a resting place by its momentum and left with the history cut off at the top, could come to rest half-way with no catch at all. The catch range at the history position is wider, the gap that left a landing uncaptured when the history only just overflowed the panel is closed, and a scroll that stops inside the catch range is settled onto the history or opening position once it has stopped moving. The light haptic tap when the catch engages is unchanged. Browsing further up the history and scrolling further down the queue stay free, as before.
+
 ## v17.33.37
 
 - 歌詞の先頭に「Vocal Arrangement : ...」「Digital Editing : ...」のようなクレジット行が混ざって表示されることがなくなった。今までは作詞・作曲・Produced byなどの決まった役割名だけをクレジット行として除いていたので、ボーカルアレンジやデジタル編集のような役割名の行は残ってしまっていた。これからは、そうした役割名の行もクレジットとして除く。EditingやStudioのような短い役割名は、先頭のクレジットの塊の中にあるときだけ除くので、歌詞が始まった後の行や、役割名で始まるだけの歌詞行はそのまま残る。先頭にクレジット行が長く続いていても、塊ごと除かれる。既に読み込んでキャッシュされた歌詞にも同じ除外が効く。手打ち歌詞や編集した歌詞には影響しない。
