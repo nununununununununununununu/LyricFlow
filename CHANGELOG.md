@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.14
+
+- 明るいアルバム・プレイリストページで、真ん中の再生ボタンが黒のとき、両脇のシャッフルとダウンロードの丸ボタンも薄いグレーになり、アイコンは黒になった。今までは白っぽい丸に白いアイコンで、明るい背景では見えにくかった。暗いページでは今までどおり白っぽい丸に白いアイコン。ボタンの大きさと位置、真ん中のボタンの形と色、背景と文字は今までどおり。
+
+- On a light album or playlist page, where the play pill in the middle is black, the shuffle and download circles flanking it are now light grey with black glyphs. They used to be pale circles with white glyphs, hard to see against a light background. On a dark page they stay pale with white glyphs, as before. Button sizes and positions, the play pill's shape and colour, the background and the text behave as before.
+
 ## v17.33.13
 
 - 歌詞カードの歌詞まわりの余白を調整した。上下の余白が20ptになり（上は30ptから、下は24ptから）、左右は24ptのまま。ジャケ写の列の下の余白も24ptから20ptになった。カード自体もキャンバスの上下中央に置くようになり、少し上に寄っていた位置が中央になった。プレビューと保存・共有画像の両方で同じ位置になる。文字の大きさと太さ、行間、カードの幅、ジャケ写の大きさ、色と角丸、背景、保存と共有の流れは今までどおり。

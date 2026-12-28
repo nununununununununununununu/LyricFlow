@@ -2976,12 +2976,15 @@ private struct PlaylistAlbumStylePage<Artwork: View, ToolbarMenu: View, RowMenu:
     ) -> some View {
         ZStack {
             Circle()
-                .fill(Color.white.opacity(0.24))
+                .fill(isLight ? Color.black.opacity(0.08)
+                              : Color.white.opacity(0.24))
             content()
-                .foregroundStyle(Color.white)
+                .foregroundStyle(isLight ? Color.black
+                                         : Color.white)
         }
         .overlay {
-            Circle().stroke(Color.white.opacity(0.10),
+            Circle().stroke(isLight ? Color.black.opacity(0.10)
+                                    : Color.white.opacity(0.10),
                             lineWidth: 1)
         }
         .contentShape(Circle())
@@ -7100,22 +7103,27 @@ struct AlbumPageView: View {
         .contentShape(shape)
     }
 
-    /// A translucent pale circle with a white glyph:
-    /// the shuffle button and the right-hand circle
-    /// flanking the play pill. The page colour shows
-    /// through the fill, so the circle reads as a
-    /// lighter shade of the page itself.
+    /// A translucent circle flanking the play pill:
+    /// the shuffle button and the right-hand circle.
+    /// On a dark page it is pale with a white glyph,
+    /// so the circle reads as a lighter shade of the
+    /// page itself; on a light page, where the play
+    /// pill is black, it is a light grey with a
+    /// black glyph instead.
     private func translucentCircle<Content: View>(
         @ViewBuilder content: () -> Content
     ) -> some View {
         ZStack {
             Circle()
-                .fill(Color.white.opacity(0.24))
+                .fill(isLight ? Color.black.opacity(0.08)
+                              : Color.white.opacity(0.24))
             content()
-                .foregroundStyle(Color.white)
+                .foregroundStyle(isLight ? Color.black
+                                         : Color.white)
         }
         .overlay {
-            Circle().stroke(Color.white.opacity(0.10),
+            Circle().stroke(isLight ? Color.black.opacity(0.10)
+                                    : Color.white.opacity(0.10),
                             lineWidth: 1)
         }
         .contentShape(Circle())
