@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.17
+
+- プレイヤーの3点ドットボタンが少し左に寄った。通常モードでも歌詞モードでも同じだけ左にずれ、星の位置、ジャケ写、曲名とアーティスト名、ボタンの大きさとタップ範囲は今までどおり。
+
+- The player's ellipsis button moved a little to the left, by the same amount in normal mode and lyrics mode. The star's position, the artwork, the title and artist names, and the button's size and tap area are unchanged.
+
 ## v17.33.16
 
 - 歌詞カードの余白を詰めた。歌詞部分の上下余白は20ptから18ptに、ジャケ写列の下余白は20ptから16ptになった。歌詞の左右24pt、カードの中央配置、ジャケ写列の上24ptと左24pt、ジャケ写の大きさと曲名との間、文字の大きさと太さ、背景、保存と共有は今までどおり。

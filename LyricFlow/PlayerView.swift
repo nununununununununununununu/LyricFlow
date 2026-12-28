@@ -3806,6 +3806,13 @@ private struct PlayerMenuCluster: View, Equatable {
                 }
             }
             .frame(width: 30, height: 40)
+            // Nudged a little left of the cluster's
+            // trailing edge. An offset rather than
+            // narrower spacing or trailing padding,
+            // so the star and the cluster's layout
+            // width stay put; the glyph and its
+            // 30x40 hit area move together.
+            .offset(x: -4)
         }
     }
 }
