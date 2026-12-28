@@ -3734,11 +3734,13 @@ struct SyncedLyricsScroller: View, Equatable {
                 // line begins, so it never crashes into the
                 // line's start (the slight anticipatory
                 // feint one described —
-                // kept really small). The sweep itself
-                // still runs on the true clock inside
-                // ActiveSweepLine, so nothing highlights
-                // early; the line is simply in place and
-                // lit the moment its singing starts.
+                // kept really small). The sweep shares
+                // the same anticipation at the line's
+                // start (see sweepProgress), so the
+                // highlight has already moved onto the
+                // line in the frame it starts travelling
+                // up, then settles back onto the true
+                // sung timing over the first second.
                 let waiting = isWaitingForFirstLine(
                     in: flow, at: t + timingOffset)
                 if waiting != waitingForFirstLine {
@@ -5247,7 +5249,22 @@ private struct ActiveSweepLine: View {
     /// the published currentTime arrives in bunches under
     /// load, which froze the sweep and then made it leap.
     private func sweepProgress(anchors: SweepAnchors, wall: Date) -> (sung: Double, fraction: Double) {
-        let adjusted = displayAdjusted(live: player.livePlaybackTime() + timingOffset, wall: wall)
+        let rawAdjusted = displayAdjusted(live: player.livePlaybackTime() + timingOffset, wall: wall)
+        // The sweep shares the focus flip's 0.15s
+        // anticipation at the line's start, so the
+        // front is already entering the line in the
+        // frame the line starts travelling up,
+        // instead of the line arriving dim (its sweep
+        // layer's unsung level) and only lighting
+        // once the singing itself begins. The lead
+        // then eases away over the first second, so
+        // the front settles back onto the true sung
+        // timing and never runs ahead through the
+        // rest of the line; the drawn time stays
+        // monotonic throughout (it advances at 0.85x
+        // while the lead decays).
+        let leadSpan = min(max((line.time + 0.85 - rawAdjusted) / 1.0, 0), 1)
+        let adjusted = rawAdjusted + 0.15 * leadSpan
         // The highlight must never be SEEN to start
         // mid-line. If
         // this view only mounted after the line had

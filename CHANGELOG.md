@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.32
+
+- 同期歌詞で、ハイライトが次の待機中の行へ移るのが早くなった。今までは、行が上に動き始める瞬間に明るさと鮮明さは切り替わっていたけど、カラオケの塗り自体は歌い始めの時刻から始まっていたので、動き始めた行はしばらく薄いままで、ハイライトが遅れてついてくるように見えていた。これからは塗りも行の動き始めに合わせて入り始めるので、動き始める時点でハイライトはもう次の行に移っている。塗りの先行は最初の1秒ほどでなだらかに消えて、歌唱の時刻にそのまま合うようになる。カスケードの間隔と移動、スクロール、短い間のドットなしの形、重なった行の扱い、行の大きさの変化は今までどおり。
+
+- In synced lyrics, the highlight now moves onto the next waiting line sooner. Brightness and sharpness already switched in the frame the line started travelling up, but the karaoke sweep itself only began at the line's sung start, so the travelling line stayed dim for a beat and the highlight read as catching up late. The sweep now enters with the travel, so the highlight has already moved by the time the line starts moving. Its lead eases away over roughly the first second, settling back onto the exact sung timing. Cascade spacing and travel, scrolling, the no-dots short gap, overlapping lines, and the size change are unchanged.
+
 ## v17.33.31
 
 - 5秒くらいの短い間では間奏ドットが出なくなった。今までは歌い終わりから5秒以上の無音（音節の時刻がない歌詞では行の開始同士で8秒以上）でドットが出ていた。これからは無音8秒以上（開始同士では12秒以上、冒頭も最初の行まで8秒以上）の長い間だけドットが出る。5秒から8秒未満の短い間では、ドットは出ず、スクロールも動かず、前の行のハイライトが消えるだけになる。次の待機中の行が動き始めた時点で、ハイライトはもうそちらへ移っている。手動で付けた間奏ドット、手動で非表示にした指定、間奏ドット表示の設定がオフのときの見え方は今までどおり。歌詞カードと選択シートの表示も今までどおり。
