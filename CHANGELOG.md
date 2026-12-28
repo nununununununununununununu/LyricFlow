@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.24
+
+- 歌詞カードで、歌詞の部分の色が薄くなった。歌詞の部分の黒の重ねが30%から20%になり、ジャケ写の列は今までどおり30%。歌詞の部分の下の方でなだらかに30%へ移るので、境目に線や段差は出ない。余白、カードの中央配置、文字の大きさと太さ、背景の動き、保存と共有は今までどおり。
+
+- On the lyric card, the lyric area is lighter. Its black layer drops from 30% to 20%, while the jacket row stays at 30%. The lyric area eases down to 30% near its bottom, so no line or step appears at the boundary. Padding, the card's centring, text size and weight, the moving background, and save/share are unchanged.
+
 ## v17.33.23
 
 - キューのパネルが履歴の位置（最新の履歴曲が一番下になる場所）と初期画面の位置で引っかかって止まるとき、軽い触覚フィードバックが確実に来るようになった。今までは弱くて気づけないことがあった。履歴の位置への引っかかりも少し強くなり、履歴を下へ戻るスクロールでは少し手前から止まり、履歴と初期画面の間では中点を少し過ぎても履歴の位置に止まる。履歴を上へ自由に見るスクロール、止まる位置そのもの、キューのスクロールは今までどおり。

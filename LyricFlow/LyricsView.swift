@@ -7837,13 +7837,20 @@ private struct LyricCardView: View {
             // short and left a darker strip at
             // the right.
             .frame(maxWidth: .infinity, alignment: .leading)
-            // The lyric area keeps a lighter wash
-            // than the jacket row below, fading
-            // to nothing at its bottom edge so
-            // the two areas meet without a step.
+            // The lyric area is darkened less
+            // than the jacket row below, easing
+            // down to the jacket row's level at
+            // its bottom edge so the two areas
+            // meet without a step or a line.
             .background(LinearGradient(
-                colors: [Color.white.opacity(0.04),
-                         Color.white.opacity(0)],
+                stops: [
+                    .init(color: Color.black.opacity(0.20),
+                          location: 0),
+                    .init(color: Color.black.opacity(0.20),
+                          location: 0.75),
+                    .init(color: Color.black.opacity(0.30),
+                          location: 1)
+                ],
                 startPoint: .top,
                 endPoint: .bottom))
             HStack(spacing: 16) {
@@ -7873,14 +7880,15 @@ private struct LyricCardView: View {
             .padding(.horizontal, 24)
             .padding(.top, 24)
             .padding(.bottom, 24)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            // The jacket row keeps the deeper
+            // level the lyric area eases down
+            // to, so the boundary between them
+            // carries no seam. Both layers are
+            // translucent, so the lyrics-mode
+            // background shows through the card.
+            .background(Color.black.opacity(0.30))
         }
-        // One darkening layer behind the whole
-        // card, rather than a layer per area,
-        // so no seam can form where the lyric
-        // area and the jacket row meet.
-        // Translucent, so the lyrics-mode
-        // background shows through the card.
-        .background(Color.black.opacity(0.30))
         .clipShape(RoundedRectangle(cornerRadius: 24))
     }
 }
