@@ -2260,7 +2260,7 @@ struct SyncedLyricsScroller: View, Equatable {
                                 if !text.isEmpty {
                                     let chosen = selectedRange?.contains(index) ?? false
                                     Text(text)
-                                        .font(.system(size: 18, weight: .semibold))
+                                        .font(.system(size: 20, weight: .semibold))
                                         .foregroundStyle(chosen ? .white : Color.primary.opacity(0.82))
                                         .frame(maxWidth: .infinity, alignment: .leading)
                                         .padding(.horizontal, 18)

@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.19
+
+- 歌詞選択シートの行カードの歌詞文字が2pt大きくなった。未選択の行も選択中の行も同じ大きさで、カードの角の丸み、余白、影、色、選択の仕組みは今までどおり。
+
+- The lyric text in the lyric selection sheet's row cards is 2pt larger. Unselected and selected rows share the same size; the cards' corner rounding, padding, shadow, colours, and how selection works are unchanged.
+
 ## v17.33.18
 
 - 歌詞選択シートの行カードの角がもう少し丸くなった。白い未選択カードも選択中カードも同じ丸みで、カードの大きさ、余白、影、色、選択の仕組みは今までどおり。
