@@ -7828,22 +7828,27 @@ private struct LyricCardView: View {
                 }
             }
             .padding(.horizontal, 24)
-            .padding(.top, 20)
-            .padding(.bottom, 20)
+            .padding(.top, 18)
+            .padding(.bottom, 18)
             // The wash spans the card's full width,
             // like the jacket row's band below; sized
             // to the longest line it stopped short
             // and left a darker strip at the right.
             .frame(maxWidth: .infinity, alignment: .leading)
             // The lyric area keeps a lighter wash
-            // than the jacket row below, so the
-            // jacket row reads deeper in colour.
+            // than the jacket row below, fading
+            // out at the divider so the two areas
+            // meet without a step.
             .background(LinearGradient(
                 colors: [Color.white.opacity(0.04),
-                         Color.white.opacity(0.02)],
+                         Color.white.opacity(0)],
                 startPoint: .top,
                 endPoint: .bottom))
-            .background(Color.black.opacity(0.38))
+            // The darkening matches the jacket
+            // row's value below, so the boundary
+            // between the two areas is continuous
+            // rather than a hard band.
+            .background(Color.black.opacity(0.30))
             Divider().overlay(Color.white.opacity(0.14))
             HStack(spacing: 16) {
                 Group {
@@ -7871,12 +7876,13 @@ private struct LyricCardView: View {
             }
             .padding(.horizontal, 24)
             .padding(.top, 24)
-            .padding(.bottom, 20)
-            // The jacket row sits on a deeper,
-            // darker band than the lyric area
-            // above it, over the same background
-            // at lyrics mode's brightness.
-            .background(Color.black.opacity(0.52))
+            .padding(.bottom, 16)
+            // The jacket row sits on the same
+            // darkening as the lyric area above
+            // it, over the same background at
+            // lyrics mode's brightness, so the
+            // card reads as one surface.
+            .background(Color.black.opacity(0.30))
         }
         // Translucent, so the lyrics-mode
         // background shows through the card.

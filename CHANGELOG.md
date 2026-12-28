@@ -1,5 +1,13 @@
 # Changelog
 
+## v17.33.16
+
+- 歌詞カードの余白を詰めた。歌詞部分の上下余白は20ptから18ptに、ジャケ写列の下余白は20ptから16ptになった。歌詞の左右24pt、カードの中央配置、ジャケ写列の上24ptと左24pt、ジャケ写の大きさと曲名との間、文字の大きさと太さ、背景、保存と共有は今までどおり。
+- 歌詞カード全体の透明度を上げて、背景がもう少し透けて見えるようになった。濃すぎたジャケ写列の暗さは歌詞部分と揃えて一段薄くなり、境目の段差もなくなった。薄い白の重ねも境目で消えるので、濃いところと薄いところの間に帯のような隙間が出ず、カード全体がひとつの面に見える。文字の読みやすさとカード外の背景の模様は今までどおり。
+
+- The lyric card's padding tightened: the lyric area's top and bottom padding went from 20pt to 18pt, and the jacket row's bottom padding from 20pt to 16pt. The lyric side padding of 24pt, the centred card, the jacket row's 24pt top and left padding, the artwork size and its gap to the title, the text size and weight, the background, and saving and sharing are unchanged.
+- The lyric card is more transparent overall, so the background shows through it a little more. The jacket row's overly dark band lightened to match the lyric area, and the step between them is gone; the pale wash also fades out at the divider, so no band-like gap opens between the darker and lighter parts and the card reads as one surface. Text readability and the background pattern outside the card are unchanged.
+
 ## v17.33.15
 
 - 歌詞に触れた瞬間に、灰色のカードがその行の後ろにすぐ出るようになった。今までは指を離したときか、長押しが成立するまで出なかった。離せば今までどおりその行へ飛び、長押しすれば歌詞カードの選択が開き、指を動かしてスクロールすればカードは消える。
