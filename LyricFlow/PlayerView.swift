@@ -47,17 +47,30 @@ private struct PanelSnapBehavior: ScrollTargetBehavior {
     /// most recent history track at the panel's
     /// bottom) or on the header's resting place (the
     /// position the panel opens at) gives one light
-    /// tap. The target can be proposed more than
-    /// once for one gesture, so taps are throttled;
-    /// a scroll already resting there stays silent.
+    /// tap. The generator is kept prepared so the
+    /// tap lands at full strength the moment the
+    /// panel stops. The target can be proposed more
+    /// than once for one gesture, so repeated
+    /// proposals for the same resting place within
+    /// half a second give one tap, while settling
+    /// on a different place taps again after a
+    /// short interval. A scroll already resting at
+    /// a place stays silent.
+    private static let catchGenerator =
+        UIImpactFeedbackGenerator(style: .rigid)
     private static var lastCatchHapticAt: Date = .distantPast
+    private static var lastCatchHapticPlace: CGFloat = .nan
 
-    private func catchHaptic() {
+    private func catchHaptic(at place: CGFloat) {
         let now = Date()
-        guard now.timeIntervalSince(Self.lastCatchHapticAt) > 0.4
-        else { return }
+        let sinceLast = now.timeIntervalSince(Self.lastCatchHapticAt)
+        let samePlace = abs(place - Self.lastCatchHapticPlace) <= 1
+        guard sinceLast > (samePlace ? 0.5 : 0.15) else { return }
         Self.lastCatchHapticAt = now
-        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        Self.lastCatchHapticPlace = place
+        Self.catchGenerator.prepare()
+        Self.catchGenerator.impactOccurred(intensity: 0.55)
+        Self.catchGenerator.prepare()
     }
 
     func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
@@ -79,16 +92,20 @@ private struct PanelSnapBehavior: ScrollTargetBehavior {
                 // Between that place and the header the
                 // header would rest cut off below the
                 // history, so settle on the nearer of
-                // the two. The proposed resting place
-                // already carries the gesture's
-                // momentum, so a flick toward either
-                // state lands on that state.
+                // the two, with the history's place
+                // winning a little past the midpoint so
+                // a scroll easing toward the history
+                // still catches there. The proposed
+                // resting place already carries the
+                // gesture's momentum, so a flick toward
+                // either state lands on that state.
                 let settled =
-                    proposed - historyBottom < headerOffset - proposed
+                    proposed - historyBottom
+                        <= (headerOffset - proposed) * 1.2
                     ? historyBottom : headerOffset
                 target.rect.origin.y = settled
-                if abs(proposed - settled) > 0.5 {
-                    catchHaptic()
+                if abs(proposed - settled) > 0.25 {
+                    catchHaptic(at: settled)
                 }
                 return
             }
@@ -96,16 +113,28 @@ private struct PanelSnapBehavior: ScrollTargetBehavior {
             // the panel stays free, apart from the
             // catches at its top and at the place where
             // the most recent track reaches the bottom.
-            if proposed <= 88 {
+            if historyBottom - proposed <= 120,
+               proposed * 2 >= historyBottom {
+                // Coming back down the history, the
+                // catch reaches a little further so a
+                // slow scroll easing toward the most
+                // recent track still stops with it at
+                // the panel's bottom instead of resting
+                // just short of it. Browsing higher up
+                // the history stays free. When the
+                // history only just overflows the panel
+                // this place sits near the top, so it
+                // takes the proposals nearer to it
+                // than to the top.
+                target.rect.origin.y = historyBottom
+                catchHaptic(at: historyBottom)
+            } else if proposed <= 88 {
                 target.rect.origin.y = 0
                 // With the whole history fitting, the
                 // top is the history's resting place.
-                if historyBottom == 0, abs(proposed) > 0.5 {
-                    catchHaptic()
+                if historyBottom == 0, abs(proposed) > 0.25 {
+                    catchHaptic(at: 0)
                 }
-            } else if historyBottom - proposed <= 88 {
-                target.rect.origin.y = historyBottom
-                catchHaptic()
             }
             return
         }
@@ -115,7 +144,7 @@ private struct PanelSnapBehavior: ScrollTargetBehavior {
         // at a time or further, is not held up.
         if proposed - headerOffset <= 44 {
             target.rect.origin.y = headerOffset
-            catchHaptic()
+            catchHaptic(at: headerOffset)
         }
     }
 }

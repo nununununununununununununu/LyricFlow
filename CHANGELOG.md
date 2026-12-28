@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.23
+
+- キューのパネルが履歴の位置（最新の履歴曲が一番下になる場所）と初期画面の位置で引っかかって止まるとき、軽い触覚フィードバックが確実に来るようになった。今までは弱くて気づけないことがあった。履歴の位置への引っかかりも少し強くなり、履歴を下へ戻るスクロールでは少し手前から止まり、履歴と初期画面の間では中点を少し過ぎても履歴の位置に止まる。履歴を上へ自由に見るスクロール、止まる位置そのもの、キューのスクロールは今までどおり。
+
+- When the queue panel catches and stops at the history position (the most recent history track at the very bottom) or at the opening position, a light haptic tap now lands reliably. It could be too faint to notice before. The catch at the history position is also a little stronger: scrolling back down the history stops there from slightly further away, and between the history and opening positions it still settles on the history a little past the midpoint. Browsing further up the history, the resting positions themselves, and scrolling the queue are unchanged.
+
 ## v17.33.22
 
 - 歌詞カードで、ジャケ写の列の下の余白が24ptになり、左の余白と同じになった。今までは16ptで、左より少し狭かった。ジャケ写の列の上と左右の余白24pt、歌詞の上下18pt・左右24pt、カードの中央配置、黒30%の重ねと区切り線なし、文字の大きさと太さ、背景の動き、保存と共有は今までどおり。
