@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.85
+
+- プレイリストとアルバムの曲番号が、20番台でも縦に割れなくなった。番号の幅が16ptしかなく、「2」のように幅のある数字が2つ並ぶと入りきらずに改行していたため、3桁まで1行に入る幅にした。あわせて、プレイリストのページをスクロールしても再生・シャッフル・ダウンロードのボタン行が上部についてこなくなり、スクロールで流れて消えるようになった。戻る・共有・三点リーダーの上部ボタンは今までどおり。
+
+- Track numbers on playlist and album pages no longer split vertically in the twenties. The number column was only 16pt wide, so two wide digits such as "2" did not fit and wrapped; it now holds three digits on one line. Scrolling a playlist page also no longer keeps the play, shuffle, and download row pinned at the top: it scrolls away with the page. The back, share, and ellipsis buttons at the top are unchanged.
+
 ## v17.33.84
 
 - リピート再生の状態でプレイリストやアルバムのページから再生すると、AutoPlayもオンになり、アルバムやプレイリストの次の曲がキューに入るようになった。リピートの状態はそのまま保持されるので、1曲リピートでは曲が終わると同じ曲がもう一度流れ、次へ進めばキューの曲が流れる。どの再生モードもオンでないときは、AutoPlayも勝手にオンにならず、どのモードもオフのまま、アルバムやプレイリストの次の曲などキューの曲が普通に流れる。検索や履歴など、他の画面からの再生は今までどおり。

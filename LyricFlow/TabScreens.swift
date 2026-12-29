@@ -2711,19 +2711,11 @@ struct UserPlaylistArtworkView: View {
     }
 }
 
-private struct PlaylistActionRowTopKey: PreferenceKey {
-    static var defaultValue: CGFloat = .greatestFiniteMagnitude
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        value = min(value, nextValue())
-    }
-}
-
 /// The album page's visual form, shared by the
 /// playlist pages: artwork-tinted flat background,
 /// centred header, translucent shuffle and download
-/// circles flanking the knocked-out play pill, a
-/// compact copy of that row pinned once it scrolls
-/// away, and a numbered track list with hairline
+/// circles flanking the knocked-out play pill, and
+/// a numbered track list with hairline
 /// separators. A playlist row also carries the
 /// artist under the title, since its tracks do not
 /// share one artist.
@@ -2747,7 +2739,6 @@ private struct PlaylistAlbumStylePage<Artwork: View, ToolbarMenu: View, RowMenu:
     @State private var tint: UIColor
     @State private var isLight: Bool
     @State private var artworkPalette: [UIColor] = []
-    @State private var actionRowTop: CGFloat = .greatestFiniteMagnitude
 
     init(title: String,
          subtitle: String,
@@ -2831,13 +2822,6 @@ private struct PlaylistAlbumStylePage<Artwork: View, ToolbarMenu: View, RowMenu:
                     header
                     if !tracks.isEmpty {
                         actionRow
-                            .background {
-                                GeometryReader { geo in
-                                    Color.clear.preference(
-                                        key: PlaylistActionRowTopKey.self,
-                                        value: geo.frame(in: .named("playlistScroll")).minY)
-                                }
-                            }
                     }
                     if showsProgress {
                         HStack {
@@ -2859,15 +2843,7 @@ private struct PlaylistAlbumStylePage<Artwork: View, ToolbarMenu: View, RowMenu:
                 .padding(.top, 22)
                 .frame(maxWidth: .infinity)
             }
-            .coordinateSpace(name: "playlistScroll")
-            .onPreferenceChange(PlaylistActionRowTopKey.self) { actionRowTop = $0 }
-            if !tracks.isEmpty, actionRowTop < 56 {
-                pinnedActionBar
-                    .transition(.opacity)
-                    .zIndex(1)
-            }
         }
-        .animation(.easeInOut(duration: 0.25), value: actionRowTop < 56)
         .background {
             pageBackground
                 .ignoresSafeArea()
@@ -3030,52 +3006,6 @@ private struct PlaylistAlbumStylePage<Artwork: View, ToolbarMenu: View, RowMenu:
         }
     }
 
-    private var pinnedActionBar: some View {
-        HStack(spacing: 16) {
-            Button {
-                play(shuffle: true)
-            } label: {
-                translucentCircle() {
-                    Image(systemName: "shuffle")
-                        .font(.system(size: 15, weight: .semibold))
-                }
-                .frame(width: 44, height: 44)
-            }
-            .buttonStyle(.plain)
-            Button {
-                play(shuffle: false)
-            } label: {
-                whiteKnockout(shape: Capsule()) {
-                    HStack(spacing: 7) {
-                        Image(systemName: "play.fill")
-                            .font(.system(size: 13, weight: .semibold))
-                        Text("再生")
-                            .font(.system(size: 15, weight: .semibold))
-                    }
-                }
-                .frame(maxWidth: 200)
-                .frame(height: 44)
-            }
-            .buttonStyle(.plain)
-            PlaylistDownloadCircle(tracks: tracks) { content in
-                translucentCircle { content }
-            }
-            .frame(width: 44, height: 44)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
-        .background {
-            ZStack {
-                Rectangle().fill(.ultraThinMaterial)
-                Rectangle().fill(tintColor.opacity(isLight ? 0.5 : 0.4))
-            }
-        }
-        .overlay(alignment: .bottom) {
-            Rectangle().fill(separatorColor).frame(height: 0.5)
-        }
-    }
-
     private var trackList: some View {
         VStack(spacing: 0) {
             if !tracks.isEmpty {
@@ -3092,7 +3022,9 @@ private struct PlaylistAlbumStylePage<Artwork: View, ToolbarMenu: View, RowMenu:
                             Text("\(index + 1)")
                                 .font(.system(size: 14))
                                 .foregroundStyle(secondaryText)
-                                .frame(width: 16, alignment: .leading)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.6)
+                                .frame(width: 26, alignment: .leading)
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(track.displayTitle)
                                     .font(.system(size: 14))
@@ -7369,16 +7301,17 @@ struct AlbumPageView: View {
                             // alignment left a wide,
                             // digit-count-dependent gap
                             // before one-digit numbers.
-                            // The frame width is
-                            // unchanged, so titles stay
-                            // where they were.
+                            // The frame holds three
+                            // digits on one line.
                             // The playing track keeps
                             // its number like every
                             // other row.
                             Text("\(index + 1)")
                                 .font(.system(size: 14))
                                 .foregroundStyle(secondaryText)
-                                .frame(width: 16, alignment: .leading)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.6)
+                                .frame(width: 26, alignment: .leading)
                             Text(track.displayTitle)
                                 .font(.system(size: 14))
                                 .foregroundStyle(primaryText)
@@ -7470,7 +7403,9 @@ struct AlbumPageView: View {
                                 Text("\(index + 1)")
                                     .font(.system(size: 14))
                                     .foregroundStyle(secondaryText)
-                                    .frame(width: 16, alignment: .leading)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.6)
+                                    .frame(width: 26, alignment: .leading)
                                 Text(track.displayTitle)
                                     .font(.system(size: 14))
                                     .foregroundStyle(primaryText)
