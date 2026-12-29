@@ -3922,36 +3922,287 @@ private struct DarkPlayerMenuButton: UIViewRepresentable {
     }
 }
 
-/// クレジットを表示: what is actually known
-/// about the song -- title, artist, album, the
-/// composer the lyrics credits carry, and the
-/// lyrics provider. Nothing is invented: a
-/// composer that was not found simply has no
-/// row.
+/// クレジットを表示: the song's credits in
+/// the catalogue page's shape -- jacket, title,
+/// artist, album and release date, a play
+/// button, a lyrics row, then the credit
+/// sections with a name and its roles per row.
+/// Only what a source actually carries is
+/// shown; a section with no known entries is
+/// absent, and the play and lyrics rows do
+/// what they say.
 struct TrackCreditsView: View {
     var track: Track
     var composer: String?
     var provider: String?
     @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var player: PlayerController
+    @State private var credits: SongCredits?
+    @State private var loading = true
+    @State private var showLyrics = false
 
     var body: some View {
         NavigationStack {
-            List {
-                row("曲名", track.title)
-                if !track.shownArtist.isEmpty {
-                    row("アーティスト", track.shownArtist)
+            ScrollView {
+                VStack(spacing: 20) {
+                    header
+                    playButton
+                    lyricsRow
+                    if loading {
+                        ProgressView()
+                            .padding(.vertical, 24)
+                    } else {
+                        ForEach(sections) { section in
+                            sectionView(section)
+                        }
+                    }
                 }
-                if !track.displayAlbum.isEmpty {
-                    row("アルバム", track.displayAlbum)
-                }
-                if let composer, !composer.isEmpty {
-                    row("作成", composer)
-                }
-                if let provider, !provider.isEmpty {
-                    row("歌詞提供", provider)
+                .padding(.horizontal, 16)
+                .padding(.top, 12)
+                .padding(.bottom, 32)
+            }
+            .background(Color(uiColor: .systemGroupedBackground))
+            .navigationTitle(track.title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button {
+                        dismiss()
+                    } label: {
+                        Image(systemName: "chevron.left")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(.primary)
+                            .frame(width: 36, height: 36)
+                            .background(Circle().fill(
+                                Color(uiColor: .secondarySystemGroupedBackground)))
+                    }
+                    .accessibilityLabel("閉じる")
                 }
             }
-            .navigationTitle("クレジット")
+        }
+        .presentationDetents([.large])
+        .environment(\.colorScheme, .light)
+        .preferredColorScheme(.light)
+        .task {
+            credits = await SongCreditsLookup.lookup(track: track)
+            loading = false
+        }
+        .sheet(isPresented: $showLyrics) {
+            CreditsLyricsView(track: track)
+                .environmentObject(player)
+        }
+    }
+
+    private var header: some View {
+        VStack(spacing: 14) {
+            TrackArtworkImage(track: track) {
+                ZStack {
+                    Color(uiColor: .tertiarySystemGroupedBackground)
+                    Image(systemName: "music.note")
+                        .font(.system(size: 44))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .frame(width: 240, height: 240)
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .shadow(color: .black.opacity(0.18), radius: 14, y: 6)
+            VStack(spacing: 4) {
+                Text(track.title)
+                    .font(.system(size: 24, weight: .bold))
+                    .multilineTextAlignment(.center)
+                if !subtitle.isEmpty {
+                    Text(subtitle)
+                        .font(.system(size: 15))
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var subtitle: String {
+        var parts: [String] = []
+        let artist = track.shownArtist.isEmpty
+            ? (credits?.artist ?? "") : track.shownArtist
+        if !artist.isEmpty { parts.append(artist) }
+        let album = track.displayAlbum.isEmpty
+            ? (credits?.album ?? "") : track.displayAlbum
+        if !album.isEmpty { parts.append(album) }
+        if let date = credits?.releaseDateText {
+            parts.append(date)
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    private var isCurrentTrack: Bool {
+        player.currentTrack?.videoId == track.videoId
+    }
+
+    private var playButton: some View {
+        Button {
+            if isCurrentTrack {
+                player.togglePlayPause()
+            } else {
+                Task { await player.start(track: track) }
+            }
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: isCurrentTrack && player.isPlaying
+                      ? "pause.fill" : "play.fill")
+                Text(isCurrentTrack && player.isPlaying
+                     ? "一時停止" : "再生")
+                    .font(.system(size: 17, weight: .semibold))
+            }
+            .foregroundStyle(.red)
+            .frame(width: 220, height: 52)
+            .background(Capsule().fill(
+                Color(uiColor: .secondarySystemGroupedBackground)))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var lyricsRow: some View {
+        Button {
+            showLyrics = true
+        } label: {
+            HStack(spacing: 14) {
+                Image(systemName: "quote.bubble")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(.red)
+                    .frame(width: 40, height: 40)
+                    .overlay(RoundedRectangle(cornerRadius: 10)
+                        .stroke(Color(uiColor: .separator), lineWidth: 1))
+                Text("歌詞を表示")
+                    .font(.system(size: 17))
+                    .foregroundStyle(.primary)
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(.tertiary)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .background(RoundedRectangle(cornerRadius: 24)
+                .fill(Color(uiColor: .secondarySystemGroupedBackground)))
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// The fetched sections, with what is known
+    /// here filled in only where the catalogue
+    /// page carried nothing: the performing
+    /// artist, the creator the lyrics credits
+    /// name, and the lyrics provider.
+    private var sections: [SongCredits.Section] {
+        var result = credits?.sections ?? []
+        if !result.contains(where: {
+            $0.title == "パフォーミングアーティスト"
+        }), !track.shownArtist.isEmpty {
+            result.insert(SongCredits.Section(
+                title: "パフォーミングアーティスト",
+                entries: [SongCredits.Entry(
+                    name: track.shownArtist, roles: ["アーティスト"])]),
+                at: 0)
+        }
+        if !result.contains(where: { $0.title == "作詞／作曲" }),
+           let composer, !composer.isEmpty {
+            let section = SongCredits.Section(
+                title: "作詞／作曲",
+                entries: composer
+                    .components(separatedBy: "、")
+                    .map { $0.trimmingCharacters(in: .whitespaces) }
+                    .filter { !$0.isEmpty }
+                    .map { SongCredits.Entry(name: $0, roles: ["作成"]) })
+            if let index = result.firstIndex(where: {
+                $0.title == "プロダクション／エンジニアリング"
+            }) {
+                result.insert(section, at: index)
+            } else {
+                result.append(section)
+            }
+        }
+        if let provider, !provider.isEmpty {
+            result.append(SongCredits.Section(
+                title: "歌詞提供",
+                entries: [SongCredits.Entry(
+                    name: provider, roles: ["歌詞"])]))
+        }
+        return result
+    }
+
+    private func sectionView(_ section: SongCredits.Section) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(section.title)
+                .font(.system(size: 20, weight: .bold))
+                .foregroundStyle(.secondary)
+                .padding(.leading, 4)
+            VStack(spacing: 0) {
+                ForEach(Array(section.entries.enumerated()),
+                        id: \.element.id) { index, entry in
+                    if index > 0 {
+                        Divider()
+                            .padding(.leading, 72)
+                    }
+                    HStack(spacing: 14) {
+                        avatar(name: entry.name)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(entry.name)
+                                .font(.system(size: 17))
+                                .foregroundStyle(.primary)
+                            Text(entry.roles.joined(separator: "、"))
+                                .font(.system(size: 15))
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 12)
+                }
+            }
+            .background(RoundedRectangle(cornerRadius: 24)
+                .fill(Color(uiColor: .secondarySystemGroupedBackground)))
+        }
+    }
+
+    private func avatar(name: String) -> some View {
+        Text(initials(name))
+            .font(.system(size: 15, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(width: 44, height: 44)
+            .background(Circle().fill(Color(uiColor: .systemGray2)))
+    }
+
+    private func initials(_ name: String) -> String {
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        let words = trimmed.split(separator: " ")
+        if words.count > 1,
+           trimmed.unicodeScalars.allSatisfy({ $0.isASCII }) {
+            return words.prefix(2)
+                .compactMap { $0.first }
+                .map { String($0).uppercased() }
+                .joined()
+        }
+        return String(trimmed.prefix(2))
+    }
+}
+
+/// The lyrics behind the credits screen's
+/// lyrics row, fetched for this track and
+/// shown the same way as in the player.
+private struct CreditsLyricsView: View {
+    var track: Track
+    @EnvironmentObject private var player: PlayerController
+    @Environment(\.dismiss) private var dismiss
+    @State private var state: LyricsLoadState = .loading
+
+    var body: some View {
+        NavigationStack {
+            LyricsView(track: track, state: state, player: player) {
+                player.seek(to: $0)
+            }
+            .background(Color.black)
+            .navigationTitle(track.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -3959,18 +4210,16 @@ struct TrackCreditsView: View {
                 }
             }
         }
-        .presentationDetents([.medium])
         .environment(\.colorScheme, .dark)
         .preferredColorScheme(.dark)
-    }
-
-    private func row(_ label: String, _ value: String) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(label)
-                .foregroundStyle(.secondary)
-            Spacer()
-            Text(value)
-                .multilineTextAlignment(.trailing)
+        .task {
+            do {
+                let result = try await LyricsClient.shared
+                    .fetchLyrics(for: track)
+                state = .loaded(result)
+            } catch {
+                state = .failed("歌詞が見つかりませんでした。")
+            }
         }
     }
 }

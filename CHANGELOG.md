@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.47
+
+- クレジット画面が、Apple Musicのクレジット画面と同じ形になった。ジャケ写、曲名、アーティスト・アルバム・発売日、再生ボタン、「歌詞を表示」の行の下に、パフォーミングアーティスト、作詞／作曲、プロダクション／エンジニアリングのセクションが白いカードで並び、各行に名前と役割が出る。クレジットは曲のカタログページから役割付きで取得するので、取れる曲では演奏者・作詞作曲・プロデューサーやエンジニアまで並ぶ。取れない情報は作らず、セクションごと出ない。カタログ側にクレジットがない曲では、分かる範囲（アーティスト、歌詞のクレジットにある作成者、歌詞提供）だけが出る。再生ボタンは実際に再生し、再生中の曲では一時停止になる。「歌詞を表示」はその曲の歌詞を開く。検索結果のメニューとプレイヤーのメニューのどちらからでも同じ画面が開く。
+
+- The credits screen now takes the shape of Apple Music's credits screen: the jacket, the title, artist, album and release date, a play button, and a show-lyrics row, then Performing Artists, Composition & Lyrics, and Production & Engineering sections as white cards, each row a name with its roles. The credits are fetched with their roles from the song's catalogue page, so where the catalogue carries them, performers, writers, producers and engineers all line up. Nothing is invented: information that cannot be fetched simply has no section. For a song with no catalogue credits, only what is known here shows -- the artist, the creator the lyrics credits name, and the lyrics provider. The play button really plays, and pauses when this song is the one playing; show lyrics opens this song's lyrics. The same screen opens from the search-result menu and the player menu alike.
+
 ## v17.33.46
 
 - 検索結果の曲の三点リーダーメニューが、Apple Musicの曲メニューと同じ形になった。上段に3つのタイル（ダウンロード／お気に入り／共有）、区切り線の下に曲をピン留め・プレイリストに追加、次に再生・ステーションを作成、アルバムへ移動（アルバム名付き）・アーティストへ移動・クレジットを表示、最後に赤いライブラリから削除が並ぶ。ライブラリに追加する前の曲では、上段の左がダウンロードではなく追加になり、ピン留めとライブラリから削除は出ない。お気に入りはどちらの状態でも上段の真ん中にある。追加した曲はライブラリの「曲」に並び、お気に入りやピン留めした曲もライブラリにあるものとして扱われる。Apple Music順の検索行では、追加・お気に入り・ピン留め・プレイリスト・ダウンロード・ステーションは同じ録音に対応付けてから登録されるので、対応付けできない曲が壊れた形で保存されることはない。おすすめを減らす項目は入れていない。そのフィードバックを受ける仕組みがアプリにないためで、押しても何も起きない行は置かない。検索以外の画面のメニュー、プレイヤーの配置、背景は今までどおり。

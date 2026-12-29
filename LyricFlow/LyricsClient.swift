@@ -2300,6 +2300,34 @@ private enum GeniusComposer {
     }
 }
 
+/// Role-carrying song credits for the credits
+/// screen, grouped the way the catalogue page
+/// groups them. Only what a source actually
+/// carries is present; a section with no known
+/// entries is absent rather than filled in.
+struct SongCredits {
+    struct Entry: Identifiable {
+        var name: String
+        var roles: [String]
+        var id: String { name + "|" + roles.joined(separator: ",") }
+    }
+    struct Section: Identifiable {
+        var title: String
+        var entries: [Entry]
+        var id: String { title }
+    }
+    var sections: [Section] = []
+    var album: String? = nil
+    var artist: String? = nil
+    var releaseDateText: String? = nil
+}
+
+enum SongCreditsLookup {
+    static func lookup(track: Track) async -> SongCredits? {
+        await AppleMusicComposer.credits(track: track)
+    }
+}
+
 // MARK: - Composer lookup (Apple Music)
 
 /// Composer credit from the song's Apple Music
@@ -2325,13 +2353,47 @@ private enum AppleMusicComposer {
         return answer
     }
 
-    /// The creator's name, or nil when no candidate
-    /// page has a credit. A nil OUTER optional means
-    /// the lookup did not complete and must not be
-    /// cached.
-    private static func fetch(track: Track) async -> String?? {
+    struct CandidateMeta {
+        var id: Int
+        var score: Int
+        var album: String?
+        var artist: String?
+        var releaseDate: String?
+    }
+
+    /// Candidate catalogue songs for this track,
+    /// best first, verified by title, artist,
+    /// album and duration. A search row that
+    /// already carries its catalogue id goes
+    /// first, with its metadata read back.
+    private static func candidates(track: Track)
+        async -> (list: [CandidateMeta], completed: Int) {
+        var metas: [Int: CandidateMeta] = [:]
+        var completedSearches = 0
+        if let appleId = track.appleMusicId {
+            var meta = CandidateMeta(id: appleId, score: 1000,
+                                     album: nil, artist: nil,
+                                     releaseDate: nil)
+            var components = URLComponents(
+                string: "https://itunes.apple.com/lookup")
+            components?.queryItems = [
+                URLQueryItem(name: "id", value: String(appleId)),
+                URLQueryItem(name: "country", value: "JP"),
+            ]
+            if let url = components?.url,
+               let json = await getJSON(url),
+               let result = (json["results"] as? [[String: Any]])?.first {
+                completedSearches += 1
+                meta.album = result["collectionName"] as? String
+                meta.artist = result["artistName"] as? String
+                meta.releaseDate = result["releaseDate"] as? String
+            }
+            metas[appleId] = meta
+        }
         let artists = creatorArtistVariants(track)
-        guard let primaryArtist = artists.first else { return .some(nil) }
+        guard let primaryArtist = artists.first else {
+            return (Array(metas.values), completedSearches)
+        }
         var terms = creatorTitleVariants(track).map { $0 + " " + primaryArtist }
         let album = track.displayAlbum
         if !album.isEmpty,
@@ -2339,9 +2401,6 @@ private enum AppleMusicComposer {
                .contains(LyricsClient.normalizedForMatch(track.title)) {
             terms.insert(creatorCoreTitle(track.title) + " " + album, at: 1)
         }
-        // 1. Candidate song ids via iTunes Search.
-        var candidateScores: [Int: Int] = [:]
-        var completedSearches = 0
         for country in ["JP", "US"] {
             for term in creatorUnique(terms).prefix(2) {
                 var components = URLComponents(string: "https://itunes.apple.com/search")
@@ -2395,19 +2454,38 @@ private enum AppleMusicComposer {
                         else if delta <= 15 { score += 5 }
                         else if delta > 45, !albumExact { continue }
                     }
-                    candidateScores[id] = max(candidateScores[id] ?? 0, score)
+                    if let existing = metas[id] {
+                        if score > existing.score {
+                            metas[id] = CandidateMeta(
+                                id: id, score: score,
+                                album: result["collectionName"] as? String,
+                                artist: artist,
+                                releaseDate: result["releaseDate"] as? String)
+                        }
+                    } else {
+                        metas[id] = CandidateMeta(
+                            id: id, score: score,
+                            album: result["collectionName"] as? String,
+                            artist: artist,
+                            releaseDate: result["releaseDate"] as? String)
+                    }
                 }
             }
         }
-        if candidateScores.isEmpty {
-            return completedSearches > 0 ? .some(nil) : nil
+        let list = metas.values.sorted { $0.score > $1.score }
+        return (Array(list.prefix(5)), completedSearches)
+    }
+
+    /// The creator's name, or nil when no candidate
+    /// page has a credit. A nil OUTER optional means
+    /// the lookup did not complete and must not be
+    /// cached.
+    private static func fetch(track: Track) async -> String?? {
+        let found = await candidates(track: track)
+        if found.list.isEmpty {
+            return found.completed > 0 ? .some(nil) : nil
         }
-        // 2. Each candidate page's credits section,
-        // Japanese storefront first, then US.
-        let candidateIds = candidateScores
-            .sorted { $0.value > $1.value }
-            .prefix(5)
-            .map { $0.key }
+        let candidateIds = found.list.map { $0.id }
         var sawPage = false
         var fallback: String? = nil
         for trackId in candidateIds {
@@ -2490,6 +2568,197 @@ private enum AppleMusicComposer {
             searchStart = marker.upperBound
         }
         return entries
+    }
+
+
+    /// Full role-carrying credits from the song's
+    /// catalogue page: performing artists,
+    /// composition and lyrics, and production and
+    /// engineering, as far as the page carries
+    /// them. Candidates are tried best first,
+    /// Japanese storefront before US, and the
+    /// page with the most credit entries wins,
+    /// because one release can carry credits
+    /// another lacks.
+    static func credits(track: Track) async -> SongCredits? {
+        let found = await candidates(track: track)
+        guard !found.list.isEmpty else { return nil }
+        var best: SongCredits? = nil
+        var bestCount = 0
+        for meta in found.list {
+            for storefront in ["jp", "us"] {
+                guard let pageURL = URL(
+                        string: "https://music.apple.com/\(storefront)/song/\(meta.id)"),
+                      let html = await getString(pageURL)
+                else { continue }
+                let sections = creditSections(in: html)
+                let count = sections.reduce(0) { $0 + $1.entries.count }
+                if count > bestCount {
+                    bestCount = count
+                    var credits = SongCredits(sections: sections)
+                    credits.album = meta.album
+                    credits.artist = meta.artist
+                    credits.releaseDateText = releaseDateText(meta.releaseDate)
+                    best = credits
+                }
+                if bestCount > 0, sections.count >= 3 { return best }
+            }
+            if bestCount > 0, meta.score >= 1000 { break }
+        }
+        if best == nil, let meta = found.list.first {
+            var credits = SongCredits()
+            credits.album = meta.album
+            credits.artist = meta.artist
+            credits.releaseDateText = releaseDateText(meta.releaseDate)
+            return credits
+        }
+        return best
+    }
+
+    private static func releaseDateText(_ raw: String?) -> String? {
+        guard let raw, raw.count >= 10 else { return nil }
+        let parts = raw.prefix(10).split(separator: "-")
+        guard parts.count == 3,
+              let year = Int(parts[0]),
+              let month = Int(parts[1]),
+              let day = Int(parts[2]) else { return nil }
+        return "\(year)年\(month)月\(day)日"
+    }
+
+    /// The credit sections on a song page. A
+    /// section is found by its heading or its
+    /// section id, in either storefront language;
+    /// the name/role pairs inside it are read the
+    /// same way as the composer section's. When
+    /// only the composition section is found, its
+    /// entries still stand on their own.
+    private static func creditSections(in html: String)
+        -> [SongCredits.Section] {
+        let markers: [(title: String, needles: [String])] = [
+            ("パフォーミングアーティスト", [
+                "パフォーミングアーティスト",
+                "Performing Artists",
+                "\"id\":\"performing-artists\"",
+                "\"id\":\"performers\"",
+            ]),
+            ("作詞／作曲", [
+                "作詞／作曲",
+                "Composition & Lyrics",
+                "Songwriting & Lyrics",
+                "\"id\":\"composer-and-lyrics\"",
+            ]),
+            ("プロダクション／エンジニアリング", [
+                "プロダクション／エンジニアリング",
+                "Production & Engineering",
+                "\"id\":\"production-and-engineering\"",
+                "\"id\":\"production-engineering\"",
+            ]),
+        ]
+        var hits: [(title: String, at: String.Index)] = []
+        for marker in markers {
+            for needle in marker.needles {
+                var start = html.startIndex
+                while let range = html.range(
+                        of: needle, range: start..<html.endIndex) {
+                    hits.append((marker.title, range.lowerBound))
+                    start = range.upperBound
+                }
+            }
+        }
+        hits.sort { $0.at < $1.at }
+        var grouped: [String: [SongCredits.Entry]] = [:]
+        for (index, hit) in hits.enumerated() {
+            var windowEnd = html.index(hit.at, offsetBy: 60000,
+                                       limitedBy: html.endIndex)
+                ?? html.endIndex
+            if index + 1 < hits.count, hits[index + 1].at < windowEnd {
+                windowEnd = hits[index + 1].at
+            }
+            let window = String(html[hit.at..<windowEnd])
+            for pair in nameRolePairs(in: window) {
+                let roles = roleNames(from: pair.roles)
+                guard !roles.isEmpty else { continue }
+                var entries = grouped[hit.title] ?? []
+                if let existing = entries.firstIndex(
+                        where: { $0.name == pair.name }) {
+                    for role in roles
+                    where !entries[existing].roles.contains(role) {
+                        entries[existing].roles.append(role)
+                    }
+                } else {
+                    entries.append(SongCredits.Entry(
+                        name: pair.name, roles: roles))
+                }
+                grouped[hit.title] = entries
+            }
+        }
+        return markers.compactMap { marker in
+            guard let entries = grouped[marker.title],
+                  !entries.isEmpty else { return nil }
+            return SongCredits.Section(title: marker.title,
+                                       entries: entries)
+        }
+    }
+
+    /// Name/role pairs inside one section window.
+    /// The pair order inside an item varies, so
+    /// both orders are read.
+    private static func nameRolePairs(in window: String)
+        -> [(name: String, roles: String)] {
+        var pairs: [(name: String, roles: String)] = []
+        let patterns = [
+            #"\"name\":\"((?:[^\"\\]|\\.)*)\",\"roleNames\":\[([^\]]*)\]"#,
+            #"\"roleNames\":\[([^\]]*)\],\"name\":\"((?:[^\"\\]|\\.)*)\""#
+        ]
+        for (index, pattern) in patterns.enumerated() {
+            guard let regex = try? NSRegularExpression(pattern: pattern)
+            else { continue }
+            for match in regex.matches(
+                    in: window,
+                    range: NSRange(window.startIndex..., in: window)) {
+                let nameGroup = index == 0 ? 1 : 2
+                let roleGroup = index == 0 ? 2 : 1
+                guard let nameRange = Range(match.range(at: nameGroup),
+                                            in: window),
+                      let roleRange = Range(match.range(at: roleGroup),
+                                            in: window),
+                      let name = decodedJSONString(String(window[nameRange])),
+                      !name.isEmpty
+                else { continue }
+                let roles = String(window[roleRange])
+                if !pairs.contains(where: {
+                    $0.name == name && $0.roles == roles
+                }) {
+                    pairs.append((name, roles))
+                }
+            }
+        }
+        return pairs
+    }
+
+    private static func decodedJSONString(_ raw: String) -> String? {
+        guard let data = ("\"" + raw + "\"").data(using: .utf8),
+              let decoded = try? JSONSerialization.jsonObject(
+                with: data, options: [.allowFragments]) as? String
+        else { return nil }
+        return decoded
+    }
+
+    /// The role names inside a raw roleNames array.
+    private static func roleNames(from raw: String) -> [String] {
+        var roles: [String] = []
+        let pattern = #"\"((?:[^\"\\]|\\.)*)\""#
+        guard let regex = try? NSRegularExpression(pattern: pattern)
+        else { return roles }
+        for match in regex.matches(
+                in: raw, range: NSRange(raw.startIndex..., in: raw)) {
+            guard let range = Range(match.range(at: 1), in: raw),
+                  let role = decodedJSONString(String(raw[range])),
+                  !role.isEmpty, !roles.contains(role)
+            else { continue }
+            roles.append(role)
+        }
+        return roles
     }
 
     private static func getJSON(_ url: URL) async -> [String: Any]? {
