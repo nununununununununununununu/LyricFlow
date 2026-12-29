@@ -3584,7 +3584,7 @@ struct LibrarySongListView: View {
         case .history: return library.history
         case .all:
             var seen = Set<String>()
-            return (library.favorites + library.history).filter { seen.insert($0.videoId).inserted }
+            return (library.libraryTracks + library.favorites + library.history).filter { seen.insert($0.videoId).inserted }
         }
     }
 

@@ -140,6 +140,9 @@ struct SongRow: View {
     @EnvironmentObject private var player: PlayerController
     @State private var showLyricsSetup = false
     @State private var showArtworkSetup = false
+    @State private var showCreatePlaylist = false
+    @State private var showCredits = false
+    @EnvironmentObject private var router: AppRouter
 
     var body: some View {
         HStack(spacing: 12) {
@@ -161,34 +164,7 @@ struct SongRow: View {
                     .foregroundStyle(.secondary)
             }
             if isSearchResult {
-                Menu {
-                    ControlGroup {
-                        DownloadTileButton(track: track)
-                        FavoriteTileButton(track: track)
-                        if !track.isLocal, !track.isAppleCatalogPlaceholder,
-                           let channelURL = URL(string: "https://music.youtube.com/watch?v=\(track.videoId)") {
-                            ShareLink(item: channelURL) {
-                                Label("共有", systemImage: "square.and.arrow.up")
-                            }
-                        }
-                    }
-                    Button {
-                        player.playNextAfterCurrent(track, library: library)
-                    } label: {
-                        Label("次に再生", systemImage: "text.line.first.and.arrowtriangle.forward")
-                    }
-                    Button {
-                        player.addToQueue(track, library: library)
-                    } label: {
-                        Label("キューに追加", systemImage: "text.line.last.and.arrowtriangle.forward")
-                    }
-                    GoToAlbumMenuButton(track: track)
-                } label: {
-                    Image(systemName: "ellipsis")
-                        .foregroundStyle(.secondary)
-                        .frame(width: 30, height: 44)
-                        .contentShape(Rectangle())
-                }
+                searchMenu
             } else {
                 Button {
                     library.toggleFavorite(track)
@@ -277,6 +253,186 @@ struct SongRow: View {
         .sheet(isPresented: $showArtworkSetup) {
             LocalArtworkSetupView(track: track)
         }
+        .sheet(isPresented: $showCreatePlaylist) {
+            NewPlaylistSheet { name, coverImageData in
+                withResolvedTrack { resolved in
+                    let playlist = library.createPlaylist(
+                        name: name, coverImageData: coverImageData)
+                    library.addToPlaylist(resolved, playlistId: playlist.id)
+                }
+            }
+        }
+        .sheet(isPresented: $showCredits) {
+            TrackCreditsView(track: track,
+                             composer: nil,
+                             provider: nil)
+        }
+    }
+
+    /// The search result's ellipsis menu, in the
+    /// shape of the system music app's song menu:
+    /// a top row of tiles, then grouped items
+    /// separated by dividers. A song already in
+    /// the library carries the download tile,
+    /// the pin item and remove-from-library; a
+    /// song not yet added carries the add tile
+    /// instead, and neither pin nor remove. The
+    /// favourite tile sits in the middle either
+    /// way. There is no reduce-recommendations
+    /// item: nothing in the app takes that
+    /// feedback, and a row that does nothing
+    /// is not put in.
+    private var searchMenu: some View {
+        let inLibrary = library.isInLibrary(track)
+        return Menu {
+            ControlGroup {
+                if inLibrary {
+                    DownloadTileButton(track: track)
+                } else {
+                    Button {
+                        withResolvedTrack { library.addToLibrary($0) }
+                    } label: {
+                        Label("追加", systemImage: "plus.circle.fill")
+                    }
+                }
+                Button {
+                    withResolvedTrack { library.toggleFavorite($0) }
+                } label: {
+                    Label("お気に入り",
+                          systemImage: library.isFavorite(track)
+                            ? "star.fill" : "star")
+                }
+                if !track.isLocal, !track.isAppleCatalogPlaceholder,
+                   let url = URL(string: "https://music.youtube.com/watch?v=\(track.videoId)") {
+                    ShareLink(item: url) {
+                        Label("共有", systemImage: "square.and.arrow.up.fill")
+                    }
+                } else {
+                    ShareLink(item: "\(track.title) — \(track.shownArtist)") {
+                        Label("共有", systemImage: "square.and.arrow.up.fill")
+                    }
+                }
+            }
+            Divider()
+            if inLibrary {
+                Button {
+                    withResolvedTrack { library.togglePinned($0) }
+                } label: {
+                    Label(library.isPinned(track)
+                            ? "ピン留めを解除" : "曲をピン留め",
+                          systemImage: library.isPinned(track)
+                            ? "pin.slash" : "pin")
+                }
+            }
+            Menu {
+                Button {
+                    showCreatePlaylist = true
+                } label: {
+                    Label("新規プレイリストを作成", systemImage: "plus")
+                }
+                if !library.userPlaylists.isEmpty {
+                    Divider()
+                    ForEach(library.userPlaylists) { playlist in
+                        Button(playlist.name) {
+                            withResolvedTrack {
+                                library.addToPlaylist($0, playlistId: playlist.id)
+                            }
+                        }
+                    }
+                }
+            } label: {
+                Label("プレイリストに追加", systemImage: "text.badge.plus")
+            }
+            Divider()
+            Button {
+                player.playNextAfterCurrent(track, library: library)
+            } label: {
+                Label("次に再生", systemImage: "text.line.first.and.arrowtriangle.forward")
+            }
+            Button {
+                withResolvedTrack {
+                    player.createStation($0, library: library)
+                }
+            } label: {
+                Label("ステーションを作成",
+                      systemImage: "dot.radiowaves.left.and.right")
+            }
+            Divider()
+            Button {
+                Task {
+                    if let item = await InnertubeClient.shared
+                        .albumPageItem(for: track) {
+                        router.openAlbum(item)
+                    }
+                }
+            } label: {
+                if track.displayAlbum.isEmpty {
+                    Label("アルバムへ移動", systemImage: "music.note.square")
+                } else {
+                    Label {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("アルバムへ移動")
+                            Text(track.displayAlbum)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    } icon: {
+                        Image(systemName: "music.note.square")
+                    }
+                }
+            }
+            Button {
+                let artist = track.displayArtist.isEmpty
+                    ? track.artist : track.displayArtist
+                guard !artist.isEmpty else { return }
+                Task {
+                    if let ref = try? await InnertubeClient.shared
+                        .searchArtist(query: artist) {
+                        router.openArtist(ref)
+                    }
+                }
+            } label: {
+                Label("アーティストへ移動", systemImage: "music.mic")
+            }
+            Button {
+                showCredits = true
+            } label: {
+                Label("クレジットを表示", systemImage: "info.circle")
+            }
+            if inLibrary {
+                Divider()
+                Button(role: .destructive) {
+                    library.removeFromLibrary(track)
+                } label: {
+                    Label("ライブラリから削除", systemImage: "trash")
+                }
+            }
+        } label: {
+            Image(systemName: "ellipsis")
+                .foregroundStyle(.secondary)
+                .frame(width: 30, height: 44)
+                .contentShape(Rectangle())
+        }
+    }
+
+    /// Runs an action on the playable track: a
+    /// catalog search row is matched to the same
+    /// recording first (keeping its catalog id,
+    /// so library membership still reads back
+    /// on the row), and nothing is stored when
+    /// no match is found.
+    private func withResolvedTrack(_ action: @escaping (Track) -> Void) {
+        guard track.isAppleCatalogPlaceholder else {
+            action(track)
+            return
+        }
+        Task {
+            if var resolved = await InnertubeClient.shared
+                .resolveAppleCatalogTrack(track) {
+                resolved.appleMusicId = track.appleMusicId
+                action(resolved)
+            }
+        }
     }
 
     private var subtitle: String {
@@ -331,7 +487,19 @@ struct DownloadTileButton: View {
     @ObservedObject private var downloads = DownloadManager.shared
 
     var body: some View {
-        if !track.isLocal, !track.isAppleCatalogPlaceholder {
+        if track.isAppleCatalogPlaceholder {
+            Button {
+                Task {
+                    if var resolved = await InnertubeClient.shared
+                        .resolveAppleCatalogTrack(track) {
+                        resolved.appleMusicId = track.appleMusicId
+                        downloads.download(resolved)
+                    }
+                }
+            } label: {
+                Label("ダウンロード", systemImage: "arrow.down.circle.fill")
+            }
+        } else if !track.isLocal {
             if downloads.isDownloaded(track) {
                 Button(role: .destructive) {
                     downloads.delete(track)

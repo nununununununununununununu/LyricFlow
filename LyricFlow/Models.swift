@@ -748,6 +748,12 @@ struct AlbumLocalTrackLink: Codable, Equatable {
 final class LibraryStore: ObservableObject {
     @Published var history: [Track] = []
     @Published var favorites: [Track] = []
+    /// Songs added to the library without
+    /// necessarily being favourited (the
+    /// search menu's add tile). A favourited
+    /// or pinned song is in the library too,
+    /// whether or not it is also listed here.
+    @Published var libraryTracks: [Track] = []
     /// Songs pinned to the top of the library
     /// (Apple Music's pin, from the player menu).
     @Published var pinnedTracks: [Track] = []
@@ -787,6 +793,9 @@ final class LibraryStore: ObservableObject {
         // pinned songs existed decode.
         var pinnedTracks: [Track]?
         // Optional so library files written before
+        // library-added songs existed decode.
+        var libraryTracks: [Track]?
+        // Optional so library files written before
         // local tracks existed decode.
         var localTracks: [Track]?
         // Optional so library files written before
@@ -814,12 +823,13 @@ final class LibraryStore: ObservableObject {
         userPlaylists = decoded.userPlaylists ?? []
         playLog = decoded.playLog ?? []
         pinnedTracks = decoded.pinnedTracks ?? []
+        libraryTracks = decoded.libraryTracks ?? []
         localTracks = decoded.localTracks ?? []
         albumLocalTrackLinks = decoded.albumLocalTrackLinks ?? []
     }
 
     func save() {
-        let file = LibraryFile(history: history, favorites: favorites, favoriteArtists: favoriteArtists, favoriteAlbums: favoriteAlbums, userPlaylists: userPlaylists, playLog: playLog, pinnedTracks: pinnedTracks, localTracks: localTracks,
+        let file = LibraryFile(history: history, favorites: favorites, favoriteArtists: favoriteArtists, favoriteAlbums: favoriteAlbums, userPlaylists: userPlaylists, playLog: playLog, pinnedTracks: pinnedTracks, libraryTracks: libraryTracks, localTracks: localTracks,
                               albumLocalTrackLinks: albumLocalTrackLinks)
         if let data = try? JSONEncoder().encode(file) {
             try? data.write(to: fileURL, options: [.atomic])
@@ -930,8 +940,54 @@ final class LibraryStore: ObservableObject {
         return stats
     }
 
+    /// Whether two track values are the same
+    /// recording for library membership: the
+    /// same video, the same catalog id, or --
+    /// for a catalog search row matched to a
+    /// playable track when it was saved -- the
+    /// same title and artist at nearly the
+    /// same length.
+    static func isSameRecording(_ a: Track, _ b: Track) -> Bool {
+        if a.videoId == b.videoId { return true }
+        if let x = a.appleMusicId, let y = b.appleMusicId,
+           x == y { return true }
+        guard a.isAppleCatalogPlaceholder
+                || b.isAppleCatalogPlaceholder else { return false }
+        func norm(_ text: String) -> String {
+            text.lowercased()
+                .filter { $0.isLetter || $0.isNumber }
+        }
+        guard norm(a.title) == norm(b.title),
+              norm(a.displayArtist.isEmpty ? a.artist : a.displayArtist)
+                == norm(b.displayArtist.isEmpty ? b.artist : b.displayArtist)
+        else { return false }
+        if a.durationSeconds > 0, b.durationSeconds > 0 {
+            return abs(a.durationSeconds - b.durationSeconds) <= 8
+        }
+        return true
+    }
+
     func isFavorite(_ track: Track) -> Bool {
-        favorites.contains { $0.videoId == track.videoId }
+        favorites.contains { Self.isSameRecording($0, track) }
+    }
+
+    /// In the library: added there, favourited,
+    /// or pinned. This is the state the search
+    /// menu's top tile and its pin / remove
+    /// items follow.
+    func isInLibrary(_ track: Track) -> Bool {
+        libraryTracks.contains { Self.isSameRecording($0, track) }
+            || isFavorite(track)
+            || isPinned(track)
+    }
+
+    func addToLibrary(_ track: Track) {
+        guard !track.isAppleCatalogPlaceholder,
+              !libraryTracks.contains(where: {
+                  Self.isSameRecording($0, track)
+              }) else { return }
+        libraryTracks.insert(track, at: 0)
+        save()
     }
 
     func isFavoriteArtist(id: String) -> Bool {
@@ -967,7 +1023,7 @@ final class LibraryStore: ObservableObject {
 
     func toggleFavorite(_ track: Track) {
         if isFavorite(track) {
-            favorites.removeAll { $0.videoId == track.videoId }
+            favorites.removeAll { Self.isSameRecording($0, track) }
         } else {
             favorites.insert(track, at: 0)
         }
@@ -975,12 +1031,12 @@ final class LibraryStore: ObservableObject {
     }
 
     func isPinned(_ track: Track) -> Bool {
-        pinnedTracks.contains { $0.videoId == track.videoId }
+        pinnedTracks.contains { Self.isSameRecording($0, track) }
     }
 
     func togglePinned(_ track: Track) {
         if isPinned(track) {
-            pinnedTracks.removeAll { $0.videoId == track.videoId }
+            pinnedTracks.removeAll { Self.isSameRecording($0, track) }
         } else {
             pinnedTracks.insert(track, at: 0)
             // The library shows at most nine
@@ -993,12 +1049,14 @@ final class LibraryStore: ObservableObject {
         save()
     }
 
-    /// The player menu's ライブラリから削除: the
-    /// song leaves the favourites and the pinned
-    /// row at the top of the library together.
+    /// ライブラリから削除: the song leaves the
+    /// library-added list, the favourites and
+    /// the pinned row at the top of the library
+    /// together.
     func removeFromLibrary(_ track: Track) {
-        favorites.removeAll { $0.videoId == track.videoId }
-        pinnedTracks.removeAll { $0.videoId == track.videoId }
+        libraryTracks.removeAll { Self.isSameRecording($0, track) }
+        favorites.removeAll { Self.isSameRecording($0, track) }
+        pinnedTracks.removeAll { Self.isSameRecording($0, track) }
         save()
     }
 
@@ -1283,6 +1341,7 @@ final class LibraryStore: ObservableObject {
         }
         sync(&history)
         sync(&favorites)
+        sync(&libraryTracks)
         sync(&pinnedTracks)
         for index in userPlaylists.indices {
             sync(&userPlaylists[index].tracks)
@@ -1307,6 +1366,7 @@ final class LibraryStore: ObservableObject {
         }
         albumLocalTrackLinks.removeAll { $0.trackIds.isEmpty }
         favorites.removeAll { removedIds.contains($0.videoId) }
+        libraryTracks.removeAll { removedIds.contains($0.videoId) }
         history.removeAll { removedIds.contains($0.videoId) }
         pinnedTracks.removeAll { removedIds.contains($0.videoId) }
         for index in userPlaylists.indices {
@@ -1333,7 +1393,8 @@ final class LibraryStore: ObservableObject {
         LibraryBackup(history: history, favorites: favorites,
                       favoriteArtists: favoriteArtists, favoriteAlbums: favoriteAlbums,
                       userPlaylists: userPlaylists, playLog: playLog,
-                      pinnedTracks: pinnedTracks)
+                      pinnedTracks: pinnedTracks,
+                      libraryTracks: libraryTracks)
     }
 
     func applyBackup(_ backup: LibraryBackup) {
@@ -1344,6 +1405,7 @@ final class LibraryStore: ObservableObject {
         userPlaylists = backup.userPlaylists
         playLog = backup.playLog
         pinnedTracks = backup.pinnedTracks ?? []
+        libraryTracks = backup.libraryTracks ?? []
         save()
     }
 

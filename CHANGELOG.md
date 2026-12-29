@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.46
+
+- 検索結果の曲の三点リーダーメニューが、Apple Musicの曲メニューと同じ形になった。上段に3つのタイル（ダウンロード／お気に入り／共有）、区切り線の下に曲をピン留め・プレイリストに追加、次に再生・ステーションを作成、アルバムへ移動（アルバム名付き）・アーティストへ移動・クレジットを表示、最後に赤いライブラリから削除が並ぶ。ライブラリに追加する前の曲では、上段の左がダウンロードではなく追加になり、ピン留めとライブラリから削除は出ない。お気に入りはどちらの状態でも上段の真ん中にある。追加した曲はライブラリの「曲」に並び、お気に入りやピン留めした曲もライブラリにあるものとして扱われる。Apple Music順の検索行では、追加・お気に入り・ピン留め・プレイリスト・ダウンロード・ステーションは同じ録音に対応付けてから登録されるので、対応付けできない曲が壊れた形で保存されることはない。おすすめを減らす項目は入れていない。そのフィードバックを受ける仕組みがアプリにないためで、押しても何も起きない行は置かない。検索以外の画面のメニュー、プレイヤーの配置、背景は今までどおり。
+
+- The ellipsis menu on a search-result song now takes the shape of Apple Music's song menu: three tiles across the top (download / favourite / share), then, below dividers, pin song and add to playlist; play next and create station; go to album (with the album name), go to artist, and show credits; and finally remove from library in red. A song not yet added to the library carries the add tile at the top left instead of download, with no pin and no remove item; the favourite tile sits in the middle either way. An added song appears under Songs in the library, and a favourited or pinned song counts as in the library too. On an Apple Music-order search row, add, favourite, pin, playlist, download and station are matched to the same recording before anything is stored, so a row that cannot be matched is never saved in a broken form. There is no reduce-recommendations item: nothing in the app takes that feedback, and a row that does nothing is not put in. Menus on other screens, the player layout and the backgrounds are unchanged.
+
 ## v17.33.45
 
 - 検索の曲の並びが、Apple Musicの並びで表示される形になった（試行）。今まではYouTube Musicの検索結果を自前の基準（関連度、お気に入り、再生回数など）で並び替えていたので、同名の別曲やカバーが本家曲より上に来ることがあった。これからは曲の結果はApple Music側のカタログの順位そのままで表示され、再生するときに曲名・アーティスト・長さ（8秒以内）で同じ録音かどうかを厳密に照合してYouTube Music側の曲へ対応付ける。別バージョンや同名別曲は拾わず、対応付けできない曲は再生せずにその旨を表示する。次の曲は再生中に先に対応付けされるので、曲間は今までどおり。アーティスト・アルバム・プレイリストの結果はYouTube Musicの順位そのままで、並び替えはしない。検索のリクエストにはセッションのvisitorDataも乗るようになった。Apple Music側が応答しないときはYouTube Musicの順位で表示し、検索に失敗したときに前の検索結果が残ることもなくなった。チップが確定後だけ出ることや、確定後にスイッチャーが隠れることなど、検索画面の見た目と仕様は今までどおり。

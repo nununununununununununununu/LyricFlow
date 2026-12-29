@@ -3928,7 +3928,7 @@ private struct DarkPlayerMenuButton: UIViewRepresentable {
 /// lyrics provider. Nothing is invented: a
 /// composer that was not found simply has no
 /// row.
-private struct TrackCreditsView: View {
+struct TrackCreditsView: View {
     var track: Track
     var composer: String?
     var provider: String?
