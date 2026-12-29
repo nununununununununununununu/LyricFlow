@@ -9,6 +9,10 @@ enum AppSettings {
     static let fontWeightKey = "lyricsFontWeight"
     static let showProviderKey = "showLyricsProvider"
     static let offsetKey = "lyricsOffset"
+    /// Standard lyric timing offset, in seconds.
+    /// A positive value starts the highlight
+    /// before the sung moment.
+    static let defaultOffset: Double = 0.5
     static let accentKey = "accentColorName"
     static let appearanceKey = "appearanceMode"
     static let soundCheckKey = "soundCheckEnabled"

@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.91
+
+- 歌詞のタイミング調整の標準が+0.5秒になった。調整したことがない場合は、設定画面でも+0.5秒と表示され、ハイライトが歌い出しより少し早く進む形になる。すでにタイミング調整を設定している場合は、その保存された値がそのまま使われ、勝手に変わらない。曲ごとに設定したずれも今までどおり優先される。
+
+- The standard lyric timing offset is now +0.5 seconds. When it has never been adjusted, Settings also shows +0.5 seconds and the highlight runs slightly ahead of the sung moment. A timing offset that was already set keeps its saved value and does not change on its own. A per-track offset still takes precedence as before.
+
 ## v17.33.90
 
 - 同期歌詞の編集がすぐ画面に適用されるようになった。今までは、途中の行の開始時刻やパート分けを変えても、表示側が「変わっていない」と判断して古い表示のまま残ることがあり、別の操作をするまで反映が遅れていた。これからは全行の開始時刻・音節の時刻・パート分けまで見て判断するので、編集した内容がそのまま表示に効く。あわせて、編集の保存は画面を止めずに裏で書く形にし、翻訳がオンのときも編集のたびに全行を取り直さず、編集が落ち着いてから取り直す形にした。編集内容自体の扱いは今までどおり。

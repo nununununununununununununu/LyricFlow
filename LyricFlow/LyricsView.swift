@@ -42,7 +42,7 @@ struct LyricsView: View {
         legibilityWeight == .bold ? "heavy" : "bold"
     }
     @AppStorage(AppSettings.showProviderKey) private var showProvider: Bool = false
-    @AppStorage(AppSettings.offsetKey) private var offset: Double = 0
+    @AppStorage(AppSettings.offsetKey) private var offset: Double = AppSettings.defaultOffset
     @AppStorage(AppSettings.accentKey) private var accentName: String = "red"
     @ObservedObject private var lyricsPrefs = LyricsPrefsStore.shared
 

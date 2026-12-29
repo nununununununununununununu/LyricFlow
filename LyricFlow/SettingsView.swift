@@ -35,7 +35,7 @@ struct SettingsView: View {
     @AppStorage("codec") private var codec = "AAC"
     @AppStorage(AppSettings.fontSizeKey) private var fontSize: Double = 30
     @AppStorage(AppSettings.showProviderKey) private var showProvider: Bool = false
-    @AppStorage(AppSettings.offsetKey) private var offset: Double = 0
+    @AppStorage(AppSettings.offsetKey) private var offset: Double = AppSettings.defaultOffset
     @AppStorage(AppSettings.accentKey) private var accentName: String = "red"
     @AppStorage(AppSettings.appearanceKey) private var appearanceMode: String = "system"
     @AppStorage(AppSettings.soundCheckKey) private var soundCheck: Bool = true
@@ -218,7 +218,7 @@ struct SettingsView: View {
                     Slider(value: $translationOpacity, in: 0.3...1.0, step: 0.05)
                 }
                 VStack(alignment: .leading) {
-                    Text("歌詞のタイミング調整: \(offset, specifier: "%.1f") 秒")
+                    Text("歌詞のタイミング調整: " + String(format: "%+.1f秒", offset))
                     Slider(value: $offset, in: -2.0...2.0, step: 0.1)
                 }
                 SecureField("Gemini APIキー（歌詞の改行AI）", text: $geminiApiKey)
@@ -230,7 +230,7 @@ struct SettingsView: View {
             } header: {
                 Text("歌詞")
             } footer: {
-                Text("提供元は、選んだものを最初に試して、見つからなければ他の提供元にフォールバックします。「自動」は QQ Music → LyricsPlus → LRCLIB → YouTube Music の順です。提供元の変更は次に読み込む曲から反映されます。タイミング調整をプラスにするとハイライトが遅くなります。Gemini APIキーを入れると、長い日本語の歌詞行の改行位置をAIが決めます（曲ごとに1回だけ取得してキャッシュします。無料枠を使い切った場合やキーが無い場合は通常の改行ルールになります）。")
+                Text("提供元は、選んだものを最初に試して、見つからなければ他の提供元にフォールバックします。「自動」は QQ Music → LyricsPlus → LRCLIB → YouTube Music の順です。提供元の変更は次に読み込む曲から反映されます。タイミング調整の標準は+0.5秒で、プラスにするとハイライトが早くなります。Gemini APIキーを入れると、長い日本語の歌詞行の改行位置をAIが決めます（曲ごとに1回だけ取得してキャッシュします。無料枠を使い切った場合やキーが無い場合は通常の改行ルールになります）。")
             }
         }
         .navigationTitle("歌詞")

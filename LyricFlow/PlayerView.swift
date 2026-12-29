@@ -5020,7 +5020,7 @@ struct TrackLyricsSettingsView: View {
     @ObservedObject private var prefs = LyricsPrefsStore.shared
     @ObservedObject private var manualTranslations = ManualTranslationStore.shared
     @ObservedObject private var customLyrics = CustomLyricsStore.shared
-    @AppStorage(AppSettings.offsetKey) private var globalOffset: Double = 0
+    @AppStorage(AppSettings.offsetKey) private var globalOffset: Double = AppSettings.defaultOffset
     @Environment(\.dismiss) private var dismiss
 
     private var providerBinding: Binding<String?> {
