@@ -2091,6 +2091,113 @@ final class InnertubeClient {
         return nil
     }
 
+    /// A muted video stream for the player's video
+    /// display: the track's own video (a live /
+    /// television performance, or a music video),
+    /// shown in the jacket frame while the audio
+    /// keeps playing from the usual playback path.
+    /// The HLS manifest is preferred when a client
+    /// offers one, since AVPlayer handles its
+    /// delivery natively; otherwise a direct
+    /// video/mp4 format up to 720p, with the PO
+    /// token attached the same way the audio path
+    /// attaches it, so the URL is not range-capped.
+    /// Nil when no client offers a playable video:
+    /// the player then stays on the still jacket.
+    func videoStreamURL(videoId: String) async -> URL? {
+        struct Attempt {
+            let label: String
+            let urlString: String
+            let userAgent: String
+            let client: [String: Any]
+        }
+        let attempts: [Attempt] = [
+            Attempt(
+                label: "ANDROID",
+                urlString: "\(base)/player?key=\(apiKey)",
+                userAgent: Self.androidUserAgent,
+                client: ["clientName": "ANDROID", "clientVersion": "21.26.364", "androidSdkVersion": 35, "hl": "en", "gl": "US"]
+            ),
+            Attempt(
+                label: "IOS",
+                urlString: "https://www.youtube.com/youtubei/v1/player?key=\(apiKey)",
+                userAgent: Self.iosUserAgent,
+                client: ["clientName": "IOS", "clientVersion": "21.26.4", "deviceModel": "iPhone16,2", "osVersion": "18.3.2.22D82", "hl": "en", "gl": "US"]
+            ),
+            Attempt(
+                label: "TVHTML5",
+                urlString: "\(base)/player?key=\(apiKey)",
+                userAgent: Self.tvUserAgent,
+                client: ["clientName": "TVHTML5", "clientVersion": "7.20250205.16.00", "hl": "en", "gl": "US"]
+            )
+        ]
+        let visitor = await visitorData()
+        var sessionToken: String?
+        var videoToken: String?
+        if let visitor,
+           let tokens = await PoTokenService.shared.tokens(videoId: videoId, visitorData: visitor) {
+            sessionToken = tokens.session
+            videoToken = tokens.video
+        }
+        for attempt in attempts {
+            var client = attempt.client
+            if let visitor { client["visitorData"] = visitor }
+            var body: [String: Any] = [
+                "context": ["client": client],
+                "videoId": videoId,
+                "contentCheckOk": true,
+                "racyCheckOk": true
+            ]
+            if let sessionToken {
+                let requestToken = attempt.label == "IOS"
+                    ? (videoToken ?? sessionToken) : sessionToken
+                body["serviceIntegrityDimensions"] = ["poToken": requestToken]
+            }
+            guard let json = try? await postTo(urlString: attempt.urlString,
+                                               body: body,
+                                               userAgent: attempt.userAgent),
+                  let streaming = json["streamingData"] as? [String: Any]
+            else { continue }
+            if let hls = streaming["hlsManifestUrl"] as? String,
+               let url = URL(string: hls) {
+                AppLog.log("video display: HLS via \(attempt.label)")
+                return url
+            }
+            var candidates: [[String: Any]] = []
+            if let formats = streaming["formats"] as? [[String: Any]] { candidates += formats }
+            if let adaptive = streaming["adaptiveFormats"] as? [[String: Any]] { candidates += adaptive }
+            // AVPlayer plays H.264 in an mp4 container;
+            // vp9/av01 entries must never be selected.
+            // The jacket frame is square and modest, so
+            // anything past 720p is wasted data.
+            let mp4Video = candidates.filter { format in
+                let mime = (format["mimeType"] as? String) ?? ""
+                let height = (format["height"] as? Int) ?? 0
+                return mime.contains("video/mp4")
+                    && mime.contains("avc1")
+                    && (format["url"] as? String) != nil
+                    && height > 0 && height <= 720
+            }.sorted {
+                (($0["height"] as? Int) ?? 0) > (($1["height"] as? Int) ?? 0)
+            }
+            if let chosen = mp4Video.first,
+               let urlString = chosen["url"] as? String,
+               var url = URL(string: urlString) {
+                if let videoToken,
+                   var components = URLComponents(url: url, resolvingAgainstBaseURL: false) {
+                    var items = components.queryItems ?? []
+                    items.append(URLQueryItem(name: "pot", value: videoToken))
+                    components.queryItems = items
+                    if let withToken = components.url { url = withToken }
+                }
+                AppLog.log("video display: mp4 itag \(chosen["itag"] as? Int ?? -1) via \(attempt.label)")
+                return url
+            }
+        }
+        AppLog.log("video display: no playable video stream for \(videoId)")
+        return nil
+    }
+
     // MARK: - YouTube Music plain lyrics fallback
 
     func youTubeMusicLyrics(videoId: String) async throws -> LyricsResult {

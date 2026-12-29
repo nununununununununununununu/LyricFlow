@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.52
+
+- プレイヤーのメニューから、動画か静止画かを選べるようになった。ライブ・テレビ映像や、曲自体がミュージックビデオの曲では、メニューに「動画で表示」が出る。選ぶと正方形のジャケ写の枠の中で映像が再生位置に合わせて流れ、もう一度選ぶと「静止画で表示」に戻る。デフォルトは静止画で、曲が変わると静止画に戻る。動画がない曲（アルバム音源、ローカル曲など）ではこの行自体が出ない。動画にしても音は今の再生のままで、背景の色も静止画のジャケ写から取る形のまま。歌詞・履歴の小さいジャケ写は静止画のまま。モーションアートワークは今までどおり設定で動き、動画を選んだ曲ではそちらが優先されてモーションアートワークは出ない。
+
+- The player menu now offers a choice between video and still. On a live / television performance, or a track whose own video is a music video, the menu carries "Show video"; choosing it plays the picture inside the square jacket frame, kept in step with the playback position, and choosing it again returns to "Show still". The still jacket is the default, and the choice ends when the track changes. A track with no video of its own -- album audio, a local file -- has no such row at all. The sound stays on the ordinary playback path either way, and the background colours still come from the still jacket. The small jacket in lyrics and history modes stays a still. Motion artwork still follows its own setting; on a track where the video is chosen, the chosen video takes its place.
+
 ## v17.33.51
 
 - ライブ・テレビ映像の横長サムネイルの見せ方が変わった。今までは切り取らず、正方形の黒い背景の中にそのまま入れて上下に黒帯が出ていた。これからはYouTube Musicと同じく、中央で正方形に切り取ってフレームいっぱいに表示される。検索の行、プレイヤーのジャケ写（歌詞・履歴の小さいジャケ写も含む）、ミニプレイヤー、Macの再生バー、横向き表示、クレジット画面、キューの行など、映像のサムネイルが出る場所すべてで同じ切り取り方になる。通常曲のジャケ写、アーティスト写真の全体表示、プレイヤーの配置とモーフは今までどおり。

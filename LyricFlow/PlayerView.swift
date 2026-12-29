@@ -356,6 +356,24 @@ struct PlayerView: View {
     /// own the top of the screen full-bleed (the Apple
     /// Music form) instead of sitting inside the card.
     @State private var motionActive: Bool = false
+    /// Whether the current track carries a video of
+    /// its own (a live / television performance, or
+    /// a music video rather than album audio), so
+    /// the menu may offer the video display. Known
+    /// only after the type lookup lands; until then
+    /// the menu simply has no such row.
+    @State private var videoAvailable: Bool = false
+    /// The video display choice for the current
+    /// track. The still jacket is the default: this
+    /// turns on only from the menu, and resets on
+    /// every track change, so a choice made for one
+    /// track never carries into the next.
+    @State private var videoChosen: Bool = false
+    /// The muted video stream resolved for the
+    /// current track after the choice, and the
+    /// track it belongs to.
+    @State private var videoStreamURL: URL? = nil
+    @State private var videoStreamTrackId: String? = nil
     @State private var controlsHideTask: Task<Void, Never>? = nil
     /// A tap that would wake the hidden controls waits
     /// a beat first: the same tap may be a lyric-line
@@ -415,6 +433,7 @@ struct PlayerView: View {
                     .frame(width: geo.size.width, height: geo.size.height)
                     .clipped()
                 if geo.size.width <= geo.size.height, !showLyrics, !showHistory,
+                   !videoChosen,
                    let track = player.currentTrack {
                     fullBleedMotion(track: track, geo: geo)
                 }
@@ -790,6 +809,16 @@ struct PlayerView: View {
         .onChange(of: player.currentTrack?.videoId) { _, _ in
             refreshOutputName()
             motionActive = false
+            // The still jacket is the default for
+            // every track: a video choice made for
+            // the previous track ends with it.
+            videoChosen = false
+            videoAvailable = false
+            videoStreamURL = nil
+            videoStreamTrackId = nil
+        }
+        .task(id: player.currentTrack?.videoId ?? "") {
+            await refreshVideoAvailability()
         }
     }
 
@@ -1291,14 +1320,31 @@ struct PlayerView: View {
     private func morphArtwork(track: Track, bigSize: CGFloat, inset: CGFloat, headerInset: CGFloat, topPad: CGFloat) -> some View {
         let small = showLyrics || showHistory
         let side = small ? 70 : bigSize
-        return currentArtworkImage(track: track)
+        return Group {
+            // The chosen video fills the big square
+            // jacket frame, centre-cropped the way
+            // the still thumbnail is; the small
+            // header keeps the still. The frame,
+            // its morph and the layout around it
+            // are the jacket's own.
+            if !small, videoChosen,
+               videoStreamTrackId == track.videoId,
+               let videoStreamURL {
+                SyncedVideoView(url: videoStreamURL,
+                                isPlaying: player.isPlaying) {
+                    player.currentTime
+                }
+            } else {
+                currentArtworkImage(track: track)
+            }
+        }
         .frame(width: side, height: side)
         .clipShape(RoundedRectangle(cornerRadius: small ? 10 : 12))
         // With motion artwork playing full-bleed behind
         // everything, the square card itself goes away;
         // its placeholder keeps the layout (and the
         // dismiss-drag area) exactly as tuned.
-        .opacity(small || !motionActive ? 1 : 0)
+        .opacity(small || !motionActive || videoChosen ? 1 : 0)
         .animation(.easeInOut(duration: 0.45), value: motionActive)
         .scaleEffect(small ? 1.0 : (player.isPlaying ? 1.0 : 0.84))
         .animation(.spring(response: 0.5, dampingFraction: 0.8), value: player.isPlaying)
@@ -1583,6 +1629,55 @@ struct PlayerView: View {
         }
     }
 
+    /// Whether the current track has a video of its
+    /// own to show: a live / television performance
+    /// always does; an ordinary track does when its
+    /// own video is a music video rather than album
+    /// audio. Album audio, local files and catalog
+    /// placeholders have none, and neither does a
+    /// track whose type cannot be confirmed -- the
+    /// menu row is absent rather than inert.
+    private func refreshVideoAvailability() async {
+        guard let track = player.currentTrack else { return }
+        if track.isPerformance {
+            videoAvailable = true
+            return
+        }
+        guard !track.isLocal, !track.isAppleCatalogPlaceholder else {
+            videoAvailable = false
+            return
+        }
+        let type = await InnertubeClient.shared.musicVideoType(videoId: track.videoId)
+        guard !Task.isCancelled,
+              player.currentTrack?.videoId == track.videoId else { return }
+        videoAvailable = type != nil && type != "MUSIC_VIDEO_TYPE_ATV"
+    }
+
+    /// The menu's video / still choice. Choosing
+    /// the video resolves its muted stream; the
+    /// audio, the background (still taken from the
+    /// jacket) and the layout are untouched. A
+    /// stream that cannot be resolved leaves the
+    /// still jacket in place and the choice off.
+    private func toggleVideoDisplay(track: Track) {
+        if videoChosen {
+            videoChosen = false
+            return
+        }
+        videoChosen = true
+        guard videoStreamTrackId != track.videoId else { return }
+        Task {
+            let url = await InnertubeClient.shared.videoStreamURL(videoId: track.videoId)
+            guard player.currentTrack?.videoId == track.videoId else { return }
+            if let url {
+                videoStreamURL = url
+                videoStreamTrackId = track.videoId
+            } else {
+                videoChosen = false
+            }
+        }
+    }
+
     /// The star + ellipsis cluster for the title block
     /// and the lyrics header.
     private func menuCluster(track: Track, inHeader: Bool) -> some View {
@@ -1620,7 +1715,10 @@ struct PlayerView: View {
                 shareLyricsRequest += 1
             },
             onReport: { reportProblem(track: track) },
-            onRemoveFromLibrary: { library.removeFromLibrary(track) }
+            onRemoveFromLibrary: { library.removeFromLibrary(track) },
+            videoAvailable: videoAvailable,
+            videoShowing: videoChosen,
+            onToggleVideo: { toggleVideoDisplay(track: track) }
         )
         .equatable()
     }
@@ -3767,6 +3865,9 @@ private struct DarkPlayerMenuButton: UIViewRepresentable {
     var onLyricsSettings: () -> Void
     var onReport: () -> Void
     var onRemoveFromLibrary: () -> Void
+    var videoAvailable: Bool = false
+    var videoShowing: Bool = false
+    var onToggleVideo: () -> Void = {}
 
     func makeUIView(context: Context) -> UIButton {
         let button = UIButton(type: .system)
@@ -3907,7 +4008,19 @@ private struct DarkPlayerMenuButton: UIViewRepresentable {
             UIMenu(title: "", options: .displayInline,
                    children: [pin, playlistMenu]),
             UIMenu(title: "", options: .displayInline,
-                   children: [station]),
+                   children: [station])
+        ]
+        // The video / still choice, only on a
+        // track that carries a video of its own.
+        if videoAvailable {
+            let toggleVideo = UIAction(
+                title: videoShowing ? "静止画で表示" : "動画で表示",
+                image: UIImage(systemName: videoShowing ? "photo" : "play.rectangle")
+            ) { _ in onToggleVideo() }
+            sections.append(UIMenu(title: "", options: .displayInline,
+                                   children: [toggleVideo]))
+        }
+        sections += [
             UIMenu(title: "", options: .displayInline,
                    children: songChildren),
             UIMenu(title: "", options: .displayInline,
@@ -4249,6 +4362,9 @@ private struct PlayerMenuCluster: View, Equatable {
     var onShareLyrics: () -> Void
     var onReport: () -> Void
     var onRemoveFromLibrary: () -> Void
+    var videoAvailable: Bool = false
+    var videoShowing: Bool = false
+    var onToggleVideo: () -> Void = {}
 
     static func == (lhs: PlayerMenuCluster, rhs: PlayerMenuCluster) -> Bool {
         lhs.track.videoId == rhs.track.videoId
@@ -4256,6 +4372,8 @@ private struct PlayerMenuCluster: View, Equatable {
             && lhs.isPinned == rhs.isPinned
             && lhs.canShareLyrics == rhs.canShareLyrics
             && lhs.inHeader == rhs.inHeader
+            && lhs.videoAvailable == rhs.videoAvailable
+            && lhs.videoShowing == rhs.videoShowing
             && lhs.playlists.map(\.id) == rhs.playlists.map(\.id)
     }
 
@@ -4312,7 +4430,10 @@ private struct PlayerMenuCluster: View, Equatable {
                         onShareLyrics: onShareLyrics,
                         onLyricsSettings: onLyricsSettings,
                         onReport: onReport,
-                        onRemoveFromLibrary: onRemoveFromLibrary
+                        onRemoveFromLibrary: onRemoveFromLibrary,
+                        videoAvailable: videoAvailable,
+                        videoShowing: videoShowing,
+                        onToggleVideo: onToggleVideo
                     )
                     .frame(width: 30, height: 40)
                 } else {
@@ -4347,6 +4468,12 @@ private struct PlayerMenuCluster: View, Equatable {
                             Label("プレイリストに追加", systemImage: "text.badge.plus")
                         }
                         Divider()
+                        if videoAvailable {
+                            Button(action: onToggleVideo) {
+                                Label(videoShowing ? "静止画で表示" : "動画で表示",
+                                      systemImage: videoShowing ? "photo" : "play.rectangle")
+                            }
+                        }
                         Button(action: onLyrics) {
                             Label("歌詞を表示", systemImage: "quote.bubble")
                         }
@@ -7865,6 +7992,125 @@ struct MotionArtworkView: View {
             return URL(string: hls)
         }
         return URL(string: matches[0])
+    }
+}
+
+/// The track's own video in the jacket frame,
+/// muted and kept in step with the audio: the
+/// sound comes from the ordinary playback path,
+/// so this player only ever shows the picture.
+/// It seeks to the playback position when it
+/// appears and whenever it drifts, and pauses
+/// with the audio.
+struct SyncedVideoView: UIViewRepresentable {
+    var url: URL
+    var isPlaying: Bool
+    var currentTime: () -> Double
+
+    final class PlayerView: UIView {
+        let playerLayer = AVPlayerLayer()
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            playerLayer.videoGravity = .resizeAspectFill
+            layer.addSublayer(playerLayer)
+        }
+        required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            playerLayer.frame = bounds
+        }
+    }
+
+    final class Coordinator {
+        var player: AVPlayer?
+        var currentURL: URL?
+        var isPlaying = false
+        var currentTime: () -> Double = { 0 }
+        var syncTimer: Timer?
+        var seeking = false
+
+        func sync() {
+            guard let player, !seeking else { return }
+            let target = currentTime()
+            let shown = player.currentTime().seconds
+            if shown.isFinite, abs(shown - target) > 0.6 {
+                seeking = true
+                player.seek(to: CMTime(seconds: target, preferredTimescale: 600),
+                            toleranceBefore: CMTime(seconds: 0.25, preferredTimescale: 600),
+                            toleranceAfter: CMTime(seconds: 0.25, preferredTimescale: 600)) { [weak self] _ in
+                    self?.seeking = false
+                    self?.applyRate()
+                }
+            } else {
+                applyRate()
+            }
+        }
+
+        func applyRate() {
+            guard let player else { return }
+            if isPlaying {
+                if player.rate == 0 { player.play() }
+            } else if player.rate != 0 {
+                player.pause()
+            }
+        }
+
+        func stop() {
+            syncTimer?.invalidate()
+            syncTimer = nil
+            player?.pause()
+            player?.replaceCurrentItem(with: nil)
+            player = nil
+            currentURL = nil
+        }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeUIView(context: Context) -> PlayerView {
+        let view = PlayerView()
+        start(url, in: view, coordinator: context.coordinator)
+        return view
+    }
+
+    func updateUIView(_ view: PlayerView, context: Context) {
+        view.playerLayer.frame = view.bounds
+        let coordinator = context.coordinator
+        coordinator.isPlaying = isPlaying
+        coordinator.currentTime = currentTime
+        if coordinator.currentURL != url {
+            start(url, in: view, coordinator: coordinator)
+        } else {
+            coordinator.sync()
+        }
+    }
+
+    static func dismantleUIView(_ view: PlayerView, coordinator: Coordinator) {
+        coordinator.stop()
+        view.playerLayer.player = nil
+    }
+
+    private func start(_ url: URL, in view: PlayerView, coordinator: Coordinator) {
+        coordinator.stop()
+        coordinator.currentURL = url
+        coordinator.isPlaying = isPlaying
+        coordinator.currentTime = currentTime
+        let player = AVPlayer(url: url)
+        player.isMuted = true
+        player.actionAtItemEnd = .pause
+        coordinator.player = player
+        view.playerLayer.player = player
+        coordinator.seeking = true
+        player.seek(to: CMTime(seconds: currentTime(), preferredTimescale: 600),
+                    toleranceBefore: CMTime(seconds: 0.25, preferredTimescale: 600),
+                    toleranceAfter: CMTime(seconds: 0.25, preferredTimescale: 600)) { [weak coordinator] _ in
+            coordinator?.seeking = false
+            coordinator?.applyRate()
+        }
+        coordinator.syncTimer = Timer.scheduledTimer(withTimeInterval: 0.5,
+                                                     repeats: true) { [weak coordinator] _ in
+            coordinator?.sync()
+        }
     }
 }
 
