@@ -5833,24 +5833,23 @@ struct InterludeDotsView: View {
         return span / cycles
     }
 
-    /// Inside the finale: ONE big swell, then — without
-    /// settling back — the dots shrink away to nothing
-    /// and vanish exactly at `end`. The words
-    /// : 「大きく膨らんでそのまま縮んで消える」.
-    /// Two readings were tried and rejected before this:
-    /// two swell cycles (v1.28 on device: "swell, swell,
-    /// shrink") and two contractions below resting size
-    /// (v1.33). The finale peak (1.35) sits a little
-    /// above the regular pulse peak (1.20).
-    /// The split at full length: 0.45s swelling, then
-    /// 0.18s held at the peak, then 0.405s of shrink.
-    /// The hold is its own stretch of the window, so
-    /// restoring it does not squeeze the swell or the
-    /// shrink; the finale simply begins that much
-    /// earlier and still ends at the same moment.
+    /// Inside the finale: ONE big swell, a hold at
+    /// the peak, then a contraction back to the
+    /// resting size in the same cosine shape the
+    /// regular pulse uses to settle (peak to rest,
+    /// never below rest), fading out over that same
+    /// stretch instead of shrinking away to nothing.
+    /// The finale peak (1.35) sits a little above
+    /// the regular pulse peak (1.20).
+    /// The split at full length: 0.45s swelling,
+    /// then 0.18s held at the peak, then 0.405s of
+    /// contraction and fade. The hold is its own
+    /// stretch of the window, so the finale begins
+    /// that much earlier and still ends at the same
+    /// moment.
     private func scale(at now: Double) -> CGFloat {
         // Past the finale's end the dots are GONE and stay gone:
-        // the cosine shrink curve is periodic, so an
+        // the cosine curves are periodic, so an
         // unclamped p > 1 past `end` swelled the dots
         // back up for an instant after they vanished
         if now >= finaleEnd { return 0 }
@@ -5866,16 +5865,32 @@ struct InterludeDotsView: View {
                 return 1.35
             }
             let p = min(max((local - swellDur - holdDur) / (finaleWindow - swellDur - holdDur), 0), 1)
-            // A smooth, even shrink from the peak to
-            // zero (cosine falloff). The first attempt
-            // used 1 - p*p, which barely moves for half
-            // the phase and then darts away in the last
-            // instant — one called the vanishing
-            // wrong, so the shrink now
-            // starts immediately and stays steady.
-            return CGFloat(1.35 * (0.5 + 0.5 * cos(p * Double.pi)))
+            // The regular pulse's contraction shape,
+            // scaled to this peak: the excess over
+            // the resting size follows the same
+            // cosine falloff back to zero, so the
+            // dots settle at their resting size
+            // rather than shrinking past it. The
+            // vanishing itself is the fade below.
+            return CGFloat(1.0 + 0.35 * (0.5 + 0.5 * cos(p * Double.pi)))
         }
         return pulseScale(at: now)
+    }
+
+    /// The finale's fade: fully opaque through the
+    /// swell and the hold, then fading to nothing
+    /// across the contraction stretch on the same
+    /// cosine falloff, so the dots are gone exactly
+    /// at the finale's end without shrinking away.
+    private func finaleOpacity(at now: Double) -> Double {
+        if now >= finaleEnd { return 0 }
+        guard now >= finaleStart else { return 1 }
+        let local = now - finaleStart
+        let swellDur = finaleWindow * (0.45 / 1.035)
+        let holdDur = finaleWindow * (0.18 / 1.035)
+        guard local >= swellDur + holdDur else { return 1 }
+        let p = min(max((local - swellDur - holdDur) / (finaleWindow - swellDur - holdDur), 0), 1)
+        return 0.5 + 0.5 * cos(p * Double.pi)
     }
 
     /// All three dots pulse together: from
@@ -5924,15 +5939,9 @@ struct InterludeDotsView: View {
     }
 
     /// The gaps breathe with the dots: the spacing is a
-    /// function of the dots' full scale (pulse/finale
-    /// scale times the final dart-shrink), widening as
+    /// function of the dots' full scale, widening as
     /// they grow and closing proportionally as they
-    /// shrink — all the way to zero as they vanish.
-    /// An earlier version froze the gaps at the peak
-    /// width during the finale shrink (a request from
-    /// earlier the same day); one reversed it —
-    /// frozen gaps read wrong next to the regular
-    /// pulse, whose gaps close as the dots shrink
+    /// settle back to their resting size.
     private func dotSpacing(at now: Double) -> CGFloat {
         let s = dotScale(at: now)
         let finaleExtra: CGFloat = now >= finaleStart ? max(s - 1, 0) * 10 : 0
@@ -5972,7 +5981,7 @@ struct InterludeDotsView: View {
                         .fill(Color.white)
                         .frame(width: 11, height: 11)
                         .scaleEffect(dotScale(at: liveNow))
-                        .opacity(0.35 + 0.65 * lit(i, at: liveNow))
+                        .opacity((0.35 + 0.65 * lit(i, at: liveNow)) * finaleOpacity(at: liveNow))
                 }
             }
             .offset(x: middleOffset)

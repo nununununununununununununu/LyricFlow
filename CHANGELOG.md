@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.61
+
+- 間奏の3点ドットの最後の収縮が、普通の収縮と同じ形になった。今までは頂点の1.35倍から0.405秒かけて0まで縮み切って消えていた。これからは膨らみ0.45秒と頂点のタメ0.18秒はそのままで、そのあとの0.405秒は普通の収縮と同じくコサインの形で通常の大きさ（1.0倍）まで戻りながら、縮み切らずにフェードアウトして消える。ドットの間隔、真ん中のドットの中心、左位置、消え切る時刻（次の行の0.08秒前）、8秒以上の無音でドットが出る条件は今までどおり。
+
+- The interlude dots' final contraction now follows the ordinary pulse. The dots used to shrink from their 1.35-times peak all the way to nothing over 0.405 seconds. The 0.45-second swell and the 0.18-second hold at the peak are unchanged; over the same 0.405 seconds that follow, the dots now settle back to their resting size on the ordinary contraction's cosine shape and fade out instead of shrinking away. The dot spacing, the middle dot's fixed centre, the left position, the moment the dots finish vanishing (0.08 seconds before the next line), and the eight-second condition for dots are unchanged.
+
 ## v17.33.60
 
 - 間奏の3点ドットの最後の大きな収縮で、膨らみ切ったところのタメが戻った。今までは頂点で止まるのが0.045秒ほどしかなく、そのまま縮み始めていた。これからは頂点で0.18秒止まってから縮む。その分、最後の動きが始まるのは0.135秒早くなるが、膨らむ速さと縮む速さ、膨らみの大きさ、ドットの間隔、真ん中のドットの中心、消え切る時刻は今までどおり。通常の収縮、8秒以上の無音でドットが出る条件、短い間奏でハイライトが消える形も今までどおり。
