@@ -4359,11 +4359,14 @@ struct SearchView: View {
     /// container itself. A clear capsule shape
     /// carrying the effect in the background,
     /// cross-faded by opacity, did not render
-    /// as glass.
+    /// as glass. The glass is not interactive:
+    /// an interactive glass container takes the
+    /// touches itself, which left the clear
+    /// button inside the field unpressable.
     @ViewBuilder
     private func searchFieldGlass<Content: View>(_ content: Content) -> some View {
         if #available(iOS 26.0, *) {
-            content.glassEffect(.regular.interactive(), in: Capsule())
+            content.glassEffect(.regular, in: Capsule())
         } else {
             content
                 .background(Color(.secondarySystemBackground), in: Capsule())
@@ -4374,7 +4377,7 @@ struct SearchView: View {
     @ViewBuilder
     private func searchCloseGlass<Content: View>(_ content: Content) -> some View {
         if #available(iOS 26.0, *) {
-            content.glassEffect(.regular.interactive(), in: Circle())
+            content.glassEffect(.regular, in: Circle())
         } else {
             content
                 .background(Color(.secondarySystemBackground), in: Circle())
@@ -4399,6 +4402,8 @@ struct SearchView: View {
                     } label: {
                         Image(systemName: "xmark.circle.fill")
                             .foregroundStyle(.secondary)
+                            .frame(width: 28, height: 28)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }
@@ -4418,6 +4423,7 @@ struct SearchView: View {
                             .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(.primary)
                             .frame(width: 36, height: 36)
+                            .contentShape(Circle())
                     )
                 }
                 .buttonStyle(.plain)

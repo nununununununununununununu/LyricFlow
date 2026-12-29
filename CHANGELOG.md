@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.75
+
+- 検索バーの文字消去ボタンと、右の閉じるボタンが押せるようになった。Liquid Glassの見た目、タイトルとアイコンの固定、検索バーの位置は今までどおり。
+
+- The clear button inside the search field and the close button beside it now respond to taps. The Liquid Glass look, the fixed title and icon, and the field's position are unchanged.
+
 ## v17.33.74
 
 - 歌詞画面に「歌詞を選択」ボタンが出るようになった。ライブ映像のように、そのままでは歌詞が見つからない曲でも、曲を検索して選んだ曲の歌詞を表示できる。選択はその曲だけに保存され、次に再生したときも同じ歌詞が出る。解除もできる。
