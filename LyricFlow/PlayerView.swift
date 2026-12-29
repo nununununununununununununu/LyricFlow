@@ -34,15 +34,22 @@ private struct PanelContainerHeightKey: PreferenceKey {
 }
 
 extension View {
-    /// Reports whether a scroll view is being scrolled,
-    /// where the system offers the phase; elsewhere the
+    /// Reports whether a scroll view is being scrolled
+    /// and whether a finger still holds it, where the
+    /// system offers the phase; elsewhere the
     /// resting-place settle falls back to watching the
-    /// offset stop moving.
+    /// offset stop moving. A scroll coasting to a stop
+    /// is active but not held, so a settle scheduled
+    /// once the offset has stopped moving is not held
+    /// off by a phase that never reports idle.
     @ViewBuilder
-    func panelScrollActivity(_ action: @escaping (Bool) -> Void) -> some View {
+    func panelScrollActivity(
+        _ action: @escaping (_ active: Bool, _ holding: Bool) -> Void
+    ) -> some View {
         if #available(iOS 18.0, macOS 15.0, *) {
             self.onScrollPhaseChange { _, phase in
-                action(phase != .idle)
+                action(phase != .idle,
+                       phase == .tracking || phase == .interacting)
             }
         } else {
             self
@@ -129,6 +136,24 @@ private struct PanelSnapBehavior: ScrollTargetBehavior {
         lastRestingOffset = .nan
     }
 
+    static func clearScrollStart() {
+        scrollStartOffset = .nan
+    }
+
+    /// The header's measured place in the content,
+    /// recorded as it is measured. The behavior is
+    /// handed a copy when the panel is built, before
+    /// the history above the header has its final
+    /// height, so the measured copy is the one the
+    /// catch decision trusts once it exists.
+    private static var measuredHeaderOffset: CGFloat = 0
+
+    static func recordHeaderOffset(_ offset: CGFloat) {
+        if offset > 40 {
+            measuredHeaderOffset = offset
+        }
+    }
+
     /// Where a scroll proposing `proposed` should
     /// come to rest, or nil when it may rest there
     /// freely. Between the history's place and the
@@ -148,7 +173,14 @@ private struct PanelSnapBehavior: ScrollTargetBehavior {
     /// beyond that, browsing the history is free.
     /// Past the header only a landing within 88pt
     /// catches back, so scrolling the queue itself
-    /// is not held up.
+    /// is not held up. A scroll that crosses a
+    /// resting place in one gesture -- a hard flick
+    /// from the header deep into the history, say,
+    /// or from deep in the history back down past
+    /// the history's place -- catches on the first
+    /// place it crosses instead of sailing through
+    /// it into free browsing; the next scroll from
+    /// that place browses on freely as before.
     static func settledPlace(proposed: CGFloat,
                              headerOffset: CGFloat,
                              containerHeight: CGFloat) -> CGFloat? {
@@ -179,11 +211,7 @@ private struct PanelSnapBehavior: ScrollTargetBehavior {
         let drawThreshold = min(
             88, max(24, (headerOffset - historyBottom) / 2))
         if !start.isNaN, abs(start - headerOffset) <= 8 {
-            if proposed <= headerOffset - drawThreshold,
-               proposed >= historyBottom - 200 {
-                if proposed <= 88, proposed < historyBottom - proposed {
-                    return 0
-                }
+            if proposed <= headerOffset - drawThreshold {
                 return historyBottom
             }
             if proposed > headerOffset - drawThreshold,
@@ -191,8 +219,7 @@ private struct PanelSnapBehavior: ScrollTargetBehavior {
                 return headerOffset
             }
         } else if !start.isNaN, abs(start - historyBottom) <= 8 {
-            if proposed >= historyBottom + drawThreshold,
-               proposed <= headerOffset + 88 {
+            if proposed >= historyBottom + drawThreshold {
                 return headerOffset
             }
             if proposed < historyBottom + drawThreshold,
@@ -202,6 +229,19 @@ private struct PanelSnapBehavior: ScrollTargetBehavior {
                 }
                 return historyBottom
             }
+        } else if !start.isNaN, start < historyBottom - 200,
+                  proposed >= historyBottom + drawThreshold {
+            // Coming back down from browsing deep in
+            // the history, the history's place catches
+            // the scroll before it can sail on to the
+            // header or into the queue.
+            return historyBottom
+        } else if !start.isNaN, start > headerOffset + 88,
+                  proposed <= headerOffset - drawThreshold {
+            // Coming back up from deep in the queue,
+            // the header catches the scroll before it
+            // can sail on into the history.
+            return headerOffset
         }
         if proposed <= headerOffset {
             if proposed >= historyBottom {
@@ -241,9 +281,10 @@ private struct PanelSnapBehavior: ScrollTargetBehavior {
 
     func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
         let proposed = target.rect.minY
+        let measured = Self.measuredHeaderOffset
         guard let settled = Self.settledPlace(
             proposed: proposed,
-            headerOffset: headerOffset,
+            headerOffset: measured > 40 ? measured : headerOffset,
             containerHeight: context.containerSize.height
         ) else {
             Self.recordResting(offset: proposed)
@@ -297,6 +338,12 @@ struct PlayerView: View {
     /// has come to rest.
     @State private var panelContainerHeight: CGFloat = 0
     @State private var panelScrollActive: Bool = false
+    /// Whether a finger still holds the panel. The
+    /// resting-place settle waits for the finger, not
+    /// for the scroll phase to report idle, so a
+    /// scroll that has stopped moving settles even
+    /// when the phase never settles back to idle.
+    @State private var panelScrollHolding: Bool = false
     @State private var panelRestSettleTask: Task<Void, Never>? = nil
     /// The header's measured top inside the panel,
     /// updated whether or not the morph overlays are
@@ -791,6 +838,7 @@ struct PlayerView: View {
             // time the panel was open must not hold
             // the resting-place settle off this time.
             panelScrollActive = false
+            panelScrollHolding = false
             panelHasScrolled = false
             if isHistory {
                 panelHeaderTop = 0
@@ -2800,7 +2848,7 @@ struct PlayerView: View {
                                         value: geo.size.height)
                     }
                 )
-                .panelScrollActivity { active in
+                .panelScrollActivity { active, holding in
                     if active {
                         panelHasScrolled = true
                         if !panelScrollActive {
@@ -2809,6 +2857,7 @@ struct PlayerView: View {
                         }
                     }
                     panelScrollActive = active
+                    panelScrollHolding = holding
                     if !active {
                         schedulePanelRestSettle(proxy: proxy)
                     }
@@ -2830,6 +2879,7 @@ struct PlayerView: View {
                     }
                 }
                 .onPreferenceChange(PanelHeaderContentKey.self) { contentY in
+                    PanelSnapBehavior.recordHeaderOffset(contentY + 4)
                     if abs(contentY - panelHeaderContentY) > 0.5 {
                         panelHeaderContentY = contentY
                         // The content above the header
@@ -2846,6 +2896,7 @@ struct PlayerView: View {
                 .onAppear {
                     PanelSnapBehavior.resetResting()
                     panelScrollActive = false
+                    panelScrollHolding = false
                     panelHasScrolled = false
                     proxy.scrollTo("panelHeader", anchor: .top)
                     DispatchQueue.main.async {
@@ -2895,14 +2946,17 @@ struct PlayerView: View {
         panelRestSettleTask = Task { @MainActor in
             try? await Task.sleep(nanoseconds: 450_000_000)
             guard !Task.isCancelled, showHistory,
-                  !panelScrollActive else { return }
+                  !panelScrollHolding else { return }
             settlePanelAtRest(proxy: proxy)
         }
     }
 
     private func settlePanelAtRest(proxy: ScrollViewProxy) {
         let headerOffset = panelHeaderContentY + 4
-        guard headerOffset > 40, panelContainerHeight > 0 else { return }
+        guard headerOffset > 40, panelContainerHeight > 0 else {
+            PanelSnapBehavior.clearScrollStart()
+            return
+        }
         let offset = headerOffset - panelHeaderMeasuredTop
         guard let settled = PanelSnapBehavior.settledPlace(
             proposed: offset,
@@ -2910,9 +2964,11 @@ struct PlayerView: View {
             containerHeight: panelContainerHeight
         ) else {
             PanelSnapBehavior.recordResting(offset: offset)
+            PanelSnapBehavior.clearScrollStart()
             return
         }
         PanelSnapBehavior.recordResting(offset: settled)
+        PanelSnapBehavior.clearScrollStart()
         guard abs(offset - settled) > 1 else { return }
         // The tap belongs to a scroll settling onto
         // its resting place. Correcting the opening

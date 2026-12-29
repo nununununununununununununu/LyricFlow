@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.81
+
+- キューのパネルが、履歴の位置と初期画面の位置で確実に引っかかるようになった。今までは、勢いのあるフリックだと引っかかり位置を通り過ぎて、そのまま履歴の奥やキューの奥で止まってしまうことがあった。これからは、引っかかり位置を跨ぐスクロールは、まず最初に跨ぐ位置で止まる。そこからもう一度スクロールすれば、履歴をさらに上へ見返す操作も、キューをさらに下へ見る操作も今までどおり自由にできる。少しずれただけの場合は元の位置へ戻る形、吸われたときの触覚、指で押さえている間は吸われない形は今までどおり。
+
+- The queue panel now catches reliably at the history position and at the opening position. A hard flick could sail straight through a resting place and come to rest deep in the history or deep in the queue. Now a scroll that crosses a resting place stops on the first place it crosses; scrolling again from there browses further up the history or further down the queue freely as before. A small slip still settles back onto its place, the haptic tap when the panel is drawn in is unchanged, and nothing pulls while a finger still holds the panel.
+
 ## v17.33.80
 
 - ライブ・テレビ映像のタイトルから、先頭のアーティスト名が外れるようになった。「Mrs. GREEN APPLE – lulu.【LIVE from …】」のような動画タイトルは「lulu.【LIVE from …】」と出て、アーティスト欄と重ならなくなった。保存済みのライブ曲でも同じように出る。タイトル先頭にアーティスト名がない曲と、通常の曲のタイトルは今までどおり。
