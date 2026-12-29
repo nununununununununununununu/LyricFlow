@@ -2812,9 +2812,19 @@ final class PlayerController: ObservableObject {
             // The wide thumbnail itself, centre-
             // cropped to fill the square jacket
             // frame; no album cover is resolved
-            // over a chosen performance.
-            displayArtworkURL = track.thumbnailURL
-            url = track.thumbnailURL
+            // over a chosen performance. The
+            // search thumbnail is only 400x225,
+            // so the frame takes the video's
+            // full-size 1280x720 still instead;
+            // the search thumbnail stays in the
+            // candidate list below for a video
+            // with no HD still.
+            let still = InnertubeClient
+                .highResolutionVideoThumbnailURL(
+                    videoId: track.videoId)
+                ?? track.thumbnailURL
+            displayArtworkURL = still
+            url = still
         } else if isVideoStill {
             if let resolved = await InnertubeClient.shared.albumArtworkURL(for: track),
                let resolvedURL = URL(string: InnertubeClient.upgradedThumbnailURL(resolved, size: 1080)) {
@@ -2840,7 +2850,14 @@ final class PlayerController: ObservableObject {
         }
         for candidate in candidates {
             guard currentTrack?.videoId == track.videoId else { return }
-            if let (data, _) = try? await URLSession.shared.data(from: candidate),
+            // A missing full-size still answers
+            // 404 with a tiny placeholder image
+            // in the body, so a load only counts
+            // on a 200 — otherwise the placeholder
+            // would win over the real thumbnail
+            // waiting later in the list.
+            if let (data, response) = try? await URLSession.shared.data(from: candidate),
+               (response as? HTTPURLResponse)?.statusCode == 200,
                let image = UIImage(data: data) {
                 if currentTrack?.videoId == track.videoId {
                     artworkImage = image

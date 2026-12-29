@@ -2425,6 +2425,27 @@ final class InnertubeClient {
         return url
     }
 
+    /// The full-size still for a video, for the
+    /// player's large jacket frame. Video search
+    /// hands back only a 400x225 thumbnail, whose
+    /// centre square is 225px across — far under
+    /// the roughly 1000 device pixels the frame
+    /// shows, so the jacket renders coarse. The
+    /// same still exists at 1280x720 under the
+    /// video's own thumbnail address. A video
+    /// with no HD still answers 404 with a tiny
+    /// placeholder image, so callers keep the
+    /// search thumbnail as the fallback.
+    static func highResolutionVideoThumbnailURL(videoId: String) -> URL? {
+        let allowed = CharacterSet.alphanumerics
+            .union(CharacterSet(charactersIn: "-_"))
+        guard !videoId.isEmpty,
+              videoId.unicodeScalars.allSatisfy(allowed.contains)
+        else { return nil }
+        return URL(string:
+            "https://i.ytimg.com/vi/\(videoId)/maxresdefault.jpg")
+    }
+
     // Topic-style titles arrive as "共犯 - Kyohan": a Japanese title plus an
     // ASCII transliteration. Apple Music shows only the original title, so
     // drop the ASCII suffix when the prefix contains non-ASCII characters.

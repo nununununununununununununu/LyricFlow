@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.79
+
+- ライブ・テレビ映像のジャケ写が、プレイヤーの大きい表示でも粗くならなくなった。検索で渡されるサムネイルは400×225しかなく、正方形に切り取ると225ピクセル分しか残らなかったため、プレイヤーでは同じ映像の1280×720の静止画を使うようになった。高画質の静止画がない映像では、今までのサムネイルがそのまま出る。正方形の中央切り取りと、背景の色の取り方は今までどおり。
+
+- Live / television artwork no longer looks coarse in the player's large jacket frame. The thumbnail handed over by search is only 400x225, leaving a 225-pixel centre square, so the player now uses the same video's 1280x720 still. A video with no HD still keeps its search thumbnail as before. The square centre crop and the background colours taken from the image are unchanged.
+
 ## v17.33.78
 
 - 歌詞の冒頭に大量のクレジット行が混ざらなくなった。「Vocal, E. Guitar, A. Guitar & Chorus : 名前」のような役割を並べた行や、「Strings & Horn Arranged by : 名前」「Assisted by : 名前」のような行も、歌詞として取り込まれなくなった。クレジットが数十行続く場合も、途中で止まらず最後まで外れる。本物の歌詞行は今までどおり残る。
