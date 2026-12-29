@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.90
+
+- 同期歌詞の編集がすぐ画面に適用されるようになった。今までは、途中の行の開始時刻やパート分けを変えても、表示側が「変わっていない」と判断して古い表示のまま残ることがあり、別の操作をするまで反映が遅れていた。これからは全行の開始時刻・音節の時刻・パート分けまで見て判断するので、編集した内容がそのまま表示に効く。あわせて、編集の保存は画面を止めずに裏で書く形にし、翻訳がオンのときも編集のたびに全行を取り直さず、編集が落ち着いてから取り直す形にした。編集内容自体の扱いは今までどおり。
+
+- Synced-lyric edits now apply to the screen at once. Changing a middle line's start time or its part side could leave the display judging itself unchanged and keeping the old rendering until some other action forced a refresh. The judgement now covers every line's start, syllable timing, and part side, so an edit takes effect as made. Saving also writes in the background without holding the screen, and with translation on, the whole translation is no longer refetched per keystroke: it refetches once the edits settle. What an edit means is unchanged.
+
 ## v17.33.89
 
 - 既存のアルバムに入れているローカル曲は、ジャケ写の設定でそのアルバムのジャケ写も選べるようになった。今までは、アルバムのページから開いたときや、曲にアルバムのジャケ写が記録されているときにしか選択肢に出ず、それ以外の場所から開くとファイルのジャケ写とカメラロールの写真しか選べなかった。これからは、曲が入っているアルバムのジャケ写が選択肢に出て、選ぶとそのジャケ写が使われる。ジャケ写がまだ記録されていない場合は、アルバムのページから取得して表示する。アルバムに入っていない曲では今までどおり。

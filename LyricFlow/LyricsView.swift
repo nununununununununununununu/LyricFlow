@@ -54,6 +54,7 @@ struct LyricsView: View {
     @ObservedObject private var manualTranslations = ManualTranslationStore.shared
     @ObservedObject private var customLyrics = CustomLyricsStore.shared
     @State private var translationConfig: Any?
+    @State private var translationRestartTask: Task<Void, Never>? = nil
 
     // The lyrics screen is intentionally dark in both appearance modes (like Apple Music lyrics).
     private let lyricsTextColor = Color.white
@@ -75,7 +76,17 @@ struct LyricsView: View {
             // may replace their text, so the automatic
             // translation (keyed by line position) is
             // fetched again against the edited lines.
-            if showTranslation { startTranslation() }
+            // Editing saves on every keystroke, so the
+            // refetch waits until the edits settle
+            // instead of restarting the whole
+            // translation per character.
+            guard showTranslation else { return }
+            translationRestartTask?.cancel()
+            translationRestartTask = Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 800_000_000)
+                guard !Task.isCancelled else { return }
+                startTranslation()
+            }
         }
         .onAppear {
             if showTranslation { startTranslation() }
@@ -221,12 +232,19 @@ struct LyricsView: View {
                     videoId: track?.videoId ?? "",
                     fetched: result.composer)
                 : result.composer
-            if let synced = result.syncedLines,
-               !customLyrics.applied(lines: synced,
-                                     videoId: track?.videoId ?? "")
-                   .lines.isEmpty {
-                syncedView(lines: synced, provider: result.provider, composer: composer,
-                           hasLrcRedParts: result.hasLrcRedParts)
+            if let synced = result.syncedLines {
+                let applied = customLyrics.applied(
+                    lines: synced, videoId: track?.videoId ?? "")
+                if !applied.lines.isEmpty {
+                    syncedView(applied: applied, provider: result.provider,
+                               composer: composer,
+                               hasLrcRedParts: result.hasLrcRedParts)
+                } else if let plain = result.plainLines {
+                    plainView(lines: plain, provider: result.provider, composer: composer)
+                } else {
+                    Text("No lyrics")
+                        .foregroundStyle(lyricsTextColor)
+                }
             } else if let plain = result.plainLines {
                 plainView(lines: plain, provider: result.provider, composer: composer)
             } else {
@@ -251,10 +269,9 @@ struct LyricsView: View {
         )
     }
 
-    private func syncedView(lines: [LyricLine], provider: String, composer: String?,
+    private func syncedView(applied: AppliedCustomLyrics, provider: String,
+                            composer: String?,
                             hasLrcRedParts: Bool = false) -> some View {
-        let applied = customLyrics.applied(lines: lines,
-                                           videoId: track?.videoId ?? "")
         // A longer intro on this take moves every
         // line later by the same amount, so the
         // opening interlude (dots or the grey wait)
@@ -1772,8 +1789,7 @@ struct SyncedLyricsScroller: View, Equatable {
         lhs.provider == rhs.provider
             && lhs.composer == rhs.composer
             && lhs.lines.count == rhs.lines.count
-            && lhs.lines.first?.time == rhs.lines.first?.time
-            && lhs.lines.last?.time == rhs.lines.last?.time
+            && lhs.lines.map(\.time) == rhs.lines.map(\.time)
             && lhs.lines.map(\.aiBreaks) == rhs.lines.map(\.aiBreaks)
             && lhs.lines.map(\.text) == rhs.lines.map(\.text)
             && lhs.hasLrcRedParts == rhs.hasLrcRedParts
@@ -1781,9 +1797,16 @@ struct SyncedLyricsScroller: View, Equatable {
             && lhs.lines.map(\.agentType) == rhs.lines.map(\.agentType)
             && lhs.lines.map(\.isBackground) == rhs.lines.map(\.isBackground)
             && lhs.lines.map(\.backgroundRanges) == rhs.lines.map(\.backgroundRanges)
+            && lhs.lines.map(\.partSideOverride) == rhs.lines.map(\.partSideOverride)
             && lhs.lines.map(\.endTime) == rhs.lines.map(\.endTime)
-            && lhs.lines.map { $0.syllables?.last.map { $0.time + $0.duration } }
-                == rhs.lines.map { $0.syllables?.last.map { $0.time + $0.duration } }
+            && lhs.lines.map { $0.syllables?.map(\.time) }
+                == rhs.lines.map { $0.syllables?.map(\.time) }
+            && lhs.lines.map { $0.syllables?.map(\.duration) }
+                == rhs.lines.map { $0.syllables?.map(\.duration) }
+            && lhs.lines.map { $0.syllables?.map(\.text) }
+                == rhs.lines.map { $0.syllables?.map(\.text) }
+            && lhs.compact == rhs.compact
+            && lhs.focusTopFraction == rhs.focusTopFraction
             && lhs.hiddenDotsBefore == rhs.hiddenDotsBefore
             && lhs.forcedDotsBefore == rhs.forcedDotsBefore
             && lhs.outroDotsStart == rhs.outroDotsStart
@@ -6807,6 +6830,15 @@ final class CustomLyricsStore: ObservableObject {
     @Published private(set) var entries: [String: [String: CustomLyricEdit]] = [:]
 
     private let fileURL: URL
+    /// Writes run off the main thread, one at a
+    /// time; edits landing while a write runs
+    /// replace the pending snapshot instead of
+    /// queueing a full encode per keystroke.
+    private let persistQueue = DispatchQueue(
+        label: "custom-lyrics-persist", qos: .utility)
+    private let persistLock = NSLock()
+    private var pendingPersist: [String: [String: CustomLyricEdit]]? = nil
+    private var persistRunning = false
 
     private init() {
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
@@ -7092,8 +7124,15 @@ final class CustomLyricsStore: ObservableObject {
                         _ change: (inout CustomLyricEdit) -> Void) {
         guard !videoId.isEmpty else { return }
         var trackEntries = entries[videoId] ?? [:]
-        var edit = trackEntries[key] ?? CustomLyricEdit()
+        let existing = trackEntries[key]
+        var edit = existing ?? CustomLyricEdit()
         change(&edit)
+        // An edit that lands where it already was
+        // (stepping against a bound, retyping the
+        // same text) publishes nothing and writes
+        // nothing.
+        if edit.isEmpty, existing == nil { return }
+        if let existing, existing == edit { return }
         if edit.isEmpty {
             trackEntries.removeValue(forKey: key)
         } else {
@@ -7710,9 +7749,31 @@ final class CustomLyricsStore: ObservableObject {
         return positions
     }
 
+    /// The in-memory entries are already the
+    /// applied state; the file write follows in
+    /// the background so a keystroke in the editor
+    /// never waits on encoding and writing the
+    /// whole store. Only the newest snapshot is
+    /// kept while a write is in flight.
     private func persist() {
-        if let data = try? JSONEncoder().encode(entries) {
-            try? data.write(to: fileURL, options: [.atomic])
+        persistLock.lock()
+        pendingPersist = entries
+        let shouldStart = !persistRunning
+        persistRunning = true
+        persistLock.unlock()
+        guard shouldStart else { return }
+        persistQueue.async { [self] in
+            while true {
+                persistLock.lock()
+                let snapshot = pendingPersist
+                pendingPersist = nil
+                if snapshot == nil { persistRunning = false }
+                persistLock.unlock()
+                guard let snapshot else { return }
+                if let data = try? JSONEncoder().encode(snapshot) {
+                    try? data.write(to: fileURL, options: [.atomic])
+                }
+            }
         }
     }
 }
