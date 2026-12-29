@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.78
+
+- 歌詞の冒頭に大量のクレジット行が混ざらなくなった。「Vocal, E. Guitar, A. Guitar & Chorus : 名前」のような役割を並べた行や、「Strings & Horn Arranged by : 名前」「Assisted by : 名前」のような行も、歌詞として取り込まれなくなった。クレジットが数十行続く場合も、途中で止まらず最後まで外れる。本物の歌詞行は今までどおり残る。
+
+- Large credit blocks no longer spill into the lyrics. Lines that list several roles, such as "Vocal, E. Guitar, A. Guitar & Chorus : Name", and lines such as "Strings & Horn Arranged by : Name" or "Assisted by : Name" are no longer taken in as lyric lines. A credit block running to dozens of lines is removed to the end instead of stopping partway, and real lyric lines stay as before.
+
 ## v17.33.77
 
 - 「歌詞を選択」ボタンは、ライブ・テレビの曲のときだけ出るようになった。通常の曲では出ない。既に選んだ歌詞やイントロの秒数の保存は今までどおり。

@@ -11,7 +11,7 @@ import CryptoKit
 /// (작사/작곡/편곡) as well as Japanese/Chinese/English — and
 /// every shape that slipped through showed up as a lyric line
 ///so the matcher covers them all.
-private let creditPrefixes = ["作詞・作曲", "作詞/作曲", "作詞／作曲", "作詞&作曲", "作詞＆作曲", "作詞作曲", "作曲・編曲", "作詞者", "作曲者", "編曲者", "作词", "作曲", "编曲", "編曲", "制作人", "製作人", "監製", "监制", "混音", "母帶", "母带", "錄音", "录音", "和聲", "和声", "吉他", "貝斯", "贝斯", "鍵盤", "键盘", "弦樂", "弦乐", "作詞", "作詩", "歌詞", "制作", "プロデュース", "コーラス", "작사", "작곡", "편곡", "프로듀싱", "프로듀서", "词", "曲", "Words and Music by", "Music and Lyrics by", "Lyrics and Music by", "Lyrics & Music by", "Music & Lyrics by", "Written & Produced by", "Produced & Written by", "Composed & Arranged by", "Produced by", "Lyrics by", "Composed by", "Arranged by", "Written by", "Music by", "Words by", "Mixed by", "Mastered by", "Recorded by", "Engineered by", "Additional Production by", "Vocal Production by", "Composers", "Lyricists", "Producers", "Songwriters", "Songwriter", "Composer", "Lyricist", "Producer", "Executive Producer", "Arranger", "Credits", "Credit", "Guitar", "Bass", "Drums", "Piano", "Keyboard", "Chorus Arrange", "Chorus", "Arrange", "Arrangement", "Vocal", "Vocals", "Mix", "Mastering", "Recording", "Programming", "Strings", "Brass", "Vocal Arrangement", "Vocal Arranged by", "Digital Editing", "Digital Editor", "Vocal Editing", "Vocal Direction", "Vocal Director", "Background Vocals", "Backing Vocals", "Chorus Arrangement", "String Arrangement", "Strings Arrangement", "Horn Arrangement", "Brass Arrangement", "Rhythm Arrangement", "Additional Arrangement", "Arranged & Produced by", "Produced & Arranged by", "Co-Produced by", "Executive Produced by", "Mixing Engineer", "Mastering Engineer", "Recording Engineer", "Sound Engineer", "Assistant Engineer", "Performed by", "Published by", "All Instruments", "Bass Guitar", "Electric Guitar", "Acoustic Guitar", "ボーカルアレンジ", "コーラスアレンジ", "ストリングスアレンジ", "보컬 디렉팅", "디지털 에디팅", "코러스 편곡", "스트링 편곡"]
+private let creditPrefixes = ["作詞・作曲", "作詞/作曲", "作詞／作曲", "作詞&作曲", "作詞＆作曲", "作詞作曲", "作曲・編曲", "作詞者", "作曲者", "編曲者", "作词", "作曲", "编曲", "編曲", "制作人", "製作人", "監製", "监制", "混音", "母帶", "母带", "錄音", "录音", "和聲", "和声", "吉他", "貝斯", "贝斯", "鍵盤", "键盘", "弦樂", "弦乐", "作詞", "作詩", "歌詞", "制作", "プロデュース", "コーラス", "작사", "작곡", "편곡", "프로듀싱", "프로듀서", "词", "曲", "Words and Music by", "Music and Lyrics by", "Lyrics and Music by", "Lyrics & Music by", "Music & Lyrics by", "Written & Produced by", "Produced & Written by", "Composed & Arranged by", "Produced by", "Lyrics by", "Composed by", "Arranged by", "Written by", "Music by", "Words by", "Mixed by", "Mastered by", "Recorded by", "Engineered by", "Additional Production by", "Vocal Production by", "Composers", "Lyricists", "Producers", "Songwriters", "Songwriter", "Composer", "Lyricist", "Producer", "Executive Producer", "Arranger", "Credits", "Credit", "Guitar", "Bass", "Drums", "Piano", "Keyboard", "Chorus Arrange", "Chorus", "Arrange", "Arrangement", "Vocal", "Vocals", "Mix", "Mastering", "Recording", "Programming", "Strings", "Brass", "Vocal Arrangement", "Vocal Arranged by", "Digital Editing", "Digital Editor", "Vocal Editing", "Vocal Direction", "Vocal Director", "Background Vocals", "Backing Vocals", "Chorus Arrangement", "String Arrangement", "Strings Arrangement", "Horn Arrangement", "Brass Arrangement", "Rhythm Arrangement", "Additional Arrangement", "Arranged & Produced by", "Produced & Arranged by", "Co-Produced by", "Executive Produced by", "Mixing Engineer", "Mastering Engineer", "Recording Engineer", "Sound Engineer", "Assistant Engineer", "Performed by", "Published by", "All Instruments", "Bass Guitar", "Electric Guitar", "Acoustic Guitar", "ボーカルアレンジ", "コーラスアレンジ", "ストリングスアレンジ", "보컬 디렉팅", "디지털 에디팅", "코러스 편곡", "스트링 편곡", "Assisted by", "Directed by", "E. Guitar", "A. Guitar", "E.Guitar", "A.Guitar", "Trumpet", "Trombone", "Saxophone", "Flute", "Clarinet", "Oboe", "Violin", "Viola", "Cello", "Contrabass", "Harp", "Percussion", "Organ", "Horn", "Horns", "Manipulator", "Keyboards"]
 
 /// The line with any leading bracket decoration removed, so
 /// "【作詞】X" and "[Produced by] X" match their labels.
@@ -78,6 +78,7 @@ private let leadingCreditPrefixes = ["Editing", "Editor", "Mixing", "Engineer", 
 
 private func isLeadingCreditLine(_ trimmed: String) -> Bool {
     if isCreditLine(trimmed) { return true }
+    if isRoleListCreditLine(trimmed) { return true }
     // Generic labels need the colon form ("Editing: X")
     // so a line that merely starts with the word stays.
     return leadingCreditPrefixes.contains { prefix in
@@ -89,6 +90,119 @@ private func isLeadingCreditLine(_ trimmed: String) -> Bool {
         return (rest.hasPrefix(":") || rest.hasPrefix("："))
             && !name.isEmpty
     }
+}
+
+/// Words that may appear in a credit label made of several
+/// roles joined together ("Vocal, E. Guitar, A. Guitar &
+/// Chorus", "Strings & Horn Arranged by"). Every word of
+/// the label must be one of these, so a sung line that
+/// merely contains a role word ("Piano man: …") never
+/// qualifies.
+private let creditRoleWords: Set<String> = [
+    "vocal", "vocals", "vocalist", "chorus", "guitar", "guitars",
+    "bass", "drums", "drum", "piano", "keyboard", "keyboards",
+    "synth", "synthesizer", "strings", "string", "horn", "horns",
+    "brass", "trumpet", "trombone", "saxophone", "sax", "flute",
+    "clarinet", "oboe", "violin", "viola", "cello", "contrabass",
+    "harp", "percussion", "organ", "manipulator", "programming",
+    "arranged", "arrangement", "arranger", "produced", "producer",
+    "production", "recorded", "recording", "mixed", "mixing",
+    "mastered", "mastering", "engineered", "engineer", "assisted",
+    "assistant", "directed", "director", "composed", "composer",
+    "lyrics", "lyricist", "written", "songwriter", "songwriters",
+    "performed", "performer", "performance", "instruments",
+    "instrument", "studio", "management", "coordinator",
+    "coordination", "supervision", "executive", "additional",
+    "background", "backing", "electric", "acoustic", "lead",
+    "rhythm", "music", "words", "word", "credit", "credits",
+    "singer", "rap", "rapper", "original", "sound", "design",
+    "editor", "editing", "digital", "analog", "e", "a", "r",
+    "and", "by", "the", "1st", "2nd", "3rd",
+]
+
+private let creditRoleKatakana = [
+    "ボーカル", "ギター", "ベース", "ドラム", "ピアノ",
+    "キーボード", "コーラス", "ストリングス", "ホーン",
+    "ブラス", "トランペット", "トロンボーン", "サックス",
+    "フルート", "ヴァイオリン", "バイオリン", "チェロ",
+    "ハープ", "パーカッション", "シンセ", "マニピュレーター",
+    "アレンジ", "プロデュース", "レコーディング",
+    "ミキシング", "マスタリング", "エンジニア",
+]
+
+/// Whether a label is made only of credit-role words.
+/// Hiragana makes a label lyric-like, so it never
+/// qualifies; a katakana label qualifies when it is
+/// only katakana and separators and names a role.
+private func isCreditRoleLabel(_ label: String) -> Bool {
+    let label = label.trimmingCharacters(in: .whitespaces)
+    guard !label.isEmpty, label.count <= 64 else { return false }
+    guard !label.contains("。"), !label.contains("！"),
+          !label.contains("？"), !label.contains("!"),
+          !label.contains("?") else { return false }
+    let hasHiragana = label.unicodeScalars.contains {
+        (0x3040...0x309F).contains($0.value)
+    }
+    guard !hasHiragana else { return false }
+    let hasKatakana = label.unicodeScalars.contains {
+        (0x30A0...0x30FF).contains($0.value)
+    }
+    if hasKatakana {
+        let katakanaOnly = label.unicodeScalars.allSatisfy {
+            (0x30A0...0x30FF).contains($0.value)
+                || "・、& 　".unicodeScalars.contains($0)
+        }
+        return katakanaOnly
+            && creditRoleKatakana.contains { label.contains($0) }
+    }
+    // ASCII letters and the separators role lists use;
+    // anything else (kanji, brackets with words in them)
+    // is left to the fixed label lists above.
+    let allowed = CharacterSet.alphanumerics
+        .union(CharacterSet(charactersIn: " &,.'-/()"))
+    guard label.unicodeScalars.allSatisfy({ allowed.contains($0) })
+    else { return false }
+    let words = label.lowercased()
+        .split(whereSeparator: { !$0.isLetter && !$0.isNumber })
+        .map(String.init)
+    guard !words.isEmpty else { return false }
+    return words.allSatisfy { creditRoleWords.contains($0) }
+}
+
+/// The name side of a credit line: present, short, and
+/// free of sentence punctuation.
+private func isCreditNameSide(_ name: String) -> Bool {
+    let name = name.trimmingCharacters(in: .whitespaces)
+    guard !name.isEmpty, name.count <= 80 else { return false }
+    return !name.contains("。") && !name.contains("！")
+        && !name.contains("？") && !name.contains("!")
+        && !name.contains("?")
+}
+
+/// Credit lines whose label lists several roles, in
+/// either the colon form ("Vocal, E. Guitar & Chorus :
+/// Name", "E. Guitar : Name") or the by form
+/// ("Strings & Horn Arranged by : Name", "Assisted by
+/// Name"). Only the leading block uses this, like the
+/// generic labels above.
+private func isRoleListCreditLine(_ trimmed: String) -> Bool {
+    let text = creditLineText(trimmed)
+    if let colon = text.firstIndex(where: { $0 == ":" || $0 == "：" }) {
+        let label = String(text[..<colon])
+        let name = String(text[text.index(after: colon)...])
+        if isCreditRoleLabel(label), isCreditNameSide(name) {
+            return true
+        }
+    }
+    if let by = text.range(of: " by ", options: .caseInsensitive) {
+        let label = String(text[..<by.lowerBound])
+        let name = String(text[by.upperBound...])
+            .trimmingCharacters(in: CharacterSet(charactersIn: ":： "))
+        if isCreditRoleLabel(label), isCreditNameSide(name) {
+            return true
+        }
+    }
+    return false
 }
 
 private func creditNameValue(in trimmed: String, labels: [String]) -> String? {
@@ -716,8 +830,13 @@ final class LyricsClient {
                 removed = lines.count - kept.count
                 lines = kept
             }
+            // A full credit block can run to dozens of
+            // lines before the first sung line, so the
+            // leading-block cap sits well above that;
+            // the loop still stops at the first line
+            // that is not a header.
             var headerRemoved = 0
-            while headerRemoved < 16, let first = lines.first, isHeader(first.text) {
+            while headerRemoved < 64, let first = lines.first, isHeader(first.text) {
                 noteComposer(first.text.trimmingCharacters(in: .whitespaces))
                 lines.removeFirst()
                 headerRemoved += 1
@@ -748,7 +867,7 @@ final class LyricsClient {
                 lines = kept
             }
             var removed = 0
-            while removed < 16, let first = lines.first, isHeader(first) {
+            while removed < 64, let first = lines.first, isHeader(first) {
                 noteComposer(first.trimmingCharacters(in: .whitespaces))
                 lines.removeFirst()
                 removed += 1
