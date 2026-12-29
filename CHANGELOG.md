@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.58
+
+- 背景の鼓動の強さを10%にしたときの効きが、もっと強くなった。既定の4%までは今までどおりの見え方で、0%では止まる。4%を超えた分は拡大の深さと曲線の両方が今までより大きく開き、10%では通常のキックで背景が2割ほど膨らむ。鼓動は歌詞モードだけという範囲、歌詞モードと通常画面の背景の固定、ANTENNAの例外は今までどおり。
+
+- The background pulse now hits harder at the top of its range. Up to the 4% default it looks as before, and at 0% it still stops. Past the default, both the zoom depth and the response curve open up further than before, so at 10% an ordinary kick swells the background by about a fifth. The pulse still belongs to lyrics mode only, and the fixed lyrics and normal backgrounds and the ANTENNA exception are unchanged.
+
 ## v17.33.57
 
 - クレジット画面が、シートではなくプッシュ遷移で開くようになった。検索結果のメニューの「クレジットを表示」でも、プレイヤーのメニューからでも、アーティストページやアルバムページと同じく今のタブの画面の上に右から重なって開き、左上の丸い戻るボタンで元の画面に戻れる。プレイヤーから開いたときはプレイヤーが閉じて、クレジット画面がそのタブの上に開く。画面の中身は今までどおりで、ジャケ写、曲名、アーティスト・アルバム・発売日、再生ボタン、「歌詞を表示」の行、クレジットのセクション、取得の仕方も変わっていない。再生と歌詞表示の動作、プレイヤーの配置も今までどおり。

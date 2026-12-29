@@ -828,15 +828,17 @@ final class LyricifyBackgroundRenderer: NSObject, MTKViewDelegate {
         // power, about 1% at mid level and 2% at
         // full). Past the default both halves of
         // the product open up together: the depth
-        // rises to 30% at the 10% top, and the power
+        // rises to 45% at the 10% top, and the power
         // curve blends from the smootherstep toward
-        // level^0.75, which reads 0.30 at a level of
-        // 0.2 and 0.41 at 0.3. The top of the range
-        // therefore scales by about 9% at a level
-        // of 0.2 and 12% at 0.3 -- a movement the
-        // pools' own drift cannot be mistaken for --
-        // while each 1% step past the default adds
-        // a clearly larger swing than the last.
+        // level^0.6, which reads 0.38 at a level of
+        // 0.2 and 0.49 at 0.3. The top of the range
+        // therefore scales by about 17% at a level
+        // of 0.2 and 22% at 0.3 -- roughly twice the
+        // swing the earlier 30% depth gave at those
+        // levels, and a movement the pools' own
+        // drift cannot be mistaken for -- while each
+        // 1% step past the default adds a clearly
+        // larger swing than the last.
         var imageScale: Float = 1
         if lyricsMode, pulse, !paused {
             let level = Float(min(max(audioLevel, 0), 1))
@@ -850,9 +852,9 @@ final class LyricifyBackgroundRenderer: NSObject, MTKViewDelegate {
                 power = smoother
             } else {
                 let t = (strength - 0.04) / 0.06
-                depth = 0.02 + t * 0.28
+                depth = 0.02 + t * 0.43
                 power = smoother * (1 - t)
-                    + pow(level, 0.75) * t
+                    + pow(level, 0.6) * t
             }
             imageScale = 1 + depth * power
         }
