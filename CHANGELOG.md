@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.56
+
+- 歌詞の文字が2pt小さくなった。既定では30ptから28ptになり、設定の「歌詞の文字サイズ」も28ptと表示されて、選べる範囲は20〜44ptから18〜42ptになった。歌詞の位置は今までどおりで、行の配置・基準位置・余白・行の高さと間隔、改行の位置は変わらない。ハイライト中の行が1.05倍になる形、カスケードの間隔と移動時間も今までどおり。翻訳行、歌詞カード、選択画面、作成クレジットの文字は変わっていない。
+
+- The lyric glyphs are 2pt smaller. The default goes from 30pt to 28pt, the Lyrics size setting now reads 28pt, and its range moves from 20-44pt to 18-42pt. The lyrics keep their places: line placement, the focus position, margins, row height and spacing, and where lines fold are unchanged. The lit line still stands 1.05 times the drawn size, and the cascade interval and travel time are as before. Translation lines, the lyric card, the selection sheet and the composer credit keep their sizes.
+
 ## v17.33.55
 
 - 短い間奏で、ハイライトが消えるようになった。無音が5秒から8秒未満の間（音節タイミングがない曲では行の開始間隔が8秒から12秒未満の間）は今までどおり3点ドットは出ず、スクロールも動かないが、その間、前の行にハイライトが残ったままにはならず、間奏が始まるところでなめらかに消えて、次の行が動き始めるのに合わせてそちらへ移る。消え方と移り方は通常の行の切り替わりと同じで、明るさ・ぼかし・大きさは0.3秒かけて変わり、カラオケの塗りは0.45秒かけて薄れ、次の行の塗りは動き始めにすぐ入る。8秒以上の無音で3点ドットが出る条件、カスケードの間隔と移動時間、間奏ドットの最後の大きな収縮、冒頭の最初の行が来る前の灰色の待機、クレジットへの引き継ぎ、手動で付けたドットとドット非表示の設定は今までどおり。

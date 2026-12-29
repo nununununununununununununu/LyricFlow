@@ -291,6 +291,12 @@ struct LyricsView: View {
                                 .font(.system(size: fontSize, weight: AppSettings.fontWeight(for: lyricWeightName(for: line, base: fontWeightName))))
                                 .foregroundStyle(lyricsTextColor)
                                 .frame(maxWidth: .infinity, alignment: .leading)
+                                // The glyphs draw 2pt smaller
+                                // than the layout size; the
+                                // row height, spacing and
+                                // margins stay on the layout
+                                // size, so no line moves.
+                                .scaleEffect(CGFloat(max(fontSize - 2, 1) / fontSize), anchor: .leading)
                             // Plain lyrics have no automatic
                             // translation; a hand-written one
                             // still shows under its line when
@@ -4356,8 +4362,15 @@ struct SyncedLyricsScroller: View, Equatable {
             : (alignment == .trailing ? .trailing : .leading)
         let baseOpacity: Double = (isCurrent ? 1.0 : max(0.37 - Double(appearanceDistance - 1) * 0.03, 0.2))
             * (attachedHost != nil ? 0.55 : (line.isBackground ? 0.72 : 1.0))
+        // The glyphs draw 2pt smaller than the
+        // layout size the wrapping, row height,
+        // spacing and scroll advance are measured
+        // with, so the lines keep their places
+        // and folds; the lit line still stands
+        // 1.05 times the drawn size.
         let scale: CGFloat = (lit ? lyricLitScale : max(1.01 - CGFloat(appearanceDistance) * 0.015, 0.96))
             * (attachedHost != nil ? 0.62 : (line.isBackground ? 0.85 : 1.0))
+            * CGFloat(max(fontSize - 2, 1) / fontSize)
         // The sweep view and the plain view are
         // stacked and crossfade as the focus moves:
         // the outgoing line's sweep eases off while

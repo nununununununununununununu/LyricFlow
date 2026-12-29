@@ -186,8 +186,11 @@ struct SettingsView: View {
         Form {
             Section {
                 VStack(alignment: .leading) {
-                    Text("歌詞の文字サイズ: \(Int(fontSize)) pt")
-                    Slider(value: $fontSize, in: 20...44, step: 1)
+                    Text("歌詞の文字サイズ: \(Int(fontSize - 2)) pt")
+                    Slider(value: Binding(
+                        get: { fontSize - 2 },
+                        set: { fontSize = $0 + 2 }),
+                        in: 18...42, step: 1)
                 }
                 Picker("歌詞の提供元", selection: $lyricsProvider) {
                     Text("自動").tag("auto")
