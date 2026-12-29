@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.77
+
+- 「歌詞を選択」ボタンは、ライブ・テレビの曲のときだけ出るようになった。通常の曲では出ない。既に選んだ歌詞やイントロの秒数の保存は今までどおり。
+
+- The "Select lyrics" button now appears only for live / television tracks, not for ordinary songs. Saved lyric choices and intro stretch seconds are kept as before.
+
 ## v17.33.76
 
 - 検索でライブバージョンが見つけやすくなった。「ライブ・テレビ」のチップが「すべて」のすぐ隣に来て、横にスクロールしなくても押せるようになった。「すべて」の画面でも、ライブ・テレビの結果が曲・アルバム・アーティスト・プレイリストの全部の下ではなく、上位の結果のすぐ下に出るようになった。

@@ -652,7 +652,7 @@ struct PlayerView: View {
                                 .animation(.easeInOut(duration: 0.35), value: controlsHidden)
                         }
                         .overlay(alignment: .topLeading) {
-                            if showLyrics && !controlsHidden {
+                            if showLyrics && !controlsHidden && (player.currentTrack?.isPerformance ?? false) {
                                 Button {
                                     showLyricsSourcePicker = true
                                 } label: {
