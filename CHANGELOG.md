@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.59
+
+- クレジット画面のカードが、純正のインセットグループリストになった。「歌詞を表示」の行も、パフォーミングアーティスト、作詞／作曲、プロダクション／エンジニアリングの各セクションも、淡いグレーの地の上に白い角丸のグループとして並び、行の区切り線は名前の位置から引かれる。ジャケ写、曲名、アーティスト・アルバム・発売日、再生ボタンはリストの先頭に乗って一緒にスクロールする。クレジットの取得の仕方、再生と歌詞表示の動作、プッシュ遷移と戻るボタン、アバターがイニシャルであることは今までどおりで、音質のセクションは入っていない。
+
+- The credits screen's cards are now a native inset grouped list. The show-lyrics row and each credit section -- performing artist, songwriting, production and engineering -- sit as white rounded groups on the pale grey ground, with row separators starting at the name. The jacket, title, artist, album and release date, and the play button ride at the head of the list and scroll with it. How credits are fetched, how play and show lyrics behave, the push and its back button, and the initial avatars are unchanged, and no audio-quality section has been added.
+
 ## v17.33.58
 
 - 背景の鼓動の強さを10%にしたときの効きが、もっと強くなった。既定の4%までは今までどおりの見え方で、0%では止まる。4%を超えた分は拡大の深さと曲線の両方が今までより大きく開き、10%では通常のキックで背景が2割ほど膨らむ。鼓動は歌詞モードだけという範囲、歌詞モードと通常画面の背景の固定、ANTENNAの例外は今までどおり。

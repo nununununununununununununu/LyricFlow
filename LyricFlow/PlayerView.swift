@@ -4100,24 +4100,58 @@ struct TrackCreditsView: View {
         // is the back control, so the system's
         // own back button stays hidden and
         // dismiss pops to the page underneath.
-        ScrollView {
-            VStack(spacing: 20) {
+        // The catalogue shape is an inset
+        // grouped list: the jacket block and
+        // the play button ride at its head as
+        // clear rows so they scroll with the
+        // sections, the lyrics row is its own
+        // group, and each credit section is a
+        // group under its heading.
+        List {
+            Section {
                 header
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(
+                        top: 12, leading: 0, bottom: 14,
+                        trailing: 0))
+                    .listRowSeparator(.hidden)
                 playButton
+                    .frame(maxWidth: .infinity)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(
+                        top: 0, leading: 0, bottom: 8,
+                        trailing: 0))
+                    .listRowSeparator(.hidden)
+            }
+            Section {
                 lyricsRow
-                if loading {
+            }
+            if loading {
+                Section {
                     ProgressView()
+                        .frame(maxWidth: .infinity)
                         .padding(.vertical, 24)
-                } else {
-                    ForEach(sections) { section in
-                        sectionView(section)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                }
+            } else {
+                ForEach(sections) { section in
+                    Section {
+                        ForEach(section.entries) { entry in
+                            entryRow(entry)
+                        }
+                    } header: {
+                        Text(section.title)
+                            .font(.system(size: 20, weight: .bold))
+                            .foregroundStyle(.secondary)
+                            .textCase(nil)
                     }
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 12)
-            .padding(.bottom, 32)
         }
+        .listStyle(.insetGrouped)
+        .listSectionSpacing(24)
+        .scrollContentBackground(.hidden)
         .background(Color(uiColor: .systemGroupedBackground))
         .navigationTitle(track.title)
         .navigationBarTitleDisplayMode(.inline)
@@ -4236,10 +4270,8 @@ struct TrackCreditsView: View {
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(.tertiary)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-            .background(RoundedRectangle(cornerRadius: 24)
-                .fill(Color(uiColor: .secondarySystemGroupedBackground)))
+            .padding(.vertical, 4)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
@@ -4286,38 +4318,23 @@ struct TrackCreditsView: View {
         return result
     }
 
-    private func sectionView(_ section: SongCredits.Section) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(section.title)
-                .font(.system(size: 20, weight: .bold))
-                .foregroundStyle(.secondary)
-                .padding(.leading, 4)
-            VStack(spacing: 0) {
-                ForEach(Array(section.entries.enumerated()),
-                        id: \.element.id) { index, entry in
-                    if index > 0 {
-                        Divider()
-                            .padding(.leading, 72)
-                    }
-                    HStack(spacing: 14) {
-                        avatar(name: entry.name)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(entry.name)
-                                .font(.system(size: 17))
-                                .foregroundStyle(.primary)
-                            Text(entry.roles.joined(separator: "、"))
-                                .font(.system(size: 15))
-                                .foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 12)
-                }
+    private func entryRow(_ entry: SongCredits.Entry) -> some View {
+        HStack(spacing: 14) {
+            avatar(name: entry.name)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(entry.name)
+                    .font(.system(size: 17))
+                    .foregroundStyle(.primary)
+                Text(entry.roles.joined(separator: "、"))
+                    .font(.system(size: 15))
+                    .foregroundStyle(.secondary)
             }
-            .background(RoundedRectangle(cornerRadius: 24)
-                .fill(Color(uiColor: .secondarySystemGroupedBackground)))
+            .alignmentGuide(.listRowSeparatorLeading) {
+                $0[.leading]
+            }
+            Spacer()
         }
+        .padding(.vertical, 4)
     }
 
     private func avatar(name: String) -> some View {
