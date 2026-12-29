@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.43
+
+- 通常画面の背景が、歌詞モードの背景の色を少なくして少し濁らせた形になった。今までは通常画面は自動で、色が多くコントラストの強いジャケットでは淡いグラデーション、それ以外では歌詞モードと同じハイブリッド背景だった。これからは、どのジャケットでも歌詞モードと同じ模様と色の出所で、7つの色の塊が3色を順に使い回し、彩度を抑えて少し暗くした背景になる。ANTENNAのジャケットは、歌詞モード側の例外（今の色のまま明るさ+12%）はそのままに、通常画面ではその色を3色に減らして濁らせた形になる。歌詞モードの背景、歌詞カードの背景、アルバムページの背景、背景の鼓動（歌詞モードだけ）は今までどおり。通常画面の明るさと彩度の設定も今までどおり効く。
+
+- The normal screen's background is now the lyrics background's colours in a fewer-colour, muted form. Normal mode used to be automatic: a pale gradient for colourful, high-contrast covers, and the same hybrid background as lyrics mode for the rest. Now every cover uses the same pattern and colour source as lyrics mode, with the seven colour pools drawing on three colours in turn and the saturation cut and darkened a little. The ANTENNA jacket keeps its lyrics-mode exception (current colours at +12% brightness) untouched, and on the normal screen takes those colours reduced to three and muted. The lyrics-mode background, the lyric card background, the album page background, and the background pulse (lyrics mode only) are unchanged. The normal-mode brightness and saturation settings still apply as before.
+
 ## v17.33.42
 
 - キュー画面で、再生中の曲の行の上に、ジャケ写の下部とアーティスト名だけが見える切れた履歴の行がはみ出して残ることがなくなった。今までは、パネルを開いたときの位置合わせや、ヘッダーより上の内容の高さが変わったあとの寄せ直しが走らない経路があり、ヘッダーが初期位置より少し下で止まると、その上の履歴の行が切れて見えたままになっていた。これからはヘッダーの位置を常時測って寄せ直しに使い、上の内容の高さが変わったときも寄せ直しが予約されるので、初期位置では再生中の曲の行からきれいに始まる。履歴の位置（最新の履歴曲が一番下になる場所）、引っかかりの判定、吸われたときの触覚、履歴の見返しとキューのスクロールは今までどおり。背景色やおすすめの並びは変えていない。

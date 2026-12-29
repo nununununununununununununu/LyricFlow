@@ -3158,6 +3158,21 @@ extension UIColor {
                        brightness: lifted, alpha: a)
     }
 
+    /// The normal background's muted form of a
+    /// lyrics-background colour: saturation cut to
+    /// about two thirds and brightness a touch
+    /// down, so the colour sits quieter without
+    /// turning grey.
+    func mutedForNormalBackground() -> UIColor {
+        var h: CGFloat = 0
+        var s: CGFloat = 0
+        var b: CGFloat = 0
+        var a: CGFloat = 0
+        guard getHue(&h, saturation: &s, brightness: &b, alpha: &a) else { return self }
+        return UIColor(hue: h, saturation: s * 0.65,
+                       brightness: b * 0.92, alpha: a)
+    }
+
     /// For the album page's generated background: the
     /// pools take turns sitting brighter and darker
     /// than the jacket colour, with a slight hue
@@ -6638,13 +6653,14 @@ struct PlayerBackgroundView: View {
     @AppStorage("bgSaturation") private var bgSaturation: Double = 1
     /// Background style is fixed per mode: lyrics
     /// mode uses "hybrid" (mesh warp over scattered
-    /// pools), normal mode uses "auto" (colourful,
-    /// high-contrast covers keep the current pool
-    /// background, everything else uses hybrid).
-    /// Values saved by older versions under the old
-    /// style keys are not read.
+    /// pools), normal mode uses "mutedHybrid" (the
+    /// same pattern and sampled colours, fewer of
+    /// them and muted). The album page keeps its
+    /// generated pools. Values saved by older
+    /// versions under the old style keys are not
+    /// read.
     private var fixedStyle: String {
-        softened ? "auto" : "hybrid"
+        softened ? "mutedHybrid" : "hybrid"
     }
     @AppStorage("bgLyricifyPulse") private var bgLyricifyPulse = false
     @AppStorage("bgLyricifyPulseStrength") private var bgLyricifyPulseStrength: Double = 0.04
@@ -6671,6 +6687,19 @@ struct PlayerBackgroundView: View {
             && !palette.isEmpty
     }
 
+    /// The same jacket in normal mode: its lyrics
+    /// colours are the current-colours palette, so
+    /// the normal background keeps that colouring
+    /// in the muted, fewer-colour form instead of
+    /// the sampled colours that average brown.
+    private var antennaNormalOverride: Bool {
+        !pageBackground && softened
+            && (styleOverride ?? fixedStyle) == "mutedHybrid"
+            && Track.isAntennaJacket(album: albumName,
+                                     artist: artistName)
+            && !palette.isEmpty
+    }
+
     private var lyricifyVariant: LyricifyBackgroundVariant? {
         // The album page background is the generated
         // colour pools alone (no extended background), so no
@@ -6690,6 +6719,9 @@ struct PlayerBackgroundView: View {
             // artwork fallback) stays until one lands.
             return palette.isEmpty ? nil : .currentHybrid
         case "amll": return .amll
+        case "mutedHybrid":
+            return antennaNormalOverride
+                ? .currentHybrid : .mutedHybrid
         case "auto": return autoUseCurrent == false ? .hybrid : nil
         default: return nil
         }
@@ -6892,19 +6924,38 @@ struct PlayerBackgroundView: View {
                     // above uses). Only the
                     // current-colours variant reads
                     // them.
-                    poolColors: pools.map { pool in
-                        pool.index < palette.count
+                    poolColors: pools.enumerated().map { offset, pool in
+                        if antennaNormalOverride {
+                            // Three palette colours in
+                            // turn across the seven
+                            // pools, muted the same way
+                            // the sampled colours are.
+                            let color = palette[
+                                min(offset % 3, palette.count - 1)]
+                            return color.backgroundPoolColor()
+                                .mutedForNormalBackground()
+                        }
+                        return pool.index < palette.count
                             ? palette[pool.index]
                                 .backgroundPoolColor()
                             : UIColor(white: 0, alpha: 0)
                     },
-                    baseColor: softened
+                    baseColor: antennaNormalOverride
+                        ? saturatedBase.lightened(by: lift * 0.65)
+                            .mutedForNormalBackground()
+                        : softened
                         ? saturatedBase.lightened(by: lift * 0.65)
                         : base,
-                    baseTopColor: softened
+                    baseTopColor: antennaNormalOverride
+                        ? saturatedBase.lightened(by: lift)
+                            .mutedForNormalBackground()
+                        : softened
                         ? saturatedBase.lightened(by: lift)
                         : base.darkened(by: 0.08),
-                    baseBottomColor: softened
+                    baseBottomColor: antennaNormalOverride
+                        ? saturatedBase.lightened(by: lift * 0.25)
+                            .mutedForNormalBackground()
+                        : softened
                         ? saturatedBase.lightened(by: lift * 0.25)
                         : base.darkened(by: 0.45),
                     lyricsMode: !softened,

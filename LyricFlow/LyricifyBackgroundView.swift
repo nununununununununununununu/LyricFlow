@@ -76,6 +76,15 @@ enum LyricifyBackgroundVariant {
     /// not run, so the colours stay the current
     /// background's.
     case currentHybrid
+    /// The normal-mode background: the hybrid's
+    /// pattern and artwork sampling, but the seven
+    /// pools draw on only three of the sampled
+    /// colours in turn and the saturation treatment
+    /// is muted, so the normal screen carries the
+    /// lyrics background's colours in a quieter,
+    /// fewer-colour form. Lyrics mode itself keeps
+    /// the full hybrid.
+    case mutedHybrid
     /// AMLL-style (after finding AMLL's background the closest
     /// to Apple Music's): the artwork itself, colour-
     /// treated in AMLL's order and warped by a slowly
@@ -566,7 +575,7 @@ final class LyricifyBackgroundRenderer: NSObject, MTKViewDelegate {
         // near-uniform pale brown). Half the radius
         // keeps the pools distinct; the mesh pattern
         // and pool placement are unchanged.
-        case .hybrid, .currentHybrid: return lyricsMode ? 22 : 40
+        case .hybrid, .currentHybrid, .mutedHybrid: return lyricsMode ? 22 : 40
         // The AMLL-style variant does not use these
         // blur passes at all: its artwork arrives
         // pre-blurred from the 32x32 canvas (see
@@ -730,7 +739,8 @@ final class LyricifyBackgroundRenderer: NSObject, MTKViewDelegate {
         // The hybrid keeps the mesh warp in both modes:
         // the wave pattern is the part worth keeping.
         if lyricsMode || variant == .hybrid
-            || variant == .currentHybrid {
+            || variant == .currentHybrid
+            || variant == .mutedHybrid {
             ensureMesh(device: device, isVertical: isVertical)
         }
         if variant == .amll {
@@ -755,7 +765,8 @@ final class LyricifyBackgroundRenderer: NSObject, MTKViewDelegate {
         // viewScale this way; the rotating layers and
         // the AMLL mesh keep the frame's own aspect.
         let mixingAspect: Float
-        if variant == .hybrid || variant == .currentHybrid,
+        if variant == .hybrid || variant == .currentHybrid
+            || variant == .mutedHybrid,
            let referenceAspect, referenceAspect > 0 {
             mixingAspect = referenceAspect
         } else {
@@ -850,7 +861,8 @@ final class LyricifyBackgroundRenderer: NSObject, MTKViewDelegate {
             variant: variant == .classic ? 1
                 : (variant == .hybrid ? 2
                     : (variant == .amll ? 3
-                        : (variant == .currentHybrid ? 4 : 0))),
+                        : (variant == .currentHybrid ? 4
+                            : (variant == .mutedHybrid ? 5 : 0)))),
             lyricsMode: lyricsMode ? 1 : 0,
             pinchTransform: SIMD4<Float>(
                 pinchTextureScale, pinchTextureScale,
@@ -904,7 +916,8 @@ final class LyricifyBackgroundRenderer: NSObject, MTKViewDelegate {
             return commandBuffer
         }
 
-        if variant == .hybrid || variant == .currentHybrid {
+        if variant == .hybrid || variant == .currentHybrid
+            || variant == .mutedHybrid {
             // Pool pass instead of the rotating layers:
             // scattered colour pools sampled from the
             // artwork by area, so the colours never
@@ -964,7 +977,8 @@ final class LyricifyBackgroundRenderer: NSObject, MTKViewDelegate {
             encoder.setFragmentTexture(verticalBlurSurface, index: 0)
             encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 6)
             if (lyricsMode || variant == .hybrid
-                || variant == .currentHybrid) && variant != .amll,
+                || variant == .currentHybrid
+                || variant == .mutedHybrid) && variant != .amll,
                let meshVertexBuffer, let meshIndexBuffer, meshIndexCount > 0 {
                 encoder.setRenderPipelineState(pipelines.pinch)
                 encoder.setVertexBuffer(meshVertexBuffer, offset: 0, index: 1)
@@ -1520,7 +1534,8 @@ final class LyricifyBackgroundRenderer: NSObject, MTKViewDelegate {
         // shows through everywhere; variant 4
         // composites exactly that way below, with
         // the hybrid falloff as each pool's alpha.
-        bool currentColors = uniforms.variant > 3.5;
+        bool currentColors = uniforms.variant > 3.5
+            && uniforms.variant < 4.5;
         float3 baseMiddle = mix(
             poolColors[17].rgb, poolColors[7].rgb,
             uniforms.transitionMix);
@@ -1537,7 +1552,8 @@ final class LyricifyBackgroundRenderer: NSObject, MTKViewDelegate {
                       (input.uv.y - 0.5) * 2.0))
             : hybridSaturate(hybridSample(
                 current, previous, float2(0.5, 0.5),
-                uniforms.transitionMix), 1.35);
+                uniforms.transitionMix),
+                uniforms.variant > 4.5 ? 0.95 : 1.35);
         float3 color = base;
         float3 colorSum = base * 0.2;
         float weightSum = 0.2;
@@ -1600,9 +1616,18 @@ final class LyricifyBackgroundRenderer: NSObject, MTKViewDelegate {
                     uniforms.transitionMix);
                 color = mix(color, poolColor, alpha);
             } else {
+                // The muted variant's seven pools
+                // draw on three sampled colours in
+                // turn, so fewer colours carry the
+                // field; the pool homes, sizes and
+                // orbits are the hybrid's either way.
+                int colorIndex = uniforms.variant > 4.5
+                    ? index % 3 : index;
                 poolColor = hybridSaturate(hybridSample(
-                    current, previous, samplePoints[index],
-                    uniforms.transitionMix), 1.35);
+                    current, previous,
+                    samplePoints[colorIndex],
+                    uniforms.transitionMix),
+                    uniforms.variant > 4.5 ? 0.95 : 1.35);
                 colorSum += poolColor * weight;
                 weightSum += weight;
             }
@@ -1821,7 +1846,8 @@ final class LyricifyBackgroundRenderer: NSObject, MTKViewDelegate {
             return float4(clamp(color, 0.0, 1.0), 1.0);
         }
 
-        if (uniforms.variant > 3.5) {
+        if (uniforms.variant > 3.5
+            && uniforms.variant < 4.5) {
             // Current colours, hybrid pattern: the
             // colours arrive already treated the way
             // the current background treats them, so
@@ -1847,8 +1873,14 @@ final class LyricifyBackgroundRenderer: NSObject, MTKViewDelegate {
             // the pool field out (the colours are too pale). Keep more of
             // the colour and scrim less; the modern and
             // classic treatments are unchanged.
-            color = applySaturation(color, 0.85);
-            color = mix(color, float3(0.0), 0.32);
+            // The muted variant cuts saturation
+            // further and scrims a little deeper,
+            // so its colours sit quieter than the
+            // lyrics background's.
+            color = applySaturation(color,
+                uniforms.variant > 4.5 ? 0.70 : 0.85);
+            color = mix(color, float3(0.0),
+                uniforms.variant > 4.5 ? 0.38 : 0.32);
         } else {
             color = applySaturation(color, 0.70);
             color = mix(color, float3(0.0), uniforms.blackScrimAlpha);
