@@ -1292,12 +1292,61 @@ final class PlayerController: ObservableObject {
         playFromQueue(queue[index - 1])
     }
 
+    /// Swaps a matched track into the queue (and
+    /// the unshuffled copy) where its catalog
+    /// row sat, dropping any other copy of the
+    /// same recording so queue lookups by
+    /// videoId stay unambiguous.
+    private func replaceInQueues(placeholderId: String, with resolved: Track) {
+        func swap(_ list: inout [Track]) {
+            guard let index = list.firstIndex(where: {
+                $0.videoId == placeholderId
+            }) else { return }
+            list[index] = resolved
+            var seen = false
+            list.removeAll { entry in
+                guard entry.videoId == resolved.videoId else { return false }
+                if seen { return true }
+                seen = true
+                return false
+            }
+        }
+        swap(&queue)
+        swap(&originalQueue)
+    }
+
     private func playFromQueue(_ track: Track) {
         library?.recordPlay(track)
         Task { await start(track: track) }
     }
 
     func start(track: Track, forceRestart: Bool = false) async {
+        // An Apple Music catalog row from search
+        // is matched to the same recording on
+        // YouTube Music here, at play time. The
+        // row itself shows while matching; when
+        // nothing matches strictly, playback
+        // stops with the reason instead of
+        // playing a different version.
+        if track.isAppleCatalogPlaceholder {
+            currentTrack = track
+            errorMessage = nil
+            isLoading = true
+            duration = Double(track.durationSeconds)
+            let resolved = await InnertubeClient.shared
+                .resolveAppleCatalogTrack(track)
+            guard currentTrack?.videoId == track.videoId else { return }
+            guard let resolved else {
+                isLoading = false
+                isPlaying = false
+                errorMessage = "YouTube Musicで同じ曲が見つかりませんでした。"
+                return
+            }
+            replaceInQueues(placeholderId: track.videoId, with: resolved)
+            library?.recordPlay(resolved)
+            await start(track: resolved, forceRestart: forceRestart)
+            return
+        }
         if !forceRestart, currentTrack?.videoId == track.videoId, player.currentItem != nil {
             return
         }
@@ -2482,6 +2531,30 @@ final class PlayerController: ObservableObject {
         // back into this, and the prepared first song
         // then prefetches as the successor.
         prepareAutoplayIfNeeded()
+        // A catalog row next in the queue is
+        // matched to its playable track now, so
+        // the switch does not wait on the match;
+        // the audio prefetch then runs as usual.
+        if let next = nextTrackForPrefetch,
+           next.isAppleCatalogPlaceholder {
+            if prefetchingVideoId == next.videoId { return }
+            prefetchTask?.cancel()
+            prefetchingVideoId = next.videoId
+            prefetchTask = Task { [weak self] in
+                guard let self else { return }
+                let resolved = await InnertubeClient.shared
+                    .resolveAppleCatalogTrack(next)
+                if self.prefetchingVideoId == next.videoId {
+                    self.prefetchingVideoId = nil
+                    self.prefetchTask = nil
+                }
+                guard !Task.isCancelled, let resolved else { return }
+                self.replaceInQueues(placeholderId: next.videoId,
+                                     with: resolved)
+                self.schedulePrefetch()
+            }
+            return
+        }
         // A local file needs no prefetch; start()
         // installs it directly at switch time.
         guard let next = nextTrackForPrefetch, !next.isLocal,
@@ -3104,7 +3177,8 @@ final class DownloadManager: ObservableObject {
     func downloadAll(_ tracks: [Track]) {
         var added = false
         for track in tracks
-        where !track.isLocal && !isDownloaded(track)
+        where !track.isLocal && !track.isAppleCatalogPlaceholder
+            && !isDownloaded(track)
             && !pendingIds.contains(track.videoId) {
             queue.append(track)
             pendingIds.append(track.videoId)

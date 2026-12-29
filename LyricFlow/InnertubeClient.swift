@@ -119,21 +119,30 @@ final class InnertubeClient {
         // case). Under ja/JP the catalog returns the original
         // titles as released. (Playback clients keep their own
         // profiles; only the metadata context changes.)
-        return [
-            "context": [
-                "client": [
-                    "clientName": "WEB_REMIX",
-                    "clientVersion": "1.20240111.09.00",
-                    "hl": "ja",
-                    "gl": "JP"
-                ]
-            ]
+        var client: [String: Any] = [
+            "clientName": "WEB_REMIX",
+            "clientVersion": "1.20240111.09.00",
+            "hl": "ja",
+            "gl": "JP"
         ]
+        // The session's visitor id rides along
+        // once it is known: without it the search
+        // ranking treats the request as a fresh
+        // anonymous visitor and covers and remixes
+        // can outrank the original recording.
+        // Search fetches it before building its
+        // body; other callers pick it up from the
+        // cache once any earlier request set it.
+        if let cachedVisitorData, !cachedVisitorData.isEmpty {
+            client["visitorData"] = cachedVisitorData
+        }
+        return ["context": ["client": client]]
     }
 
     // MARK: - Search
 
     func searchSongs(query: String) async throws -> [Track] {
+        _ = await visitorData()
         var body = webRemixContext()
         body["query"] = query
         body["params"] = "EgWKAQIIAWoKEAoQAxAEEAUQCg=="
@@ -152,6 +161,104 @@ final class InnertubeClient {
         // Chinese songs whose titles share the characters
         // Drop the Chinese tracks from search results.
         return tracks.filter { !Self.looksChinese($0) }
+    }
+
+    /// Whether song search shows Apple Music's
+    /// order (the iTunes Search API's ranking)
+    /// instead of YouTube Music's. A trial: the
+    /// rows carry catalog metadata only and are
+    /// matched to the same YouTube Music
+    /// recording when played. Setting the
+    /// "searchAppleMusicOrder" default to false
+    /// returns song search to YouTube Music's
+    /// own order, with no other change.
+    static var appleMusicOrderSearchEnabled: Bool {
+        UserDefaults.standard.object(forKey: "searchAppleMusicOrder") as? Bool ?? true
+    }
+
+    /// Song search in Apple Music's order, from
+    /// the keyless iTunes Search API (Japanese
+    /// catalogue). The order is the catalogue's
+    /// own and is kept exactly; exact duplicate
+    /// rows (the same title, artist and length
+    /// listed on several releases) keep only
+    /// their first place. Each row is a
+    /// placeholder track (see
+    /// Track.isAppleCatalogPlaceholder) matched
+    /// to a playable track at play time.
+    func appleMusicSearchSongs(query: String) async throws -> [Track] {
+        var components = URLComponents(string: "https://itunes.apple.com/search")
+        components?.queryItems = [
+            URLQueryItem(name: "term", value: query),
+            URLQueryItem(name: "country", value: "JP"),
+            URLQueryItem(name: "media", value: "music"),
+            URLQueryItem(name: "entity", value: "song"),
+            URLQueryItem(name: "limit", value: "50"),
+            URLQueryItem(name: "lang", value: "ja_jp")
+        ]
+        guard let url = components?.url else {
+            throw InnertubeError.badResponse("Invalid catalog search URL")
+        }
+        let (data, response) = try await URLSession.shared.data(from: url)
+        if let http = response as? HTTPURLResponse, http.statusCode != 200 {
+            throw InnertubeError.badResponse("Catalog search returned HTTP \(http.statusCode)")
+        }
+        guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let results = json["results"] as? [[String: Any]] else {
+            throw InnertubeError.badResponse("Catalog search returned non-JSON data")
+        }
+        var tracks: [Track] = []
+        var seenIds = Set<Int>()
+        var seenRows = Set<String>()
+        for result in results {
+            guard (result["wrapperType"] as? String) == "track",
+                  (result["kind"] as? String) == "song",
+                  let trackId = result["trackId"] as? Int,
+                  let title = result["trackName"] as? String, !title.isEmpty,
+                  let artist = result["artistName"] as? String, !artist.isEmpty,
+                  seenIds.insert(trackId).inserted
+            else { continue }
+            let album = result["collectionName"] as? String ?? ""
+            let seconds = (result["trackTimeMillis"] as? Int ?? 0) / 1000
+            let rowKey = LyricsClient.normalizedForMatch(title)
+                + "|" + LyricsClient.normalizedForMatch(artist)
+                + "|" + String(seconds)
+            guard seenRows.insert(rowKey).inserted else { continue }
+            let artwork = (result["artworkUrl100"] as? String ?? "")
+                .replacingOccurrences(of: "100x100bb", with: "600x600bb")
+            tracks.append(Track(
+                videoId: "applemusic:\(trackId)",
+                title: title,
+                artist: artist,
+                album: album,
+                durationText: seconds > 0
+                    ? String(format: "%d:%02d", seconds / 60, seconds % 60) : "",
+                durationSeconds: seconds,
+                thumbnailURLString: artwork,
+                appleMusicId: trackId))
+        }
+        return tracks
+    }
+
+    /// Matches an Apple Music catalog row to the
+    /// same recording on YouTube Music: exact
+    /// base title, agreeing artist, no variant
+    /// wording the catalog row does not carry,
+    /// and a stated length on both sides within
+    /// eight seconds -- stricter than
+    /// the recommendation match, so a different
+    /// version or a same-titled song by the same
+    /// artist is not taken. Nil when nothing
+    /// matches that strictly.
+    func resolveAppleCatalogTrack(_ track: Track) async -> Track? {
+        let song = CatalogSong(
+            title: track.title,
+            artist: track.displayArtist.isEmpty ? track.artist : track.displayArtist,
+            album: track.displayAlbum,
+            durationSeconds: track.durationSeconds,
+            artworkURLString: track.thumbnailURLString,
+            rank: 0)
+        return await resolveCatalogSong(song, maxDurationDifference: 8)
     }
 
     /// The album's most popular track, for the album
@@ -2675,7 +2782,8 @@ final class InnertubeClient {
     /// artist (an empty artist passed outright), and
     /// ignored the album, so a same-titled different
     /// recording played (the report).
-    private func resolveCatalogSong(_ chosen: CatalogSong) async -> Track? {
+    private func resolveCatalogSong(_ chosen: CatalogSong,
+                                    maxDurationDifference: Int = 45) async -> Track? {
         let song = chosen.durationSeconds > 0 && !chosen.album.isEmpty
             ? chosen : await enrichCatalogSong(chosen)
         guard let candidates = try? await searchSongs(query: "\(song.title) \(song.artist)")
@@ -2695,10 +2803,14 @@ final class InnertubeClient {
                   !Self.carriesVariant(
                     candidate.title + " " + candidate.displayAlbum,
                     original: song.title + " " + song.album),
-                  song.durationSeconds <= 0
-                    || candidate.durationSeconds <= 0
-                    || abs(candidate.durationSeconds
-                           - song.durationSeconds) <= 45
+                  (maxDurationDifference >= 45
+                    && (song.durationSeconds <= 0
+                        || candidate.durationSeconds <= 0))
+                    || (song.durationSeconds > 0
+                        && candidate.durationSeconds > 0
+                        && abs(candidate.durationSeconds
+                               - song.durationSeconds)
+                            <= maxDurationDifference)
             else { continue }
             matches.append((candidate, index))
         }
@@ -2728,6 +2840,7 @@ final class InnertubeClient {
     /// search without the genre page's token filtering,
     /// keeping the official (YouTube byline) playlists.
     func searchPlaylists(query: String) async throws -> [ReleaseItem] {
+        _ = await visitorData()
         var body = webRemixContext()
         body["query"] = query
         body["params"] = "EgWKAQI4AWoKEAoQAxAEEAUQCg==" // featured (official) playlists
@@ -2779,6 +2892,7 @@ final class InnertubeClient {
     /// only ever looked up songs, so searching an artist's
     /// name surfaced no artist at all — the report).
     func searchArtists(query: String) async throws -> [ArtistRef] {
+        _ = await visitorData()
         var body = webRemixContext()
         body["query"] = query
         body["params"] = "EgWKAQIgAWoKEAoQAxAEEAUQCg=="
@@ -3171,6 +3285,7 @@ final class InnertubeClient {
     /// Album-filtered search for a raw query: every album
     /// candidate, best first, deduplicated.
     func searchAlbums(query: String) async throws -> [ReleaseItem] {
+        _ = await visitorData()
         var body = webRemixContext()
         body["query"] = query
         body["params"] = "EgWKAQIYAWoKEAoQAxAEEAUQCg=="

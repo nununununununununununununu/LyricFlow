@@ -42,6 +42,22 @@ struct Track: Identifiable, Codable, Hashable {
     /// A photo picked on the device as a local
     /// track's jacket, as a "localfile:" name.
     var localCustomArtwork: String? = nil
+    /// The Apple Music catalog id, for a search
+    /// result shown in Apple Music's order before
+    /// it is matched to a playable YouTube Music
+    /// track at play time. Nil for an ordinary
+    /// track. Optional so libraries saved by
+    /// older versions still decode.
+    var appleMusicId: Int? = nil
+
+    /// A search row that carries Apple Music
+    /// catalog metadata only: its videoId is a
+    /// placeholder ("applemusic:<id>"), not a
+    /// playable YouTube id, until the player
+    /// matches it to the same recording.
+    var isAppleCatalogPlaceholder: Bool {
+        videoId.hasPrefix("applemusic:")
+    }
 
     var id: String { videoId }
 
@@ -816,6 +832,10 @@ final class LibraryStore: ObservableObject {
     }
 
     func recordPlay(_ track: Track) {
+        // An unmatched Apple Music catalog row is
+        // not a playable track yet; the matched
+        // track records itself when it starts.
+        guard !track.isAppleCatalogPlaceholder else { return }
         history.removeAll { $0.videoId == track.videoId }
         history.insert(track, at: 0)
         if history.count > 200 { history = Array(history.prefix(200)) }

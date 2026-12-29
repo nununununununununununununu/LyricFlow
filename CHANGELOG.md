@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.45
+
+- 検索の曲の並びが、Apple Musicの並びで表示される形になった（試行）。今まではYouTube Musicの検索結果を自前の基準（関連度、お気に入り、再生回数など）で並び替えていたので、同名の別曲やカバーが本家曲より上に来ることがあった。これからは曲の結果はApple Music側のカタログの順位そのままで表示され、再生するときに曲名・アーティスト・長さ（8秒以内）で同じ録音かどうかを厳密に照合してYouTube Music側の曲へ対応付ける。別バージョンや同名別曲は拾わず、対応付けできない曲は再生せずにその旨を表示する。次の曲は再生中に先に対応付けされるので、曲間は今までどおり。アーティスト・アルバム・プレイリストの結果はYouTube Musicの順位そのままで、並び替えはしない。検索のリクエストにはセッションのvisitorDataも乗るようになった。Apple Music側が応答しないときはYouTube Musicの順位で表示し、検索に失敗したときに前の検索結果が残ることもなくなった。チップが確定後だけ出ることや、確定後にスイッチャーが隠れることなど、検索画面の見た目と仕様は今までどおり。
+
+- Song search now shows Apple Music's order (a trial). Results used to be re-ranked here by relevance, favourites, play counts and the like, so a same-titled different song or a cover could sit above the original. Song results now keep the Apple Music catalogue's own ranking exactly, and at play time each row is matched strictly -- title, artist, and length within eight seconds -- to the same recording on YouTube Music. A different version or a same-titled song is never taken, and a row that cannot be matched stops with a message instead of playing. The next song is matched ahead while the current one plays, so the gap between songs is unchanged. Artist, album and playlist results keep YouTube Music's own order, with no re-ranking. Search requests now carry the session's visitorData. When the catalogue does not answer, results fall back to YouTube Music's order, and a failed search no longer leaves the previous query's results on screen. The search screen's look and behaviour -- chips only after confirming, the switcher hiding once confirmed -- are unchanged.
+
 ## v17.33.44
 
 - 歌詞の冒頭に「曲名 - アーティスト名の読み）」のようなヘッダー行が混ざるタイプも除外されるようになった。今までは、アーティスト側が読みだけ（名前の先頭の記号が残って閉じ括弧が付いた形など）だとアーティスト名との照合に当たらず、曲名と読みが歌詞の最初の行として表示されていた。これからは、区切りの片側が曲名そのもの（読みの括弧付きも含む）で、もう片側が短い読みらしい形（カタカナの読み、記号始まり、閉じ括弧終わり）の行は、冒頭のヘッダーとして取り除かれる。曲名の後に歌詞のフレーズが続く行や、文になっている行は今までどおり残る。取得済みの歌詞にも表示のたびに同じ除外が効く。手打ち歌詞と編集済み歌詞は今までどおり。

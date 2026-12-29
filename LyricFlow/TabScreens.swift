@@ -4258,7 +4258,10 @@ struct SearchView: View {
             // when it was picked from a search context.
             if fieldFocused { fieldFocused = false }
             if let track = player.currentTrack,
-               results.contains(where: { $0.videoId == track.videoId })
+               results.contains(where: { $0.videoId == track.videoId
+                    || ($0.isAppleCatalogPlaceholder
+                        && $0.title == track.title
+                        && $0.displayArtist == track.displayArtist) })
                 || libraryResults.contains(where: { $0.videoId == track.videoId })
                 || searchHistory.tracks.contains(where: { $0.videoId == track.videoId }) {
                 searchHistory.record(track)
@@ -4403,8 +4406,11 @@ struct SearchView: View {
     /// report). The remaining songs follow under
     /// a 曲 header.
     private var topSong: Track? {
-        let q = query.trimmingCharacters(in: .whitespaces).lowercased()
-        return results.first(where: { $0.title.lowercased() == q }) ?? results.first
+        // The first result as ranked by the
+        // catalogue itself: Apple Music's order
+        // in the trial, YouTube Music's own order
+        // otherwise. No exact-title jump over it.
+        results.first
     }
 
     /// The kind filter chips above the results
@@ -4784,147 +4790,77 @@ struct SearchView: View {
         }
     }
 
-    // MARK: - Result ordering
-
-    /// How plainly a result answers the query:
-    /// 0 an exact title or artist, 1 a name
-    /// containing the query (or the other way
-    /// round), 2 a shared word, 3 no plain match.
-    /// The priority tiers below only lift results
-    /// in bands 0-2, so a favourite that does not
-    /// answer the query never jumps the queue.
-    private func relevanceBand(texts: [String], query: String) -> Int {
-        let q = LyricsClient.normalizedForMatch(query)
-        guard !q.isEmpty else { return 3 }
-        let names = texts.map { LyricsClient.normalizedForMatch($0) }
-            .filter { !$0.isEmpty }
-        if names.contains(q) { return 0 }
-        if names.contains(where: { $0.contains(q) || (q.count >= 2 && $0.count >= 2 && q.contains($0)) }) {
-            return 1
-        }
-        let words = query.split(whereSeparator: { $0.isWhitespace })
-            .map { LyricsClient.normalizedForMatch(String($0)) }
-            .filter { $0.count >= 2 }
-        if words.contains(where: { word in names.contains { $0.contains(word) } }) {
-            return 2
-        }
-        return 3
-    }
-
-    /// Kana anywhere in the text marks a Japanese
-    /// release: hiragana, katakana and halfwidth
-    /// katakana occur in no other language's
-    /// catalogue entries. A Latin-spelled Japanese
-    /// artist with a Latin title is not detected
-    /// and keeps the ordinary tier.
-    private func looksJapanese(_ texts: [String]) -> Bool {
-        texts.joined().unicodeScalars.contains { scalar in
-            (0x3040...0x30FF).contains(scalar.value)
-                || (0xFF66...0xFF9D).contains(scalar.value)
-        }
-    }
-
-    private func isFavoriteArtistName(_ artist: String) -> Bool {
-        let name = LyricsClient.normalizedForMatch(artist)
-        guard name.count >= 2 else { return false }
-        return library.favoriteArtists.contains { favorite in
-            let key = LyricsClient.normalizedForMatch(favorite.name)
-            return key.count >= 2 && (key == name || name.contains(key) || key.contains(name))
-        }
-    }
-
-    /// Orders one kind of result: relevance band
-    /// first, then the priority tier (favourite
-    /// track, favourite artist, Japanese artist,
-    /// the rest), then fame (play or subscriber
-    /// count where the feed carried one), then
-    /// the feed's own order.
-    private func ranked<T>(_ items: [T], query: String,
-                           texts: (T) -> [String],
-                           tier: (T) -> Int,
-                           fame: (T) -> Double) -> [T] {
-        items.enumerated().sorted { a, b in
-            let bandA = relevanceBand(texts: texts(a.element), query: query)
-            let bandB = relevanceBand(texts: texts(b.element), query: query)
-            if bandA != bandB { return bandA < bandB }
-            let tierA = bandA <= 2 ? tier(a.element) : 3
-            let tierB = bandB <= 2 ? tier(b.element) : 3
-            if tierA != tierB { return tierA < tierB }
-            let fameA = fame(a.element)
-            let fameB = fame(b.element)
-            if fameA != fameB { return fameA > fameB }
-            return a.offset < b.offset
-        }.map(\.element)
-    }
-
-    private func rankedTracks(_ tracks: [Track], query: String) -> [Track] {
-        ranked(tracks, query: query,
-               texts: { [$0.title, $0.displayArtist, $0.album] },
-               tier: { track in
-                   if library.isFavorite(track) { return 0 }
-                   if isFavoriteArtistName(track.displayArtist) { return 1 }
-                   if looksJapanese([track.displayArtist, track.title, track.album]) { return 2 }
-                   return 3
-               },
-               fame: { $0.viewCount ?? 0 })
-    }
-
-    private func rankedArtists(_ artists: [ArtistRef], query: String) -> [ArtistRef] {
-        ranked(artists, query: query,
-               texts: { [$0.name] },
-               tier: { artist in
-                   if library.isFavoriteArtist(id: artist.id)
-                       || isFavoriteArtistName(artist.name) { return 1 }
-                   if looksJapanese([artist.name]) { return 2 }
-                   return 3
-               },
-               fame: { $0.subscriberCount ?? 0 })
-    }
-
-    private func rankedReleases(_ items: [ReleaseItem], query: String,
-                                playlist: Bool) -> [ReleaseItem] {
-        ranked(items, query: query,
-               texts: { [$0.title, $0.subtitle] },
-               tier: { item in
-                   if !playlist, library.isFavoriteAlbum(item) { return 0 }
-                   if isFavoriteArtistName(item.subtitle) { return 1 }
-                   if looksJapanese([item.title, item.subtitle]) { return 2 }
-                   return 3
-               },
-               fame: { _ in 0 })
-    }
-
     private func performSearch(_ trimmed: String) async {
-        do {
-            async let songsFetch = InnertubeClient.shared.searchSongs(query: trimmed)
-            async let artistsFetch = InnertubeClient.shared.searchArtists(query: trimmed)
-            async let albumsFetch = InnertubeClient.shared.searchAlbums(query: trimmed)
-            async let playlistsFetch = InnertubeClient.shared.searchPlaylists(query: trimmed)
-            let found = try await songsFetch
-            let artists = (try? await artistsFetch) ?? []
-            let albums = (try? await albumsFetch) ?? []
-            let playlists = (try? await playlistsFetch) ?? []
-            if Task.isCancelled { return }
-            results = rankedTracks(found, query: trimmed)
-            artistResults = rankedArtists(artists, query: trimmed)
-            albumResults = rankedReleases(albums, query: trimmed, playlist: false)
-            playlistResults = rankedReleases(playlists, query: trimmed, playlist: true)
-            errorMessage = nil
-            // Some catalog tracks never surface in song
-            // search at all; dig them out of album
-            // tracklists and put them up front once
-            // found.
-            let dug = await InnertubeClient.shared.digAlbumTracks(
-                query: trimmed, existing: found)
-            if Task.isCancelled { return }
-            if !dug.isEmpty {
-                results = rankedTracks(dug + found, query: trimmed)
+        // Artists, albums and playlists always
+        // keep YouTube Music's own order. Songs
+        // follow Apple Music's order while the
+        // trial flag is on (matched to a playable
+        // track when played), and YouTube Music's
+        // own order with it off. Nothing is
+        // re-ranked here either way.
+        async let artistsFetch = InnertubeClient.shared.searchArtists(query: trimmed)
+        async let albumsFetch = InnertubeClient.shared.searchAlbums(query: trimmed)
+        async let playlistsFetch = InnertubeClient.shared.searchPlaylists(query: trimmed)
+        var songs: [Track]?
+        var songError: Error?
+        if InnertubeClient.appleMusicOrderSearchEnabled {
+            do {
+                songs = try await InnertubeClient.shared
+                    .appleMusicSearchSongs(query: trimmed)
+            } catch {
+                if Task.isCancelled { return }
+                // The catalogue did not answer:
+                // fall back to YouTube Music's own
+                // order rather than showing nothing.
+                do {
+                    songs = try await InnertubeClient.shared
+                        .searchSongs(query: trimmed)
+                } catch {
+                    songError = error
+                }
             }
-        } catch {
-            if Task.isCancelled { return }
-            errorMessage = error.localizedDescription
+        } else {
+            do {
+                songs = try await InnertubeClient.shared
+                    .searchSongs(query: trimmed)
+            } catch {
+                songError = error
+            }
         }
+        let artists = (try? await artistsFetch) ?? []
+        let albums = (try? await albumsFetch) ?? []
+        let playlists = (try? await playlistsFetch) ?? []
+        if Task.isCancelled { return }
+        if let songs {
+            results = songs
+            errorMessage = nil
+        } else {
+            // A failed search never leaves the
+            // previous query's songs on screen.
+            results = []
+            errorMessage = songError?.localizedDescription
+        }
+        artistResults = artists
+        albumResults = albums
+        playlistResults = playlists
         isSearching = false
+        // With YouTube Music order, tracks its
+        // song search never surfaces are dug out
+        // of album tracklists and appended after
+        // the ranked results, so the order on
+        // screen never jumps. Apple Music order
+        // already lists the catalogue's songs,
+        // so nothing is dug there.
+        if !InnertubeClient.appleMusicOrderSearchEnabled, let songs {
+            let dug = await InnertubeClient.shared.digAlbumTracks(
+                query: trimmed, existing: songs)
+            if Task.isCancelled { return }
+            let known = Set(songs.map(\.videoId))
+            let extra = dug.filter { !known.contains($0.videoId) }
+            if !extra.isEmpty {
+                results = songs + extra
+            }
+        }
     }
 
     private func closeSearch() {

@@ -165,7 +165,7 @@ struct SongRow: View {
                     ControlGroup {
                         DownloadTileButton(track: track)
                         FavoriteTileButton(track: track)
-                        if !track.isLocal,
+                        if !track.isLocal, !track.isAppleCatalogPlaceholder,
                            let channelURL = URL(string: "https://music.youtube.com/watch?v=\(track.videoId)") {
                             ShareLink(item: channelURL) {
                                 Label("共有", systemImage: "square.and.arrow.up")
@@ -331,7 +331,7 @@ struct DownloadTileButton: View {
     @ObservedObject private var downloads = DownloadManager.shared
 
     var body: some View {
-        if !track.isLocal {
+        if !track.isLocal, !track.isAppleCatalogPlaceholder {
             if downloads.isDownloaded(track) {
                 Button(role: .destructive) {
                     downloads.delete(track)
@@ -369,7 +369,19 @@ struct FavoriteTileButton: View {
 
     var body: some View {
         Button {
-            library.toggleFavorite(track)
+            // A catalog row is matched first, so
+            // the favourite is the playable track
+            // itself, not the placeholder.
+            if track.isAppleCatalogPlaceholder {
+                Task {
+                    if let resolved = await InnertubeClient.shared
+                        .resolveAppleCatalogTrack(track) {
+                        library.toggleFavorite(resolved)
+                    }
+                }
+            } else {
+                library.toggleFavorite(track)
+            }
         } label: {
             Label(library.isFavorite(track) ? "取り消す" : "お気に入り",
                   systemImage: library.isFavorite(track) ? "star.slash" : "star")
