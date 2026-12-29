@@ -4145,8 +4145,11 @@ struct SearchView: View {
     /// the song order.
     @State private var performanceResults: [Track] = []
     /// The result-kind filter chips: 0 すべて,
-    /// 1 曲, 2 アルバム, 3 アーティスト,
-    /// 4 プレイリスト, 5 ライブ・テレビ.
+    /// 1 ライブ・テレビ, 2 曲, 3 アルバム,
+    /// 4 アーティスト, 5 プレイリスト. The
+    /// live / television chip sits second so it
+    /// is on screen without scrolling the chip
+    /// row sideways.
     @State private var resultFilter: Int = 0
     /// The query as last submitted with the search
     /// button. The kind filter chips only appear
@@ -4513,7 +4516,7 @@ struct SearchView: View {
     private var filterChips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                ForEach(Array(["すべて", "曲", "アルバム", "アーティスト", "プレイリスト", "ライブ・テレビ"].enumerated()),
+                ForEach(Array(["すべて", "ライブ・テレビ", "曲", "アルバム", "アーティスト", "プレイリスト"].enumerated()),
                         id: \.offset) { index, label in
                     Button {
                         withAnimation(.easeInOut(duration: 0.2)) { resultFilter = index }
@@ -4539,20 +4542,20 @@ struct SearchView: View {
         VStack(alignment: .leading, spacing: 20) {
             switch resultFilter {
             case 1:
-                if results.isEmpty { emptyKindText("曲") }
-                else { resultsList(results) }
-            case 2:
-                if albumResults.isEmpty { emptyKindText("アルバム") }
-                else { releaseList(albumResults, playlist: false) }
-            case 3:
-                if artistResults.isEmpty { emptyKindText("アーティスト") }
-                else { artistList(artistResults) }
-            case 4:
-                if playlistResults.isEmpty { emptyKindText("プレイリスト") }
-                else { releaseList(playlistResults, playlist: true) }
-            case 5:
                 if performanceResults.isEmpty { emptyKindText("ライブ・テレビ") }
                 else { resultsList(performanceResults) }
+            case 2:
+                if results.isEmpty { emptyKindText("曲") }
+                else { resultsList(results) }
+            case 3:
+                if albumResults.isEmpty { emptyKindText("アルバム") }
+                else { releaseList(albumResults, playlist: false) }
+            case 4:
+                if artistResults.isEmpty { emptyKindText("アーティスト") }
+                else { artistList(artistResults) }
+            case 5:
+                if playlistResults.isEmpty { emptyKindText("プレイリスト") }
+                else { releaseList(playlistResults, playlist: true) }
             default:
                 allResultsSection
             }
@@ -4592,6 +4595,16 @@ struct SearchView: View {
                         .padding(.leading, 64)
                 }
             }
+            // Live / television right under the
+            // mixed top block: at the very bottom,
+            // behind every song, album, artist and
+            // playlist, a live take was never
+            // reached.
+            if !performanceResults.isEmpty {
+                kindSection("ライブ・テレビ") {
+                    resultsList(Array(performanceResults.prefix(5)))
+                }
+            }
             let rest = results.filter { $0.id != topSong?.id }
             if !rest.isEmpty {
                 kindSection("曲") { resultsList(rest) }
@@ -4609,11 +4622,6 @@ struct SearchView: View {
             if playlistResults.count > 2 {
                 kindSection("プレイリスト") {
                     releaseList(Array(playlistResults.dropFirst(2)), playlist: true)
-                }
-            }
-            if !performanceResults.isEmpty {
-                kindSection("ライブ・テレビ") {
-                    resultsList(performanceResults)
                 }
             }
         }

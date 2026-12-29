@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.76
+
+- 検索でライブバージョンが見つけやすくなった。「ライブ・テレビ」のチップが「すべて」のすぐ隣に来て、横にスクロールしなくても押せるようになった。「すべて」の画面でも、ライブ・テレビの結果が曲・アルバム・アーティスト・プレイリストの全部の下ではなく、上位の結果のすぐ下に出るようになった。
+
+- Live versions are easier to find in search. The Live / TV chip now sits right beside All, reachable without scrolling the chip row sideways, and on the All screen the live / television results appear just under the top results instead of below every song, album, artist and playlist.
+
 ## v17.33.75
 
 - 検索バーの文字消去ボタンと、右の閉じるボタンが押せるようになった。Liquid Glassの見た目、タイトルとアイコンの固定、検索バーの位置は今までどおり。
