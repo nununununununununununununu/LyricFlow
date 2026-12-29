@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.60
+
+- 間奏の3点ドットの最後の大きな収縮で、膨らみ切ったところのタメが戻った。今までは頂点で止まるのが0.045秒ほどしかなく、そのまま縮み始めていた。これからは頂点で0.18秒止まってから縮む。その分、最後の動きが始まるのは0.135秒早くなるが、膨らむ速さと縮む速さ、膨らみの大きさ、ドットの間隔、真ん中のドットの中心、消え切る時刻は今までどおり。通常の収縮、8秒以上の無音でドットが出る条件、短い間奏でハイライトが消える形も今までどおり。
+
+- The hold at the top of the interlude dots' final large shrink is back. The dots used to rest at the peak for only about 0.045 seconds before shrinking away; they now hold there for 0.18 seconds first. The final movement therefore begins 0.135 seconds earlier, while the swell and shrink speeds, the peak size, the dot spacing, the middle dot's fixed centre, and the moment the dots finish vanishing are unchanged. The ordinary pulse, the eight-second condition for dots, and the highlight clearing in short gaps are also unchanged.
+
 ## v17.33.59
 
 - クレジット画面のカードが、純正のインセットグループリストになった。「歌詞を表示」の行も、パフォーミングアーティスト、作詞／作曲、プロダクション／エンジニアリングの各セクションも、淡いグレーの地の上に白い角丸のグループとして並び、行の区切り線は名前の位置から引かれる。ジャケ写、曲名、アーティスト・アルバム・発売日、再生ボタンはリストの先頭に乗って一緒にスクロールする。クレジットの取得の仕方、再生と歌詞表示の動作、プッシュ遷移と戻るボタン、アバターがイニシャルであることは今までどおりで、音質のセクションは入っていない。

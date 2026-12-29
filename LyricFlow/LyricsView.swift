@@ -5798,7 +5798,7 @@ struct InterludeDotsView: View {
     /// completing exactly when the next line enters and
     /// flowing into the dart-away shrink. No charge-up.
     private var finaleWindow: Double {
-        min(0.9, totalDuration / 2)
+        min(1.035, totalDuration / 2)
     }
 
     /// The finale is shifted this much from the
@@ -5842,13 +5842,12 @@ struct InterludeDotsView: View {
     /// shrink") and two contractions below resting size
     /// (v1.33). The finale peak (1.35) sits a little
     /// above the regular pulse peak (1.20).
-    /// The split: half the window swelling, then a
-    /// fifth held at the peak, then the shrink — the swell runs a little longer and a
-    /// real beat of hold once it has swelled (:
-    /// 膨らみだけちょっと長く / 膨らんだら少しだけ
-    /// タメて), so the window itself also grew from
-    /// 0.7s to 0.9s to keep the shrink from being
-    /// squeezed.
+    /// The split at full length: 0.45s swelling, then
+    /// 0.18s held at the peak, then 0.405s of shrink.
+    /// The hold is its own stretch of the window, so
+    /// restoring it does not squeeze the swell or the
+    /// shrink; the finale simply begins that much
+    /// earlier and still ends at the same moment.
     private func scale(at now: Double) -> CGFloat {
         // Past the finale's end the dots are GONE and stay gone:
         // the cosine shrink curve is periodic, so an
@@ -5857,8 +5856,8 @@ struct InterludeDotsView: View {
         if now >= finaleEnd { return 0 }
         if now >= finaleStart {
             let local = now - finaleStart
-            let swellDur = finaleWindow * 0.5
-            let holdDur = finaleWindow * 0.05
+            let swellDur = finaleWindow * (0.45 / 1.035)
+            let holdDur = finaleWindow * (0.18 / 1.035)
             if local < swellDur {
                 let wave = 0.5 - 0.5 * cos(local / swellDur * Double.pi)
                 return CGFloat(1.0 + 0.35 * wave)
