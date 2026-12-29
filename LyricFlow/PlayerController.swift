@@ -478,6 +478,9 @@ final class PlayerController: ObservableObject {
         if track.videoId == currentTrack?.videoId, let displayArtworkURL {
             return displayArtworkURL
         }
+        if track.isPerformance {
+            return track.thumbnailURL
+        }
         if track.thumbnailURLString.contains("ytimg.com") {
             return nil
         }
@@ -1440,7 +1443,12 @@ final class PlayerController: ObservableObject {
                     .musicVideoType(videoId: track.videoId)
             }
             var trustDownload = true
-            if let ownType, ownType != "MUSIC_VIDEO_TYPE_ATV" {
+            if track.isPerformance {
+                // The kept copy is the performance
+                // itself; no album-audio check.
+                trustDownload = downloadSource == nil
+                    || downloadSource == track.videoId
+            } else if let ownType, ownType != "MUSIC_VIDEO_TYPE_ATV" {
                 if let substitute = InnertubeClient.shared
                     .cachedSubstitution(for: track) {
                     trustDownload = downloadSource == substitute
@@ -2796,8 +2804,16 @@ final class PlayerController: ObservableObject {
         // the album's cover art resolves: the placeholder stands
         // until the resolved cover lands.
         let isVideoStill = track.thumbnailURLString.contains("ytimg.com")
+            && !track.isPerformance
         var url: URL?
-        if isVideoStill {
+        if track.isPerformance {
+            // The wide thumbnail itself, shown
+            // whole inside the square jacket frame
+            // on black; no album cover is resolved
+            // over a chosen performance.
+            displayArtworkURL = track.thumbnailURL
+            url = track.thumbnailURL
+        } else if isVideoStill {
             if let resolved = await InnertubeClient.shared.albumArtworkURL(for: track),
                let resolvedURL = URL(string: InnertubeClient.upgradedThumbnailURL(resolved, size: 1080)) {
                 guard currentTrack?.videoId == track.videoId else { return }

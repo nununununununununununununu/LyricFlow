@@ -718,8 +718,8 @@ struct MiniPlayerAccessory: View {
         } else if let track = player.currentTrack {
             HStack(spacing: 10) {
                 Group {
-                    if let url = player.artworkURL(for: track) {
-                        ArtworkImage(url: url) {
+                    if player.artworkURL(for: track) != nil {
+                        TrackArtworkImage(track: track) {
                                 Color(.secondarySystemBackground)
                         }
                     } else {
@@ -1057,8 +1057,8 @@ struct MiniPlayerBar: View {
 
     @ViewBuilder
     private func artwork(_ track: Track) -> some View {
-        if let url = player.artworkURL(for: track) {
-            ArtworkImage(url: url) {
+        if player.artworkURL(for: track) != nil {
+            TrackArtworkImage(track: track) {
                     Color(.secondarySystemBackground)
             }
             .frame(width: 40, height: 40)
@@ -1139,8 +1139,8 @@ private struct MacPlaybackBar: View {
     private var artwork: some View {
         Group {
             if let track = player.currentTrack,
-               let url = player.artworkURL(for: track) {
-                ArtworkImage(url: url) {
+               player.artworkURL(for: track) != nil {
+                TrackArtworkImage(track: track) {
                     Color(.secondarySystemBackground)
                 }
             } else {
@@ -1666,8 +1666,8 @@ struct StandaloneMiniPlayerView: View {
     private var artwork: some View {
         Group {
             if let track = player.currentTrack,
-               let url = player.artworkURL(for: track) {
-                ArtworkImage(url: url) {
+               player.artworkURL(for: track) != nil {
+                TrackArtworkImage(track: track) {
                     Color(.secondarySystemBackground)
                 }
             } else {

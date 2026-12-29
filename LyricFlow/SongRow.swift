@@ -17,6 +17,10 @@ struct ArtworkImage<Placeholder: View>: View {
     /// retrying the same failing URL left the
     /// lyrics header on its placeholder.
     var fallbackURL: URL? = nil
+    /// How the image meets its frame: fill for
+    /// square jackets, fit for a wide video
+    /// thumbnail that must stay whole.
+    var contentMode: ContentMode = .fill
     @ViewBuilder var placeholder: () -> Placeholder
     @State private var attempt = 0
     @State private var useFallback = false
@@ -32,7 +36,8 @@ struct ArtworkImage<Placeholder: View>: View {
         // its file; AsyncImage is for remote URLs.
         if let effectiveURL, effectiveURL.isFileURL,
            let image = UIImage(contentsOfFile: effectiveURL.path) {
-            Image(uiImage: image).resizable().scaledToFill()
+            Image(uiImage: image).resizable()
+                .aspectRatio(contentMode: contentMode)
         } else {
             remoteBody
         }
@@ -42,7 +47,8 @@ struct ArtworkImage<Placeholder: View>: View {
         AsyncImage(url: effectiveURL) { phase in
             switch phase {
             case .success(let image):
-                image.resizable().scaledToFill()
+                image.resizable()
+                    .aspectRatio(contentMode: contentMode)
             case .failure:
                 placeholder()
                     .onAppear {
@@ -95,6 +101,15 @@ struct TrackArtworkImage<Placeholder: View>: View {
     }
 
     private var displayURL: URL? {
+        // A chosen live / television performance
+        // shows its own wide thumbnail, whole,
+        // inside the square: black above and
+        // below, nothing cropped away. The album
+        // artwork resolution below is for video
+        // stills standing in for a song jacket.
+        if track.isPerformance {
+            return track.thumbnailURL
+        }
         if isVideoStill {
             return resolvedArtwork.flatMap(URL.init(string:))
         }
@@ -103,7 +118,16 @@ struct TrackArtworkImage<Placeholder: View>: View {
 
     var body: some View {
         Group {
-            if let url = displayURL {
+            if track.isPerformance {
+                ZStack {
+                    Color.black
+                    if let url = displayURL {
+                        ArtworkImage(url: url, contentMode: .fit) {
+                            Color.black
+                        }
+                    }
+                }
+            } else if let url = displayURL {
                 ArtworkImage(url: url) {
                     placeholder()
                 }
@@ -118,7 +142,7 @@ struct TrackArtworkImage<Placeholder: View>: View {
             }
         }
         .task(id: track.videoId + "|" + track.thumbnailURLString) {
-            guard isVideoStill else { return }
+            guard isVideoStill, !track.isPerformance else { return }
             resolvedArtwork = await InnertubeClient.shared
                 .albumArtworkURL(for: track)
         }
@@ -438,7 +462,11 @@ struct SongRow: View {
     private var subtitle: String {
         var parts: [String] = []
         if !track.artist.isEmpty { parts.append(track.shownArtist) }
-        if !track.album.isEmpty { parts.append(track.album) }
+        if track.isPerformance {
+            parts.append("ライブ・テレビ")
+        } else if !track.album.isEmpty {
+            parts.append(track.album)
+        }
         return parts.joined(separator: " - ")
     }
 

@@ -49,6 +49,16 @@ struct Track: Identifiable, Codable, Hashable {
     /// track. Optional so libraries saved by
     /// older versions still decode.
     var appleMusicId: Int? = nil
+    /// True for a live / television performance
+    /// video chosen explicitly from search: its
+    /// own video audio plays as it is, never
+    /// substituted with the album audio, and
+    /// its wide thumbnail is shown whole inside
+    /// a black square. Optional so libraries
+    /// saved by older versions still decode.
+    var isPerformanceVideo: Bool? = nil
+
+    var isPerformance: Bool { isPerformanceVideo ?? false }
 
     /// A search row that carries Apple Music
     /// catalog metadata only: its videoId is a

@@ -163,6 +163,166 @@ final class InnertubeClient {
         return tracks.filter { !Self.looksChinese($0) }
     }
 
+    /// Live and television performances from
+    /// YouTube Music's video search, kept apart
+    /// from ordinary song results: only a video
+    /// whose title or byline announces a live or
+    /// broadcast performance is kept, so ordinary
+    /// songs and music videos never land here,
+    /// and nothing here is mixed into the song
+    /// order. The order is the video search's
+    /// own.
+    func searchPerformances(query: String) async throws -> [Track] {
+        _ = await visitorData()
+        var body = webRemixContext()
+        body["query"] = query
+        body["params"] = "EgWKAQIQAWoKEAoQAxAEEAUQCg==" // videos
+        let json = try await post(path: "search", body: body)
+        var renderers: [[String: Any]] = []
+        collectRenderers(json, key: "musicResponsiveListItemRenderer", into: &renderers)
+        var tracks: [Track] = []
+        var seen = Set<String>()
+        for renderer in renderers {
+            guard let track = parsePerformanceRenderer(renderer, query: query),
+                  seen.insert(track.videoId).inserted
+            else { continue }
+            tracks.append(track)
+            if tracks.count >= 30 { break }
+        }
+        return tracks.filter { !Self.looksChinese($0) }
+    }
+
+    /// Whether a video title / byline announces
+    /// a live or television performance. Strong
+    /// markers only: a plain song title, an
+    /// official music video, a cover or a
+    /// reaction never qualifies on its own.
+    private static func isPerformanceWording(_ text: String) -> Bool {
+        let lower = text.lowercased()
+        let markers = [
+            "ライブ映像", "ライブパフォーマンス", "ライブバージョン",
+            "ライブ音源", "ライブ盤", "配信ライブ", "ライブ配信",
+            "コンサート", "ワンマンライブ", "ツアーファイナル",
+            "テレビパフォーマンス", "音楽番組", "歌番組",
+            "ミュージックステーション", "music station", "mステ",
+            "cdtv", "music fair", "うたコン", "fns歌謡祭",
+            "ベストヒット歌謡祭", "紅白歌合戦", "the first take",
+            "live performance", "live version", "live at ",
+            "live in ", "live from ", "concert", "tv performance",
+            "television performance"
+        ]
+        if markers.contains(where: { lower.contains($0) }) {
+            return true
+        }
+        // A bare ライブ / live counts only as a
+        // bracketed or delimited tag -- "（ライブ）",
+        // "[LIVE]", "- Live" -- never inside a
+        // song title that merely carries the word.
+        let tags = ["（ライブ）", "(ライブ)", "【ライブ】", "[ライブ]",
+                    "（live）", "(live)", "【live】", "[live]",
+                    "- live", "／ライブ", "/ライブ", " ライブ ",
+                    " live ", "ライブ！", "live!"]
+        return tags.contains { lower.contains($0) }
+    }
+
+    /// Wording that keeps a video out of the
+    /// performance results even beside a live
+    /// marker: covers, karaoke, reactions and
+    /// the like are not the artist's own
+    /// performance.
+    private static func isExcludedPerformanceWording(_ text: String) -> Bool {
+        let lower = text.lowercased()
+        let words = [
+            "歌ってみた", "弾いてみた", "弾き語り", "カバー", "cover",
+            "カラオケ", "karaoke", "リアクション", "reaction",
+            "解説", "考察", "練習", "オルゴール", "nightcore",
+            "sped up", "spedup", "切り抜き"
+        ]
+        return words.contains { lower.contains($0) }
+    }
+
+    private func parsePerformanceRenderer(_ renderer: [String: Any],
+                                          query: String) -> Track? {
+        let greyed = (renderer["musicItemRendererDisplayPolicy"] as? String)
+            == "MUSIC_ITEM_RENDERER_DISPLAY_POLICY_GREY_OUT"
+        if greyed { return nil }
+        let playlistVideoId = (renderer["playlistItemData"] as? [String: Any])?["videoId"] as? String
+        guard let videoId = findWatchVideoId(in: renderer) ?? playlistVideoId,
+              let columns = renderer["flexColumns"] as? [[String: Any]],
+              !columns.isEmpty
+        else { return nil }
+        func columnText(_ index: Int) -> String {
+            guard index < columns.count,
+                  let column = columns[index]["musicResponsiveListItemFlexColumnRenderer"] as? [String: Any]
+            else { return "" }
+            return runText(column["text"] as? [String: Any])
+        }
+        let title = columnText(0).trimmingCharacters(in: .whitespaces)
+        if title.isEmpty { return nil }
+        let byline = columnText(1)
+        let wording = title + " " + byline
+        guard Self.isPerformanceWording(wording),
+              !Self.isExcludedPerformanceWording(wording)
+        else { return nil }
+        // A music video stays out unless the
+        // live / broadcast wording above already
+        // vouched for it as a performance.
+        let lower = wording.lowercased()
+        let musicVideo = lower.contains("official music video")
+            || lower.contains("music video")
+            || lower.contains("ミュージックビデオ")
+            || lower.contains(" mv") || lower.hasSuffix("mv")
+        if musicVideo,
+           !lower.contains("ライブ") && !lower.contains("live")
+            && !lower.contains("テレビ") && !lower.contains("番組") {
+            return nil
+        }
+        // The video must answer the query itself:
+        // a live video by somebody else that the
+        // search merely surfaced alongside is not
+        // a result for this query.
+        let haystack = LyricsClient.normalizedForMatch(title + " " + byline)
+        let tokens = query
+            .components(separatedBy: .whitespaces)
+            .map { LyricsClient.normalizedForMatch($0) }
+            .filter { $0.count >= 2 }
+        if !tokens.isEmpty,
+           !tokens.contains(where: { haystack.contains($0) }) {
+            return nil
+        }
+        let parts = Self.bylineParts(byline)
+        var durationText = ""
+        if let last = parts.last, last.contains(":"),
+           Track.parseDuration(last) > 0 {
+            durationText = last
+        }
+        if durationText.isEmpty,
+           let fixed = renderer["fixedColumns"] as? [[String: Any]],
+           let first = fixed.first,
+           let column = first["musicResponsiveListItemFixedColumnRenderer"] as? [String: Any] {
+            let text = runText(column["text"] as? [String: Any])
+            if Track.parseDuration(text) > 0 { durationText = text }
+        }
+        let seconds = Track.parseDuration(durationText)
+        // A short clip is not a performance to
+        // listen to, and a whole concert belongs
+        // to neither a song queue nor its lyrics:
+        // keep performances to twenty minutes.
+        if seconds > 0, seconds < 60 || seconds > 20 * 60 {
+            return nil
+        }
+        let channel = parts.first ?? ""
+        return Track(
+            videoId: videoId,
+            title: title,
+            artist: channel,
+            album: "",
+            durationText: durationText,
+            durationSeconds: seconds,
+            thumbnailURLString: wideThumbnailString(from: renderer),
+            isPerformanceVideo: true)
+    }
+
     /// Whether song search shows Apple Music's
     /// order (the iTunes Search API's ranking)
     /// instead of YouTube Music's. A trial: the
@@ -584,6 +744,13 @@ final class InnertubeClient {
     /// later still gets picked up.
     func playbackVideoId(for track: Track,
                          excluding excludedId: String? = nil) async -> String {
+        // A live / television performance chosen
+        // explicitly from search plays its own
+        // video audio: substituting the album
+        // audio would defeat the choice.
+        if track.isPerformance {
+            return track.videoId
+        }
         // v3: earlier substitutions could be an
         // unconfirmed album-art candidate or an album
         // page row that was itself the MV, cached and

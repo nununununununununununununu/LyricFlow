@@ -910,8 +910,8 @@ struct PlayerView: View {
             VStack(spacing: 0) {
                 grabHandle
                 Group {
-                    if let url = player.artworkURL(for: track) {
-                        ArtworkImage(url: url) {
+                    if player.artworkURL(for: track) != nil {
+                        TrackArtworkImage(track: track) {
                                 artworkPlaceholder
                         }
                     } else {
@@ -1260,7 +1260,25 @@ struct PlayerView: View {
     /// the same URL through AsyncImage fails.
     @ViewBuilder
     private func currentArtworkImage(track: Track) -> some View {
-        if track.videoId == player.currentTrack?.videoId,
+        if track.isPerformance {
+            // The wide thumbnail whole inside the
+            // square jacket frame: black above and
+            // below, nothing cropped away. The
+            // frame and its morph are unchanged.
+            ZStack {
+                Color.black
+                if track.videoId == player.currentTrack?.videoId,
+                   let image = player.artworkImage {
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFit()
+                } else if let url = player.artworkURL(for: track) {
+                    ArtworkImage(url: url, contentMode: .fit) {
+                        Color.black
+                    }
+                }
+            }
+        } else if track.videoId == player.currentTrack?.videoId,
            let image = player.artworkImage {
             Image(uiImage: image)
                 .resizable()
@@ -3449,8 +3467,8 @@ struct MiniPlayerView: View {
 
     @ViewBuilder
     private func artwork(_ track: Track) -> some View {
-        if let url = player.artworkURL(for: track) {
-            ArtworkImage(url: url) {
+        if player.artworkURL(for: track) != nil {
+            TrackArtworkImage(track: track) {
                     Color(.tertiarySystemBackground)
             }
             .frame(width: 40, height: 40)

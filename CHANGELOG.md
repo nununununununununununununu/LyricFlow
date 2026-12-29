@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.50
+
+- 検索で、YouTubeにしかないライブバージョンやテレビのパフォーマンス映像も聞けるようになった。検索を確定したあとのチップに「ライブ・テレビ」が増え、「すべて」の一番下にも同じ名前のセクションが出る。通常の曲の並びには混ざらない。ここに出るのは、タイトルや説明にライブ映像・コンサート・音楽番組などの表記がある映像だけで、通常の曲やミュージックビデオ、カバーやリアクションは入らない。選んだ映像はアルバム音源に差し替えられず、その映像の音源のまま再生される。横長のサムネイルは切り取らず、正方形の黒い背景の中にそのまま入る形で、検索の行でもプレイヤーのジャケ写でも上下に黒帯が出る。通常曲の検索（Apple Music順、再生時の厳密な対応付け）、ミュージックビデオからアルバム音源への差し替え、検索結果の三点リーダーメニューは今までどおり。
+
+- Search can now reach live versions and television performances that exist only on YouTube. A Live / TV chip joins the filter chips shown once a search is confirmed, and a section of the same name sits at the bottom of All; nothing is mixed into the ordinary song order. Only videos whose title or byline announces a live or broadcast performance appear there -- ordinary songs, music videos, covers and reactions do not. A chosen performance plays its own video audio, never substituted with the album audio. Its wide thumbnail is not cropped: it sits whole inside a black square, with black bars above and below, in the search row and as the player's jacket alike. Ordinary song search (Apple Music order, strict matching at play time), music-video-to-album-audio substitution, and the search-result ellipsis menu are unchanged.
+
 ## v17.33.49
 
 - 歌詞の文字の浮き方が、周りの字につられる形になった。今までは、ハイライトが字に少し入ったところから浮き始め、4字分ほどで上がり切っていたので、字ごとに浮いている感じが残っていた。これからは浮き始めるのが少し遅れて、上がり切るまで5字半ほどの距離をかけて、ハイライトの後ろの字が波のように一緒についてくる。浮く高さは1.3ptから1.5ptに少しだけ増えた。ハイライトより先の字は今までどおり浮かず、ハイライトの移り方、カスケード、間奏ドット、行の大きさ・明るさ・ぼかしは今までどおり。

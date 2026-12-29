@@ -4126,9 +4126,13 @@ struct SearchView: View {
     @State private var artistResults: [ArtistRef] = []
     @State private var albumResults: [ReleaseItem] = []
     @State private var playlistResults: [ReleaseItem] = []
+    /// Live / television performances, kept in
+    /// their own kind so they never mix into
+    /// the song order.
+    @State private var performanceResults: [Track] = []
     /// The result-kind filter chips: 0 すべて,
     /// 1 曲, 2 アルバム, 3 アーティスト,
-    /// 4 プレイリスト.
+    /// 4 プレイリスト, 5 ライブ・テレビ.
     @State private var resultFilter: Int = 0
     /// The query as last submitted with the search
     /// button. The kind filter chips only appear
@@ -4262,6 +4266,7 @@ struct SearchView: View {
                     || ($0.isAppleCatalogPlaceholder
                         && $0.title == track.title
                         && $0.displayArtist == track.displayArtist) })
+                || performanceResults.contains(where: { $0.videoId == track.videoId })
                 || libraryResults.contains(where: { $0.videoId == track.videoId })
                 || searchHistory.tracks.contains(where: { $0.videoId == track.videoId }) {
                 searchHistory.record(track)
@@ -4350,7 +4355,7 @@ struct SearchView: View {
             libraryContent
         } else if query.isEmpty {
             recentSection
-        } else if let errorMessage = errorMessage, results.isEmpty, artistResults.isEmpty, albumResults.isEmpty, playlistResults.isEmpty {
+        } else if let errorMessage = errorMessage, results.isEmpty, artistResults.isEmpty, albumResults.isEmpty, playlistResults.isEmpty, performanceResults.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
                 Text("検索できませんでした")
                     .font(.headline)
@@ -4360,7 +4365,7 @@ struct SearchView: View {
                 Button("リトライ") { runSearchNow() }
                 LoginHintView()
             }
-        } else if !results.isEmpty || !artistResults.isEmpty || !albumResults.isEmpty || !playlistResults.isEmpty {
+        } else if !results.isEmpty || !artistResults.isEmpty || !albumResults.isEmpty || !playlistResults.isEmpty || !performanceResults.isEmpty {
             topResultsSection
         } else if isSearching {
             HStack {
@@ -4423,7 +4428,7 @@ struct SearchView: View {
     private var filterChips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                ForEach(Array(["すべて", "曲", "アルバム", "アーティスト", "プレイリスト"].enumerated()),
+                ForEach(Array(["すべて", "曲", "アルバム", "アーティスト", "プレイリスト", "ライブ・テレビ"].enumerated()),
                         id: \.offset) { index, label in
                     Button {
                         withAnimation(.easeInOut(duration: 0.2)) { resultFilter = index }
@@ -4460,6 +4465,9 @@ struct SearchView: View {
             case 4:
                 if playlistResults.isEmpty { emptyKindText("プレイリスト") }
                 else { releaseList(playlistResults, playlist: true) }
+            case 5:
+                if performanceResults.isEmpty { emptyKindText("ライブ・テレビ") }
+                else { resultsList(performanceResults) }
             default:
                 allResultsSection
             }
@@ -4516,6 +4524,11 @@ struct SearchView: View {
             if playlistResults.count > 2 {
                 kindSection("プレイリスト") {
                     releaseList(Array(playlistResults.dropFirst(2)), playlist: true)
+                }
+            }
+            if !performanceResults.isEmpty {
+                kindSection("ライブ・テレビ") {
+                    resultsList(performanceResults)
                 }
             }
         }
@@ -4766,6 +4779,7 @@ struct SearchView: View {
                 artistResults = []
                 albumResults = []
                 playlistResults = []
+                performanceResults = []
                 errorMessage = nil
                 isSearching = false
             }
@@ -4801,6 +4815,7 @@ struct SearchView: View {
         async let artistsFetch = InnertubeClient.shared.searchArtists(query: trimmed)
         async let albumsFetch = InnertubeClient.shared.searchAlbums(query: trimmed)
         async let playlistsFetch = InnertubeClient.shared.searchPlaylists(query: trimmed)
+        async let performancesFetch = InnertubeClient.shared.searchPerformances(query: trimmed)
         var songs: [Track]?
         var songError: Error?
         if InnertubeClient.appleMusicOrderSearchEnabled {
@@ -4830,6 +4845,7 @@ struct SearchView: View {
         let artists = (try? await artistsFetch) ?? []
         let albums = (try? await albumsFetch) ?? []
         let playlists = (try? await playlistsFetch) ?? []
+        let performances = (try? await performancesFetch) ?? []
         if Task.isCancelled { return }
         if let songs {
             results = songs
@@ -4843,6 +4859,7 @@ struct SearchView: View {
         artistResults = artists
         albumResults = albums
         playlistResults = playlists
+        performanceResults = performances
         isSearching = false
         // With YouTube Music order, tracks its
         // song search never surfaces are dug out
@@ -4870,6 +4887,7 @@ struct SearchView: View {
         artistResults = []
         albumResults = []
         playlistResults = []
+        performanceResults = []
         resultFilter = 0
         confirmedQuery = ""
         errorMessage = nil
