@@ -1,5 +1,13 @@
 # Changelog
 
+## v17.33.69
+
+- クレジット画面の戻るボタンが二重に重なって見える形が直った。自前の丸ボタンを純正の戻るボタンに被せていたのをやめて、純正の戻るボタンだけになった。
+- ジャケット画像がHDRで表示されて画面の中で浮いて見える形が直った。ジャケットは標準のダイナミックレンジで表示されるようになった。
+
+- The credits screen's back button no longer shows two overlapping buttons: the custom round button layered over the system back button is gone, leaving the system one alone.
+- Jacket artwork no longer displays in HDR and stands out from the rest of the screen; jackets now render in the standard dynamic range.
+
 ## v17.33.68
 
 - クレジット画面全体が一回り小さくなった。ジャケット、曲名とサブタイトル、再生ボタン、「歌詞を表示」の行、セクション見出し、クレジットの各行とアバター、セクション同士の間隔まで、画面の要素がそろって縮んだ。表示される内容やボタンの動作は今までどおり。

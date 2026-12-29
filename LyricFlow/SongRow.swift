@@ -33,6 +33,7 @@ struct ArtworkImage<Placeholder: View>: View {
         if let effectiveURL, effectiveURL.isFileURL,
            let image = UIImage(contentsOfFile: effectiveURL.path) {
             Image(uiImage: image).resizable()
+                .allowedDynamicRange(.standard)
                 .aspectRatio(contentMode: .fill)
         } else {
             remoteBody
@@ -44,6 +45,7 @@ struct ArtworkImage<Placeholder: View>: View {
             switch phase {
             case .success(let image):
                 image.resizable()
+                    .allowedDynamicRange(.standard)
                     .aspectRatio(contentMode: .fill)
             case .failure:
                 placeholder()

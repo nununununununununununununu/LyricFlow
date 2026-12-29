@@ -4156,22 +4156,6 @@ struct TrackCreditsView: View {
         .background(Color(uiColor: .systemGroupedBackground))
         .navigationTitle(track.title)
         .navigationBarTitleDisplayMode(.inline)
-        .navigationBarBackButtonHidden(true)
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                Button {
-                    dismiss()
-                } label: {
-                    Image(systemName: "chevron.left")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(.primary)
-                        .frame(width: 36, height: 36)
-                        .background(Circle().fill(
-                            Color(uiColor: .secondarySystemGroupedBackground)))
-                }
-                .accessibilityLabel("戻る")
-            }
-        }
         .environment(\.colorScheme, .light)
         .task {
             credits = await SongCreditsLookup.lookup(track: track)
