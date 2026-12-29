@@ -370,6 +370,14 @@ struct PlayerView: View {
     @AppStorage("showLyrics") private var showLyrics: Bool = false
     @State private var showLyricsSettings = false
     @State private var showLyricsSourcePicker = false
+    /// The labelled lyrics-choice button is an
+    /// introduction: it shows the first time the
+    /// lyrics of a live / television take are
+    /// opened, and the choice lives in the
+    /// ellipsis menu from then on.
+    @AppStorage("lyricsSourceButtonIntroduced")
+    private var lyricsSourceButtonIntroduced: Bool = false
+    @State private var showLyricsSourceIntroButton = false
     @State private var showShareSheet = false
     @State private var shareLyricsRequest = 0
     @State private var showCreatePlaylist = false
@@ -699,7 +707,8 @@ struct PlayerView: View {
                                 .animation(.easeInOut(duration: 0.35), value: controlsHidden)
                         }
                         .overlay(alignment: .topLeading) {
-                            if showLyrics && !controlsHidden && (player.currentTrack?.isPerformance ?? false) {
+                            if showLyrics && !controlsHidden && showLyricsSourceIntroButton
+                                && (player.currentTrack?.isPerformance ?? false) {
                                 Button {
                                     showLyricsSourcePicker = true
                                 } label: {
@@ -804,6 +813,7 @@ struct PlayerView: View {
             }
         }
         .onAppear {
+            updateLyricsSourceIntroButton()
             refreshOutputName()
             // Lyrics mode persists across player opens
             // (AppStorage), so opening straight into it
@@ -821,6 +831,7 @@ struct PlayerView: View {
             player.applyPlaybackVolume()
         }
         .onChange(of: showLyrics) { _, isLyrics in
+            updateLyricsSourceIntroButton()
             if isLyrics {
                 scheduleControlsHide()
             } else {
@@ -873,6 +884,7 @@ struct PlayerView: View {
             TapGesture().onEnded { pokeControls() }
         )
         .onChange(of: player.currentTrack?.videoId) { _, _ in
+            updateLyricsSourceIntroButton()
             refreshOutputName()
             motionActive = false
             // The still jacket is the default for
@@ -1759,6 +1771,17 @@ struct PlayerView: View {
         }
     }
 
+    private func updateLyricsSourceIntroButton() {
+        if showLyrics, player.currentTrack?.isPerformance ?? false {
+            if !lyricsSourceButtonIntroduced {
+                lyricsSourceButtonIntroduced = true
+                showLyricsSourceIntroButton = true
+            }
+        } else {
+            showLyricsSourceIntroButton = false
+        }
+    }
+
     /// The star + ellipsis cluster for the title block
     /// and the lyrics header.
     private func menuCluster(track: Track, inHeader: Bool) -> some View {
@@ -1781,6 +1804,7 @@ struct PlayerView: View {
                 }
             },
             onLyricsSettings: { showLyricsSettings = true },
+            onLyricsSource: { showLyricsSourcePicker = true },
             playlists: library.userPlaylists,
             onAddToPlaylist: { playlist in
                 library.addToPlaylist(track, playlistId: playlist.id)
@@ -3993,6 +4017,7 @@ private struct DarkPlayerMenuButton: UIViewRepresentable {
     var onCredits: () -> Void
     var onShareLyrics: () -> Void
     var onLyricsSettings: () -> Void
+    var onLyricsSource: () -> Void = {}
     var onReport: () -> Void
     var onRemoveFromLibrary: () -> Void
     var videoAvailable: Bool = false
@@ -4127,6 +4152,12 @@ private struct DarkPlayerMenuButton: UIViewRepresentable {
             title: "この曲の歌詞設定",
             image: UIImage(systemName: "slider.horizontal.3")
         ) { _ in onLyricsSettings() })
+        if track.isPerformance {
+            songChildren.append(UIAction(
+                title: "歌詞を選択",
+                image: UIImage(systemName: "text.magnifyingglass")
+            ) { _ in onLyricsSource() })
+        }
 
         let report = UIAction(
             title: "問題を報告",
@@ -4486,6 +4517,7 @@ private struct PlayerMenuCluster: View, Equatable {
     var onAlbum: () -> Void
     var onLyrics: () -> Void
     var onLyricsSettings: () -> Void
+    var onLyricsSource: () -> Void = {}
     var playlists: [UserPlaylist]
     var onAddToPlaylist: (UserPlaylist) -> Void
     var onShare: () -> Void
@@ -4563,6 +4595,7 @@ private struct PlayerMenuCluster: View, Equatable {
                         onCredits: onCredits,
                         onShareLyrics: onShareLyrics,
                         onLyricsSettings: onLyricsSettings,
+                        onLyricsSource: onLyricsSource,
                         onReport: onReport,
                         onRemoveFromLibrary: onRemoveFromLibrary,
                         videoAvailable: videoAvailable,
@@ -4613,6 +4646,11 @@ private struct PlayerMenuCluster: View, Equatable {
                         }
                         Button(action: onLyricsSettings) {
                             Label("この曲の歌詞設定", systemImage: "slider.horizontal.3")
+                        }
+                        if track.isPerformance {
+                            Button(action: onLyricsSource) {
+                                Label("歌詞を選択", systemImage: "text.magnifyingglass")
+                            }
                         }
                     } label: {
                         Color.clear
@@ -4772,12 +4810,19 @@ struct LyricsSourcePickerView: View {
                             .monospacedDigit()
                     }
                     Slider(value: introBinding, in: 0...120, step: 0.5)
+                    // Borderless, so each button in
+                    // the row takes its own tap: in a
+                    // form row the plain style fires
+                    // every button in the row at once.
                     HStack {
                         Button("-1秒") { nudgeIntro(-1) }
+                            .buttonStyle(.borderless)
                         Spacer()
                         Button("+1秒") { nudgeIntro(1) }
+                            .buttonStyle(.borderless)
                         Spacer()
                         Button("+5秒") { nudgeIntro(5) }
+                            .buttonStyle(.borderless)
                     }
                     if prefs.introExtension(for: track.videoId) > 0 {
                         Button("伸ばさない") {

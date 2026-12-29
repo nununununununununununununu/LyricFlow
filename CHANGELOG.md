@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.82
+
+- 「歌詞を選択」の文字付きボタンは、ライブ・テレビの曲の歌詞を初めて開いたときだけ出るようになった。その後は三点リーダーのメニューの中に「歌詞を選択」が入るので、そこから開ける。通常の曲では今までどおり出ない。あわせて、イントロを伸ばす調整の「-1秒」を押しても秒数が増えてしまう問題を直した。-1秒で1秒減り、+1秒・+5秒はその分だけ増える。スライダー、「伸ばさない」、秒数の保存は今までどおり。
+
+- The labelled "Select lyrics" button now shows only the first time the lyrics of a live / television track are opened. From then on, "Select lyrics" lives in the ellipsis menu. Ordinary songs still do not show it. The intro-stretch "-1s" button also no longer adds seconds: -1s takes a second off, and +1s / +5s add only their own amount. The slider, the reset row, and the saved seconds are unchanged.
+
 ## v17.33.81
 
 - キューのパネルが、履歴の位置と初期画面の位置で確実に引っかかるようになった。今までは、勢いのあるフリックだと引っかかり位置を通り過ぎて、そのまま履歴の奥やキューの奥で止まってしまうことがあった。これからは、引っかかり位置を跨ぐスクロールは、まず最初に跨ぐ位置で止まる。そこからもう一度スクロールすれば、履歴をさらに上へ見返す操作も、キューをさらに下へ見る操作も今までどおり自由にできる。少しずれただけの場合は元の位置へ戻る形、吸われたときの触覚、指で押さえている間は吸われない形は今までどおり。
