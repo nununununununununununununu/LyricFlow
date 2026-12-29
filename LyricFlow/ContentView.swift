@@ -204,6 +204,18 @@ struct AlbumRoute: Identifiable, Hashable {
     var id: String { item.id }
 }
 
+/// A routed credits push: the track plus the
+/// creator and lyrics provider the player
+/// already knows, when it is the player asking.
+/// From a search row both are nil and the
+/// screen shows only what its own lookup finds.
+struct CreditsRoute: Identifiable {
+    let id = UUID()
+    let track: Track
+    var composer: String? = nil
+    var provider: String? = nil
+}
+
 /// Routes the player's artist / album taps to a
 /// real page push in the tab that is selected at
 /// the time, instead of a cover inside the player:
@@ -214,6 +226,7 @@ struct AlbumRoute: Identifiable, Hashable {
 final class AppRouter: ObservableObject {
     @Published private(set) var artistByTab: [AppTab: ArtistRef] = [:]
     @Published private(set) var albumByTab: [AppTab: AlbumRoute] = [:]
+    @Published private(set) var creditsByTab: [AppTab: CreditsRoute] = [:]
     var currentTab: AppTab = .home
 
     func openArtist(_ ref: ArtistRef) {
@@ -222,6 +235,12 @@ final class AppRouter: ObservableObject {
 
     func openAlbum(_ item: ReleaseItem) {
         albumByTab[currentTab] = AlbumRoute(item: item)
+    }
+
+    func openCredits(track: Track, composer: String? = nil,
+                     provider: String? = nil) {
+        creditsByTab[currentTab] = CreditsRoute(
+            track: track, composer: composer, provider: provider)
     }
 
     func artistBinding(for tab: AppTab) -> Binding<ArtistRef?> {
@@ -237,6 +256,13 @@ final class AppRouter: ObservableObject {
             set: { self.albumByTab[tab] = $0 }
         )
     }
+
+    func creditsBinding(for tab: AppTab) -> Binding<CreditsRoute?> {
+        Binding(
+            get: { self.creditsByTab[tab] },
+            set: { self.creditsByTab[tab] = $0 }
+        )
+    }
 }
 
 extension View {
@@ -249,6 +275,11 @@ extension View {
             }
             .navigationDestination(item: router.albumBinding(for: tab)) { route in
                 AlbumPageView(item: route.item, showsDoneButton: false)
+            }
+            .navigationDestination(item: router.creditsBinding(for: tab)) { route in
+                TrackCreditsView(track: route.track,
+                                 composer: route.composer,
+                                 provider: route.provider)
             }
     }
 }

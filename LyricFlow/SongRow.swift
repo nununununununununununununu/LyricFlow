@@ -151,7 +151,6 @@ struct SongRow: View {
     @State private var showLyricsSetup = false
     @State private var showArtworkSetup = false
     @State private var showCreatePlaylist = false
-    @State private var showCredits = false
     @EnvironmentObject private var router: AppRouter
 
     var body: some View {
@@ -271,11 +270,6 @@ struct SongRow: View {
                     library.addToPlaylist(resolved, playlistId: playlist.id)
                 }
             }
-        }
-        .sheet(isPresented: $showCredits) {
-            TrackCreditsView(track: track,
-                             composer: nil,
-                             provider: nil)
         }
     }
 
@@ -405,7 +399,7 @@ struct SongRow: View {
                 Label("アーティストへ移動", systemImage: "music.mic")
             }
             Button {
-                showCredits = true
+                router.openCredits(track: track)
             } label: {
                 Label("クレジットを表示", systemImage: "info.circle")
             }

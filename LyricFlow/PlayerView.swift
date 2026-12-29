@@ -323,7 +323,6 @@ struct PlayerView: View {
     @AppStorage("showLyrics") private var showLyrics: Bool = false
     @State private var showLyricsSettings = false
     @State private var showShareSheet = false
-    @State private var showCredits = false
     @State private var shareLyricsRequest = 0
     @State private var showCreatePlaylist = false
     @ObservedObject private var lyricsPrefs = LyricsPrefsStore.shared
@@ -730,13 +729,6 @@ struct PlayerView: View {
         .sheet(isPresented: $showLyricsSettings) {
             if let track = player.currentTrack {
                 TrackLyricsSettingsView(track: track, currentProviderLabel: currentLyricsProviderLabel, lyricsState: lyricsState)
-            }
-        }
-        .sheet(isPresented: $showCredits) {
-            if let track = player.currentTrack {
-                TrackCreditsView(track: track,
-                                 composer: currentLyricsComposer,
-                                 provider: currentLyricsProviderLabel)
             }
         }
         .onAppear {
@@ -1569,6 +1561,19 @@ struct PlayerView: View {
         }
     }
 
+    private func openCredits() {
+        guard let track = player.currentTrack else { return }
+        // The same routed push the artist and
+        // album pages take, carrying the creator
+        // and provider the loaded lyrics already
+        // name; closing the player puts the
+        // pushed page on screen.
+        router.openCredits(track: track,
+                           composer: currentLyricsComposer,
+                           provider: currentLyricsProviderLabel)
+        player.isFullPlayerPresented = false
+    }
+
     /// The favourite button's haptic: two firm "tocks",
     /// each a rigid impact at full intensity.
     private func favoriteTock() {
@@ -1711,7 +1716,7 @@ struct PlayerView: View {
             onCreatePlaylist: { showCreatePlaylist = true },
             onPin: { library.togglePinned(track) },
             onStation: { player.createStation(track, library: library) },
-            onCredits: { showCredits = true },
+            onCredits: { openCredits() },
             onShareLyrics: {
                 showHistory = false
                 showLyrics = true
@@ -4089,47 +4094,50 @@ struct TrackCreditsView: View {
     @State private var showLyrics = false
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(spacing: 20) {
-                    header
-                    playButton
-                    lyricsRow
-                    if loading {
-                        ProgressView()
-                            .padding(.vertical, 24)
-                    } else {
-                        ForEach(sections) { section in
-                            sectionView(section)
-                        }
+        // Pushed onto the tab's stack by the
+        // router, from the search menu and the
+        // player menu alike; the round chevron
+        // is the back control, so the system's
+        // own back button stays hidden and
+        // dismiss pops to the page underneath.
+        ScrollView {
+            VStack(spacing: 20) {
+                header
+                playButton
+                lyricsRow
+                if loading {
+                    ProgressView()
+                        .padding(.vertical, 24)
+                } else {
+                    ForEach(sections) { section in
+                        sectionView(section)
                     }
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, 12)
-                .padding(.bottom, 32)
             }
-            .background(Color(uiColor: .systemGroupedBackground))
-            .navigationTitle(track.title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button {
-                        dismiss()
-                    } label: {
-                        Image(systemName: "chevron.left")
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(.primary)
-                            .frame(width: 36, height: 36)
-                            .background(Circle().fill(
-                                Color(uiColor: .secondarySystemGroupedBackground)))
-                    }
-                    .accessibilityLabel("閉じる")
+            .padding(.horizontal, 16)
+            .padding(.top, 12)
+            .padding(.bottom, 32)
+        }
+        .background(Color(uiColor: .systemGroupedBackground))
+        .navigationTitle(track.title)
+        .navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden(true)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button {
+                    dismiss()
+                } label: {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(.primary)
+                        .frame(width: 36, height: 36)
+                        .background(Circle().fill(
+                            Color(uiColor: .secondarySystemGroupedBackground)))
                 }
+                .accessibilityLabel("戻る")
             }
         }
-        .presentationDetents([.large])
         .environment(\.colorScheme, .light)
-        .preferredColorScheme(.light)
         .task {
             credits = await SongCreditsLookup.lookup(track: track)
             loading = false

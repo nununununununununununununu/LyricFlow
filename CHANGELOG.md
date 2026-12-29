@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.57
+
+- クレジット画面が、シートではなくプッシュ遷移で開くようになった。検索結果のメニューの「クレジットを表示」でも、プレイヤーのメニューからでも、アーティストページやアルバムページと同じく今のタブの画面の上に右から重なって開き、左上の丸い戻るボタンで元の画面に戻れる。プレイヤーから開いたときはプレイヤーが閉じて、クレジット画面がそのタブの上に開く。画面の中身は今までどおりで、ジャケ写、曲名、アーティスト・アルバム・発売日、再生ボタン、「歌詞を表示」の行、クレジットのセクション、取得の仕方も変わっていない。再生と歌詞表示の動作、プレイヤーの配置も今までどおり。
+
+- The credits screen now opens with a push instead of a sheet. From the search-result menu's Show Credits and from the player menu alike, it slides in over the current tab's page the way the artist and album pages do, and the round back button at the top left returns to the page underneath. Opened from the player, the player closes and the credits page stands on that tab. The screen itself is unchanged -- jacket, title, artist, album and release date, the play button, the show-lyrics row, the credit sections, and how the credits are fetched -- and play, show lyrics, and the player layout behave as before.
+
 ## v17.33.56
 
 - 歌詞の文字が2pt小さくなった。既定では30ptから28ptになり、設定の「歌詞の文字サイズ」も28ptと表示されて、選べる範囲は20〜44ptから18〜42ptになった。歌詞の位置は今までどおりで、行の配置・基準位置・余白・行の高さと間隔、改行の位置は変わらない。ハイライト中の行が1.05倍になる形、カスケードの間隔と移動時間も今までどおり。翻訳行、歌詞カード、選択画面、作成クレジットの文字は変わっていない。
