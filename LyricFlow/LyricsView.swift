@@ -5233,17 +5233,18 @@ private struct ActiveSweepLine: View {
             var sung = sungCount(at: warped, sweep: anchors) * factor
             // After the front completes the line, the
             // lift keeps climbing at the line's own
-            // singing speed for up to 1.25 characters'
+            // singing speed for up to 2 characters'
             // worth of time, so the final glyphs --
             // whose slope no longer compresses below
-            // two characters of travel (see drawGlyphs)
+            // two and a half characters of travel
+            // (see drawGlyphs)
             // -- finish rising during the gap before
             // the next line instead of snapping up
             // inside the line's last character (only the last
             // glyph floats up fast). The highlight
             // fraction stays capped at the line's end.
             if adjusted > spanEnd {
-                sung += min((adjusted - spanEnd) * anchors.total / span, 1.25)
+                sung += min((adjusted - spanEnd) * anchors.total / span, 2.0)
             }
             return (sung, min(max(sung / anchors.total, 0), 1))
         }
@@ -5308,7 +5309,7 @@ private struct ActiveSweepLine: View {
     /// One wrapped row of the active line: dim base glyphs
     /// with the bright sung glyphs revealed by a moving
     /// gradient mask (feather ~6.5pt, constant), the sung
-    /// stretch rising 1.3pt behind the front and staying
+    /// stretch rising 1.5pt behind the front and staying
     /// raised for the rest of the line (don't let them return).
     ///
     /// The rise is an offset transform on glyphs placed at
@@ -5337,13 +5338,16 @@ private struct ActiveSweepLine: View {
     /// and ran its own 0.45s ease-out, so glyphs floated
     /// up ahead of the highlight and each one read as
     /// floating on its own. Now a glyph does not move at all until
-    /// the front is a quarter character into it, then
-    /// climbs along a smoothstep spread over the next
-    /// four characters of front travel: neighbours always
-    /// differ by a fraction of the 1.3pt, several glyphs
-    /// are always mid-climb together, and the sung stretch
-    /// reads as one connected raised run with a gentle
-    /// slope at the front, at any singing speed. The
+    /// the front is just over half a character into it,
+    /// then climbs along a smoothstep spread over the
+    /// next five and a half characters of front travel,
+    /// with the middle of the slope raised so the
+    /// glyphs behind the front are pulled along
+    /// together: neighbours differ by only a small
+    /// fraction of the 1.5pt, more glyphs are always
+    /// mid-climb together, and the sung stretch reads
+    /// as one connected raised run trailing the front
+    /// in a broad wave, at any singing speed. The
     /// amount follows the same sung count the mask does,
     /// so lift and highlight can never drift apart.
     private func sweepRow(_ row: RowLayout, placed: [PlacedGlyph],
@@ -5427,15 +5431,16 @@ private struct ActiveSweepLine: View {
             context.opacity = layerOpacity * (item.isBackground ? 0.55 : 1)
             // Continuous lift slope (see sweepRow):
             // u runs 0 -> 1 as the front travels from
-            // a quarter character into this glyph to
-            // four characters past that, smoothstepped
-            // so the climb enters and leaves with zero
-            // slope and neighbours never step apart.
+            // just over half a character into this
+            // glyph to five and a half characters past
+            // that, smoothstepped so the climb enters
+            // and leaves with zero slope and neighbours
+            // never step apart.
             // Every glyph anchors to its own countable
             // index, so each character climbs on its
             // own, Latin and non-Latin alike.
             let glyphIndex = item.liftIndex ?? item.glyph.countableIndex
-            let liftAmount = 1.3
+            let liftAmount = 1.5
             let lift: CGFloat = glyphIndex.map { index in
                 // Already behind the front when the
                 // line became visible: fully raised,
@@ -5443,38 +5448,39 @@ private struct ActiveSweepLine: View {
                 if Double(index) < liftedThrough {
                     return CGFloat(-liftAmount)
                 }
-                // Near the line's end the four-character
-                // runway no longer exists: the front stops
-                // at the last character, so a fixed four
+                // Near the line's end the five-and-a-half
+                // character runway no longer exists: the
+                // front stops at the last character, so a
+                // fixed runway
                 // left the final glyphs only partway up
                 // when the line scrolled away. The slope therefore
                 // compresses over the last few glyphs --
-                // but no further than two characters of
-                // travel. Compressing to exactly the
-                // travel remaining left the last glyph
-                // climbing inside 0.75 characters, over
-                // five times the others' speed (only the
-                // last glyph floats up fast). At the
-                // two-character floor the last two glyphs
+                // but no further than two and a half
+                // characters of travel. Compressing to
+                // exactly the travel remaining left the
+                // last glyph climbing inside half a
+                // character, many times the others'
+                // speed. At the two-and-a-half-character
+                // floor the last glyphs
                 // climb at the same speed as each other,
                 // and the sung count keeps advancing
                 // past the line's end at singing speed
                 // (see sweepProgress) so they still reach
-                // the full 1.3pt before the line scrolls
+                // the full 1.5pt before the line scrolls
                 // away, while the start of each climb
                 // still waits for the front to enter the
                 // glyph.
-                let travel = min(4.0, max(total - Double(index) - 0.25, 2.0))
-                let u = min(max((sung - Double(index) - 0.25) / travel, 0), 1)
+                let travel = min(5.5, max(total - Double(index) - 0.55, 2.5))
+                let u = min(max((sung - Double(index) - 0.55) / travel, 0), 1)
                 let slope = u * u * (3 - 2 * u)
-                // Latin glyphs are narrower, so the same
-                // four-character slope reads as each letter
-                // rising on its own. Raising the middle of
-                // the slope for Latin glyphs pulls the
-                // neighbouring letters up with the front;
-                // the start, the end and the full amount
+                // Raising the middle of the slope pulls
+                // the glyphs behind the front along
+                // together instead of each climbing on
+                // its own; Latin glyphs are narrower, so
+                // their middle is raised a little more.
+                // The start, the end and the full amount
                 // stay where they were.
-                let fraction = item.isLatin ? pow(slope, 0.55) : slope
+                let fraction = pow(slope, item.isLatin ? 0.45 : 0.6)
                 return CGFloat(-liftAmount * fraction)
             } ?? 0
             let rect = CGRect(x: item.glyph.x - 3,
@@ -5490,8 +5496,9 @@ private struct ActiveSweepLine: View {
     /// Both layers carry the same lift, so no dim ghost
     /// sits under a raised bright glyph. The lift is the
     /// continuous slope described on sweepRow: zero until
-    /// the front is a quarter character into the glyph,
-    /// full 1.3pt four characters of front travel later,
+    /// the front is just over half a character into the
+    /// glyph, full 1.5pt five and a half characters of
+    /// front travel later,
     /// raised for the rest of the line; whitespace never
     /// lifts. Lines without syllable timing pass
     /// sung = -10, so nothing lifts, exactly as before.

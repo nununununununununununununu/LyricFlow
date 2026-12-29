@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.49
+
+- 歌詞の文字の浮き方が、周りの字につられる形になった。今までは、ハイライトが字に少し入ったところから浮き始め、4字分ほどで上がり切っていたので、字ごとに浮いている感じが残っていた。これからは浮き始めるのが少し遅れて、上がり切るまで5字半ほどの距離をかけて、ハイライトの後ろの字が波のように一緒についてくる。浮く高さは1.3ptから1.5ptに少しだけ増えた。ハイライトより先の字は今までどおり浮かず、ハイライトの移り方、カスケード、間奏ドット、行の大きさ・明るさ・ぼかしは今までどおり。
+
+- The lyric glyphs' float now pulls neighbouring glyphs along with it. A glyph used to start rising just after the highlight entered it and finish within about four characters of front travel, so each character still read as floating on its own. The rise now starts a little later and takes about five and a half characters to complete, so the glyphs behind the highlight trail it together in one broad wave. The lift height grew slightly, from 1.3pt to 1.5pt. Glyphs ahead of the highlight still do not float, and the highlight transfer, the cascade, the interlude dots, and each line's size, brightness and blur are unchanged.
+
 ## v17.33.48
 
 - 背景の鼓動の強さを上げたときに、はっきり強くなるようになった。今までは、鼓動のもとになる音の大きさがキックの立ち上がりだけを測る形で、普段の値は中ほどまでしか上がらないのに、その値をさらに弱める曲線を通していたので、強さを10%にしても背景の拡大は数%ほどで、ぼやけた色の塊の上ではほとんど見えなかった。キックのピークも、読み取る間隔の間に落ちてしまっていた。これからはピークを少し保持して読み取れるようにし、既定の4%までは今までどおりの見え方のまま、4%を超えた分は拡大の深さと曲線の両方が開いて、10%では通常のキックで背景が1割ほど膨らむ。0%では今までどおり止まる。鼓動は歌詞モードだけという範囲、通常画面の背景、歌詞カードの背景は今までどおり。
