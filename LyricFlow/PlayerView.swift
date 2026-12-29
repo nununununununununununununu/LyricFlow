@@ -4143,7 +4143,7 @@ struct TrackCreditsView: View {
                         }
                     } header: {
                         Text(section.title)
-                            .font(.system(size: 20, weight: .bold))
+                            .font(.system(size: 16, weight: .bold))
                             .foregroundStyle(.secondary)
                             .textCase(nil)
                     }
@@ -4151,7 +4151,7 @@ struct TrackCreditsView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .listSectionSpacing(24)
+        .listSectionSpacing(16)
         .scrollContentBackground(.hidden)
         .background(Color(uiColor: .systemGroupedBackground))
         .navigationTitle(track.title)
@@ -4184,7 +4184,7 @@ struct TrackCreditsView: View {
     }
 
     private var header: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 10) {
             TrackArtworkImage(track: track) {
                 ZStack {
                     Color(uiColor: .tertiarySystemGroupedBackground)
@@ -4193,16 +4193,16 @@ struct TrackCreditsView: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            .frame(width: 240, height: 240)
+            .frame(width: 190, height: 190)
             .clipShape(RoundedRectangle(cornerRadius: 12))
             .shadow(color: .black.opacity(0.18), radius: 14, y: 6)
             VStack(spacing: 4) {
                 Text(track.title)
-                    .font(.system(size: 24, weight: .bold))
+                    .font(.system(size: 20, weight: .bold))
                     .multilineTextAlignment(.center)
                 if !subtitle.isEmpty {
                     Text(subtitle)
-                        .font(.system(size: 15))
+                        .font(.system(size: 13))
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                 }
@@ -4242,10 +4242,10 @@ struct TrackCreditsView: View {
                       ? "pause.fill" : "play.fill")
                 Text(isCurrentTrack && player.isPlaying
                      ? "一時停止" : "再生")
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(.system(size: 15, weight: .semibold))
             }
             .foregroundStyle(.red)
-            .frame(width: 220, height: 52)
+            .frame(width: 180, height: 44)
             .background(Capsule().fill(
                 Color(uiColor: .secondarySystemGroupedBackground)))
         }
@@ -4258,13 +4258,13 @@ struct TrackCreditsView: View {
         } label: {
             HStack(spacing: 14) {
                 Image(systemName: "quote.bubble")
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(.red)
-                    .frame(width: 40, height: 40)
+                    .frame(width: 34, height: 34)
                     .overlay(RoundedRectangle(cornerRadius: 10)
                         .stroke(Color(uiColor: .separator), lineWidth: 1))
                 Text("歌詞を表示")
-                    .font(.system(size: 17))
+                    .font(.system(size: 15))
                     .foregroundStyle(.primary)
                 Spacer()
                 Image(systemName: "chevron.right")
@@ -4324,10 +4324,10 @@ struct TrackCreditsView: View {
             avatar(name: entry.name)
             VStack(alignment: .leading, spacing: 2) {
                 Text(entry.name)
-                    .font(.system(size: 17))
+                    .font(.system(size: 15))
                     .foregroundStyle(.primary)
                 Text(entry.roles.joined(separator: "、"))
-                    .font(.system(size: 15))
+                    .font(.system(size: 13))
                     .foregroundStyle(.secondary)
             }
             .alignmentGuide(.listRowSeparatorLeading) {
@@ -4340,9 +4340,9 @@ struct TrackCreditsView: View {
 
     private func avatar(name: String) -> some View {
         Text(initials(name))
-            .font(.system(size: 15, weight: .semibold))
+            .font(.system(size: 13, weight: .semibold))
             .foregroundStyle(.white)
-            .frame(width: 44, height: 44)
+            .frame(width: 38, height: 38)
             .background(Circle().fill(Color(uiColor: .systemGray2)))
     }
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.68
+
+- クレジット画面全体が一回り小さくなった。ジャケット、曲名とサブタイトル、再生ボタン、「歌詞を表示」の行、セクション見出し、クレジットの各行とアバター、セクション同士の間隔まで、画面の要素がそろって縮んだ。表示される内容やボタンの動作は今までどおり。
+
+- The whole credits screen is a size smaller: the jacket, the title and subtitle, the play button, the lyrics row, the section headings, each credit row and avatar, and the spacing between sections all shrink together. What is shown and what the buttons do are unchanged.
+
 ## v17.33.67
 
 - バックグラウンドボーカルのカッコ書きが、メインの歌詞の中に細字で薄く混ざる形から、翻訳歌詞と同じ位置に置かれる形になった。カッコは外れ、メインの行の下に翻訳歌詞と同じ大きさ・太さ・濃さで表示される。翻訳も表示されている行では、バックグラウンドボーカルがその上に並ぶ。行全体がバックグラウンドボーカルの場合もカッコは外れる。メインの歌詞のハイライトやタイミングは今までどおり。
