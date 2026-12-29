@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.44
+
+- 歌詞の冒頭に「曲名 - アーティスト名の読み）」のようなヘッダー行が混ざるタイプも除外されるようになった。今までは、アーティスト側が読みだけ（名前の先頭の記号が残って閉じ括弧が付いた形など）だとアーティスト名との照合に当たらず、曲名と読みが歌詞の最初の行として表示されていた。これからは、区切りの片側が曲名そのもの（読みの括弧付きも含む）で、もう片側が短い読みらしい形（カタカナの読み、記号始まり、閉じ括弧終わり）の行は、冒頭のヘッダーとして取り除かれる。曲名の後に歌詞のフレーズが続く行や、文になっている行は今までどおり残る。取得済みの歌詞にも表示のたびに同じ除外が効く。手打ち歌詞と編集済み歌詞は今までどおり。
+
+- A header line baked into the first lyric line as "title - artist reading)" is now removed too. When the artist side arrived as its reading alone — the name's leading symbol kept, a closing bracket left over — it matched no artist spelling, so the title and reading showed as the first lyric line. A leading line with the exact title (a bracketed reading included) on one side of a delimiter and a short reading-shaped remainder (a katakana reading, a symbol start, or a closing-bracket end) on the other is now dropped as a header. A line where a sung phrase follows the title, or a line that reads as a sentence, stays as before. Already-fetched lyrics get the same removal on display. Hand-timed and edited lyrics are unchanged.
+
 ## v17.33.43
 
 - 通常画面の背景が、歌詞モードの背景の色を少なくして少し濁らせた形になった。今までは通常画面は自動で、色が多くコントラストの強いジャケットでは淡いグラデーション、それ以外では歌詞モードと同じハイブリッド背景だった。これからは、どのジャケットでも歌詞モードと同じ模様と色の出所で、7つの色の塊が3色を順に使い回し、彩度を抑えて少し暗くした背景になる。ANTENNAのジャケットは、歌詞モード側の例外（今の色のまま明るさ+12%）はそのままに、通常画面ではその色を3色に減らして濁らせた形になる。歌詞モードの背景、歌詞カードの背景、アルバムページの背景、背景の鼓動（歌詞モードだけ）は今までどおり。通常画面の明るさと彩度の設定も今までどおり効く。

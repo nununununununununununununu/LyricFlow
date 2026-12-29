@@ -568,6 +568,58 @@ final class LyricsClient {
             }
             return false
         }
+        // The artist side can also arrive as its reading
+        // alone, with the name's leading symbol kept and
+        // a closing bracket left over ("Title - =reading)"),
+        // which no artist spelling matches. The exact
+        // title on one side of a delimiter, with only a
+        // short single-token remainder and no sentence
+        // punctuation on the other, is still a header:
+        // a sung first line does not open with the exact
+        // title set off by a dash.
+        func isTitleDelimitedHeader(_ trimmed: String) -> Bool {
+            guard title.count >= 2 else { return false }
+            func isExactTitleSide(_ side: String) -> Bool {
+                let n = normalizedForMatch(side)
+                if n == title { return true }
+                // "Title (reading)" on the title side.
+                return n.hasPrefix(title)
+                    && (side.contains("(") || side.contains("（")
+                        || side.contains("[") || side.contains("【"))
+            }
+            func isShortRemainder(_ side: String) -> Bool {
+                let t = side.trimmingCharacters(in: .whitespaces)
+                let n = normalizedForMatch(t)
+                guard n.count >= 2, n.count <= 40 else { return false }
+                guard !t.contains(" ") && !t.contains("　") else { return false }
+                guard !t.contains("。") && !t.contains("！")
+                    && !t.contains("？") && !t.contains("!")
+                    && !t.contains("?") else { return false }
+                // Reading-shaped only: a katakana reading,
+                // a kept leading symbol from the artist's
+                // name, or a leftover closing bracket. A
+                // sung phrase after the title stays.
+                if t.hasSuffix(")") || t.hasSuffix("）")
+                    || t.hasSuffix("]") || t.hasSuffix("】") {
+                    return true
+                }
+                if let first = t.unicodeScalars.first,
+                   !CharacterSet.alphanumerics.contains(first) {
+                    return true
+                }
+                return n.unicodeScalars.allSatisfy {
+                    (0x30A0...0x30FF).contains($0.value)
+                }
+            }
+            for index in trimmed.indices
+            where "-–—－‐−/／".contains(trimmed[index]) {
+                let before = String(trimmed[..<index])
+                let after = String(trimmed[trimmed.index(after: index)...])
+                if isExactTitleSide(before), isShortRemainder(after) { return true }
+                if isExactTitleSide(after), isShortRemainder(before) { return true }
+            }
+            return false
+        }
         func isHeader(_ text: String) -> Bool {
             let trimmed = text.trimmingCharacters(in: .whitespaces)
             if trimmed.hasPrefix("作詞") || trimmed.hasPrefix("作曲") || trimmed.hasPrefix("編曲")
@@ -583,6 +635,7 @@ final class LyricsClient {
             let n = normalizedForMatch(text)
             if !composer.isEmpty, n == composer { return true }
             if isArtistDelimitedHeader(trimmed) { return true }
+            if isTitleDelimitedHeader(trimmed) { return true }
             guard title.count >= 2, !artistCandidates.isEmpty else { return false }
             guard n.contains(title) else { return false }
             if artistCandidates.contains(where: { n.contains($0) }) { return true }
