@@ -3177,6 +3177,25 @@ struct SyncedLyricsScroller: View, Equatable {
     /// toggling or loading never shifts the focus; a
     /// hand-written translation reserves as many rows
     /// as its text needs at the translation size.
+    /// The reserved height of the background-vocal
+    /// sub-line under a main line, measured with
+    /// the translation font it is drawn in, so the
+    /// row layout and the scroll advance agree.
+    private func backgroundRowHeight(for line: LyricLine, contentWidth: CGFloat, context: FlowContext) -> CGFloat {
+        guard let span = line.backgroundSpanText else { return 0 }
+        let font = context.translationFont
+        let singleRow = context.translationSingleRow
+        guard contentWidth > 0 else { return singleRow }
+        let measured = (span as NSString).boundingRect(
+            with: CGSize(width: contentWidth,
+                         height: .greatestFiniteMagnitude),
+            options: [.usesLineFragmentOrigin],
+            attributes: [.font: font],
+            context: nil).height
+        let rows = min(max(1, Int(ceil(measured / font.lineHeight))), 6)
+        return singleRow + CGFloat(rows - 1) * font.lineHeight
+    }
+
     private func translationRowHeight(for line: LyricLine, contentWidth: CGFloat, context: FlowContext, manualState: ManualTranslationState) -> CGFloat {
         guard showTranslation else { return 0 }
         // A blank-marked line takes no translation
@@ -3248,10 +3267,13 @@ struct SyncedLyricsScroller: View, Equatable {
     private func advance(of item: FlowItem, contentWidth: CGFloat, context: FlowContext) -> CGFloat {
         if let lineIndex = item.lineIndex, lines.indices.contains(lineIndex) {
             let line = lines[lineIndex]
-            let rows = wrappedRows(text: line.text, syllables: line.syllables, maxWidth: contentWidth, fontSize: fontSize, weightName: fontWeightName, aiBreaks: line.aiBreaks, maxCharacters: rowCharacterCap(for: line)).count
+            let rows = wrappedRows(text: line.mainDisplayText, syllables: line.mainDisplaySyllables, maxWidth: contentWidth, fontSize: fontSize, weightName: fontWeightName, aiBreaks: line.mainDisplayAiBreaks, maxCharacters: rowCharacterCap(for: line)).count
             let attached = context.attachedHost(at: lineIndex) != nil
+            let backgroundHeight = attached ? 0
+                : backgroundRowHeight(for: line, contentWidth: contentWidth, context: context)
             let reserved = attached ? 0
                 : translationRowHeight(for: line, contentWidth: contentWidth, context: context, manualState: manualTranslationState(for: line, context: context))
+                    + backgroundHeight + (backgroundHeight > 0 ? 2 : 0)
             // The drawn row is exactly: the wrapped
             // lyric rows, the 2pt VStack gap, the
             // translation frame at its reserved
@@ -3322,9 +3344,9 @@ struct SyncedLyricsScroller: View, Equatable {
     /// for the player to wake its controls with.
     private func isLyricTextTap(_ location: CGPoint, line: LyricLine,
                                 contentWidth: CGFloat, context: FlowContext) -> Bool {
-        let rows = wrappedRows(text: line.text, syllables: line.syllables,
+        let rows = wrappedRows(text: line.mainDisplayText, syllables: line.mainDisplaySyllables,
                                maxWidth: contentWidth, fontSize: fontSize,
-                               weightName: fontWeightName, aiBreaks: line.aiBreaks,
+                               weightName: fontWeightName, aiBreaks: line.mainDisplayAiBreaks,
                                maxCharacters: rowCharacterCap(for: line))
         let rowHeight = context.slotHeight - spacing
         guard rowHeight > 0, location.y >= -6,
@@ -4405,8 +4427,12 @@ struct SyncedLyricsScroller: View, Equatable {
         // highlight start during the scroll than late
         let preMount = adjustedNow >= line.time - 0.5 && adjustedNow < lineEnd(at: line.index) + 1.0
         let showSweep = isCurrent || line.index == previousIndex || preMount
-        let rows = wrappedRows(text: line.text, syllables: line.syllables, maxWidth: contentWidth, fontSize: fontSize, weightName: weightName, aiBreaks: line.aiBreaks, maxCharacters: rowCharacterCap(for: line))
-        let rowBgRanges = rowBackgroundRanges(line: line, rows: rows)
+        let rows = wrappedRows(text: line.mainDisplayText, syllables: line.mainDisplaySyllables, maxWidth: contentWidth, fontSize: fontSize, weightName: weightName, aiBreaks: line.mainDisplayAiBreaks, maxCharacters: rowCharacterCap(for: line))
+        var displayLine = line
+        displayLine.text = line.mainDisplayText
+        displayLine.syllables = line.mainDisplaySyllables
+        displayLine.aiBreaks = line.mainDisplayAiBreaks
+        displayLine.backgroundRanges = []
         let base = ZStack(alignment: Alignment(horizontal: alignment, vertical: .top)) {
             // Inactive lines render through the SAME
             // phrase-aware rows as the active line, so
@@ -4417,8 +4443,7 @@ struct SyncedLyricsScroller: View, Equatable {
             // TextKit rows).
             VStack(alignment: alignment, spacing: 0) {
                 ForEach(Array(rows.enumerated()), id: \.offset) { rowIndex, row in
-                    weightedLyricText(row, size: CGFloat(fontSize), baseWeightName: weightName,
-                                      backgroundRanges: rowBgRanges[rowIndex])
+                    weightedLyricText(row, size: CGFloat(fontSize), baseWeightName: weightName)
                         .foregroundStyle(Color.white)
                         // Same one-row treatment as the
                         // sweep layer: without it SwiftUI
@@ -4433,7 +4458,7 @@ struct SyncedLyricsScroller: View, Equatable {
             }
             .opacity(isCurrent ? 0 : 1)
             if showSweep {
-                ActiveSweepLine(player: player, line: line, end: lineEnd(at: line.index), contentWidth: contentWidth, fontSize: fontSize, fontWeightName: weightName, timingOffset: timingOffset, alignment: alignment, isCurrent: isCurrent, fadeDuration: animationsPaused ? 0 : (cascadeActive ? 0.15 : 0.45), maxCharacters: rowCharacterCap(for: line))
+                ActiveSweepLine(player: player, line: displayLine, end: lineEnd(at: line.index), contentWidth: contentWidth, fontSize: fontSize, fontWeightName: weightName, timingOffset: timingOffset, alignment: alignment, isCurrent: isCurrent, fadeDuration: animationsPaused ? 0 : (cascadeActive ? 0.15 : 0.45), maxCharacters: rowCharacterCap(for: line))
                     .opacity(isCurrent ? 1 : 0)
                     // The sweep crossfades with the
                     // focus: it comes in almost at
@@ -4477,6 +4502,20 @@ struct SyncedLyricsScroller: View, Equatable {
             : (manualState.text ?? translationStore.map[line.index])
         return AnyView(VStack(alignment: alignment, spacing: 2) {
             base
+            if attachedHost == nil, let span = line.backgroundSpanText {
+                Text(span)
+                    .multilineTextAlignment(alignment == .trailing ? .trailing : .leading)
+                    .font(.system(size: CGFloat(fontSize) * CGFloat(translationScale), weight: .medium))
+                    .foregroundStyle(Color.white.opacity(translationOpacity))
+                    .opacity(baseOpacity)
+                    .blur(radius: blurRadius)
+                    .animation(followAnimation, value: followPos)
+                    .animation(followAnimation, value: isCurrent)
+                    .frame(maxWidth: .infinity,
+                           alignment: alignment == .trailing ? .trailing : .leading)
+                    .frame(height: backgroundRowHeight(for: line, contentWidth: contentWidth, context: context),
+                           alignment: Alignment(horizontal: alignment, vertical: .top))
+            }
             Text(translated ?? " ")
                 .multilineTextAlignment(alignment == .trailing ? .trailing : .leading)
                 .font(.system(size: CGFloat(fontSize) * CGFloat(translationScale), weight: .medium))
@@ -5856,8 +5895,10 @@ struct InterludeDotsView: View {
     /// regular pulse uses to settle (peak to rest,
     /// never below rest), fading out over that same
     /// stretch instead of shrinking away to nothing.
-    /// The finale peak (1.35) sits a little above
-    /// the regular pulse peak (1.20).
+    /// The finale peak matches the regular pulse
+    /// peak (1.20): the timing of the swell, hold
+    /// and contraction is the finale's own, but it
+    /// never swells past an ordinary contraction.
     /// The split at full length: 0.45s swelling,
     /// then 0.18s held at the peak, then 0.405s of
     /// contraction and fade. The hold is its own
@@ -5876,10 +5917,10 @@ struct InterludeDotsView: View {
             let holdDur = finaleWindow * (0.18 / 1.035)
             if local < swellDur {
                 let wave = 0.5 - 0.5 * cos(local / swellDur * Double.pi)
-                return CGFloat(1.0 + 0.35 * wave)
+                return CGFloat(1.0 + 0.20 * wave)
             }
             if local < swellDur + holdDur {
-                return 1.35
+                return 1.20
             }
             let p = min(max((local - swellDur - holdDur) / (finaleWindow - swellDur - holdDur), 0), 1)
             // The regular pulse's contraction shape,
@@ -5889,7 +5930,7 @@ struct InterludeDotsView: View {
             // dots settle at their resting size
             // rather than shrinking past it. The
             // vanishing itself is the fade below.
-            return CGFloat(1.0 + 0.35 * (0.5 + 0.5 * cos(p * Double.pi)))
+            return CGFloat(1.0 + 0.20 * (0.5 + 0.5 * cos(p * Double.pi)))
         }
         return pulseScale(at: now)
     }

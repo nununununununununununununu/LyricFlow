@@ -327,6 +327,162 @@ struct LyricLine: Identifiable {
     var id: Int { index }
 }
 
+extension LyricLine {
+    /// Character ranges removed from the main
+    /// display text: the background-vocal spans,
+    /// widened to take in a pair of parentheses
+    /// wrapped around a span, or the parentheses
+    /// wrapping a whole background line.
+    private var displayRemovedRanges: [Range<Int>] {
+        let chars = Array(text)
+        if isBackground {
+            let trimmed = text.trimmingCharacters(in: .whitespaces)
+            if trimmed.count >= 2,
+               let first = trimmed.first, let last = trimmed.last,
+               (first == "(" && last == ")") || (first == "（" && last == "）"),
+               let start = chars.firstIndex(where: { !$0.isWhitespace }),
+               let end = chars.lastIndex(where: { !$0.isWhitespace }) {
+                return [start..<(start + 1), end..<(end + 1)]
+            }
+            return []
+        }
+        return backgroundRanges.compactMap { range in
+            var lo = max(range.lowerBound, 0)
+            var hi = min(range.upperBound, chars.count)
+            guard lo < hi else { return nil }
+            if lo > 0, chars[lo - 1] == "(" || chars[lo - 1] == "（" {
+                lo -= 1
+            }
+            if hi < chars.count, chars[hi] == ")" || chars[hi] == "）" {
+                hi += 1
+            }
+            return lo..<hi
+        }
+    }
+
+    private var displayKeptOffsets: [Int] {
+        let removed = displayRemovedRanges
+        return Array(text.indices.map { text.distance(from: text.startIndex, to: $0) })
+            .filter { offset in !removed.contains { $0.contains(offset) } }
+    }
+
+    /// The background-vocal span riding on this
+    /// line, without its parentheses, for the
+    /// sub-line under the main text. Nil when the
+    /// line has no such span.
+    var backgroundSpanText: String? {
+        guard !isBackground, !backgroundRanges.isEmpty else { return nil }
+        let chars = Array(text)
+        let pieces = backgroundRanges.compactMap { range -> String? in
+            let lo = max(range.lowerBound, 0)
+            let hi = min(range.upperBound, chars.count)
+            guard lo < hi else { return nil }
+            var piece = String(chars[lo..<hi])
+                .trimmingCharacters(in: .whitespaces)
+            if piece.count >= 2,
+               let first = piece.first, let last = piece.last,
+               (first == "(" && last == ")") || (first == "（" && last == "）") {
+                piece = String(piece.dropFirst().dropLast())
+                    .trimmingCharacters(in: .whitespaces)
+            }
+            return piece.isEmpty ? nil : piece
+        }
+        return pieces.isEmpty ? nil : pieces.joined(separator: " ")
+    }
+
+    /// The main text with the background-vocal
+    /// span (and its parentheses) taken out, so
+    /// the span can sit on its own sub-line.
+    var mainDisplayText: String {
+        let chars = Array(text)
+        var result = ""
+        var lastWasSpace = true
+        for offset in displayKeptOffsets {
+            let ch = chars[offset]
+            if ch.isWhitespace {
+                if !lastWasSpace { result.append(" ") }
+                lastWasSpace = true
+            } else {
+                result.append(ch)
+                lastWasSpace = false
+            }
+        }
+        return result.trimmingCharacters(in: .whitespaces)
+    }
+
+    /// Syllable timing for the main display text:
+    /// the syllables outside the removed ranges,
+    /// regrouped so they join to exactly the main
+    /// text. Nil when the syllables do not join
+    /// to the stored text in the first place.
+    var mainDisplaySyllables: [LyricSyllable]? {
+        guard let syllables else { return nil }
+        if displayRemovedRanges.isEmpty { return syllables }
+        guard syllables.map({ $0.text }).joined() == text else { return nil }
+        let kept = Set(displayKeptOffsets)
+        var tagged: [(ch: Character, syllable: Int)] = []
+        var offset = 0
+        for (index, syllable) in syllables.enumerated() {
+            for ch in syllable.text {
+                if kept.contains(offset) {
+                    tagged.append((ch, index))
+                }
+                offset += 1
+            }
+        }
+        var collapsed: [(ch: Character, syllable: Int)] = []
+        for item in tagged {
+            if item.ch.isWhitespace {
+                if let last = collapsed.last, !last.ch.isWhitespace {
+                    collapsed.append((" ", item.syllable))
+                }
+            } else {
+                collapsed.append(item)
+            }
+        }
+        while let last = collapsed.last, last.ch.isWhitespace {
+            collapsed.removeLast()
+        }
+        var result: [LyricSyllable] = []
+        for item in collapsed {
+            if var last = result.last,
+               last.time == syllables[item.syllable].time,
+               last.duration == syllables[item.syllable].duration {
+                last.text.append(item.ch)
+                result[result.count - 1] = last
+            } else {
+                var piece = syllables[item.syllable]
+                piece.text = String(item.ch)
+                result.append(piece)
+            }
+        }
+        return result.isEmpty ? nil : result
+    }
+
+    /// Wrap positions remapped onto the main
+    /// display text.
+    var mainDisplayAiBreaks: [Int] {
+        if displayRemovedRanges.isEmpty { return aiBreaks }
+        let kept = displayKeptOffsets
+        var mapping: [Int: Int] = [:]
+        var newOffset = 0
+        var lastWasSpace = true
+        let chars = Array(text)
+        for offset in kept {
+            mapping[offset] = newOffset
+            if chars[offset].isWhitespace {
+                if !lastWasSpace { newOffset += 1 }
+                lastWasSpace = true
+            } else {
+                newOffset += 1
+                lastWasSpace = false
+            }
+        }
+        return aiBreaks.compactMap { mapping[$0] }
+            .filter { $0 > 0 && $0 < mainDisplayText.count }
+    }
+}
+
 /// Which side of the lyrics screen a part line
 /// sits on. There is no centre any more: every line
 /// of a song with part data is left or right.

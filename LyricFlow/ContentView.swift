@@ -1492,19 +1492,30 @@ private struct MacSyncedLyrics: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     ForEach(Array(lines.enumerated()), id: \.offset) { i, line in
-                        Text(line.text.isEmpty ? "…" : line.text)
-                            .font(.system(size: line.isBackground ? 18 : 22, weight: .bold))
-                            .multilineTextAlignment(partAlignment(at: i, sides: sides) == .trailing ? .trailing : .leading)
-                            .foregroundStyle(i == currentIndex
-                                             || overlapping.contains(i)
-                                             ? Color.primary
-                                             : Color.primary.opacity(0.32))
-                            .opacity(line.isBackground ? 0.72 : 1)
-                            .frame(maxWidth: .infinity,
-                                   alignment: partAlignment(at: i, sides: sides) == .trailing ? .trailing : .leading)
-                            .contentShape(Rectangle())
-                            .onTapGesture { player.seek(to: line.time) }
-                            .id(i)
+                        VStack(alignment: partAlignment(at: i, sides: sides), spacing: 2) {
+                            Text(line.mainDisplayText.isEmpty ? "…" : line.mainDisplayText)
+                                .font(.system(size: line.isBackground ? 18 : 22, weight: .bold))
+                                .multilineTextAlignment(partAlignment(at: i, sides: sides) == .trailing ? .trailing : .leading)
+                                .foregroundStyle(i == currentIndex
+                                                 || overlapping.contains(i)
+                                                 ? Color.primary
+                                                 : Color.primary.opacity(0.32))
+                                .opacity(line.isBackground ? 0.72 : 1)
+                            if let span = line.backgroundSpanText {
+                                Text(span)
+                                    .font(.system(size: 22 * 0.55, weight: .medium))
+                                    .multilineTextAlignment(partAlignment(at: i, sides: sides) == .trailing ? .trailing : .leading)
+                                    .foregroundStyle(i == currentIndex
+                                                     || overlapping.contains(i)
+                                                     ? Color.primary.opacity(0.75)
+                                                     : Color.primary.opacity(0.32))
+                            }
+                        }
+                        .frame(maxWidth: .infinity,
+                               alignment: partAlignment(at: i, sides: sides) == .trailing ? .trailing : .leading)
+                        .contentShape(Rectangle())
+                        .onTapGesture { player.seek(to: line.time) }
+                        .id(i)
                     }
                 }
                 .padding(.horizontal, 24)

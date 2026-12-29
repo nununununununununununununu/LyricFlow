@@ -1,5 +1,13 @@
 # Changelog
 
+## v17.33.67
+
+- バックグラウンドボーカルのカッコ書きが、メインの歌詞の中に細字で薄く混ざる形から、翻訳歌詞と同じ位置に置かれる形になった。カッコは外れ、メインの行の下に翻訳歌詞と同じ大きさ・太さ・濃さで表示される。翻訳も表示されている行では、バックグラウンドボーカルがその上に並ぶ。行全体がバックグラウンドボーカルの場合もカッコは外れる。メインの歌詞のハイライトやタイミングは今までどおり。
+- 間奏3点ドットの最後の収縮の膨らみが、普通の収縮と同じ大きさで止まるようになった。今までは最後だけ通常より大きく膨らんでいた。膨らむ時間、頂点で止まる時間、収縮して消える時間は今までどおりで、ドットの間隔や消え切る時刻も変わっていない。
+
+- A parenthesised background vocal no longer sits inside the main lyric line in thin, faint type. The parentheses come off and it now sits under the main line in the translation row's position, at the translation's size, weight and opacity; on a line that also shows a translation, the background vocal sits above it. A whole background-vocal line loses its parentheses too. The main line's highlight and timing are unchanged.
+- The interlude dots' final contraction now stops swelling at the same size as an ordinary contraction, instead of swelling larger than the rest. The swell, hold and contraction timings are unchanged, as are the dot spacing and the moment they finish vanishing.
+
 ## v17.33.66
 
 - 検索画面でスクロールすると、検索バーが上端に浮き上がって留まるようになった。最初は今までどおりタイトルの下に灰色のバーがあり、スクロールに合わせて一緒に上がっていき、上端に近づくにつれて背景がLiquid Glassに変わって、そのまま上端に浮いた状態でジャンルのカードが下を流れていく。上に戻すと灰色のバーに戻って元の位置に収まる。検索中は今までどおりバーが最上部にあり、結果をスクロールしたときだけ同じくガラスになる。バーの大きさ、文字、検索の動作は今までどおり。
