@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.64
+
+- 歌詞の文字が1pt大きくなった。既定は28ptから29ptになり、設定の範囲も19〜43ptになった。行の配置、基準位置、余白、改行は今までどおりで、歌詞カード、選択画面、翻訳行、クレジット表示の文字は変わっていない。
+
+- The lyric text is 1pt larger. The default goes from 28pt to 29pt and the setting's range becomes 19 to 43pt. Line placement, anchor positions, margins and wrapping are unchanged, as is the text on lyric cards, in the selection sheet, in translation rows and in credits.
+
 ## v17.33.63
 
 - 履歴パネルの再生ピル（シャッフル、リピート、AutoPlay、静止画・動画切り替え）の作りが、ビルドを通る形になった。ピルを作る関数が、作ったビューを返す形に直り、公開ビルドが止まっていたコンパイルエラーが解消した。ピルの見た目と動作は今までどおりで、静止画のときは写真のアイコン、動画のときは再生マークで白く光り、動画が選べない曲では薄く出て押せない。
