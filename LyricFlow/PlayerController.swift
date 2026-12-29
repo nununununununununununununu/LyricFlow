@@ -390,6 +390,10 @@ final class PlayerController: ObservableObject {
         let localURL: URL
         let loudnessDb: Double?
         let lengthSeconds: Double
+        /// Whether the prefetched source was confirmed
+        /// album audio while prefetching, so the
+        /// switch itself needs no network check.
+        let confirmedAlbumAudio: Bool
     }
     private var prefetchedTracks: [String: PrefetchedTrack] = [:]
     private var prefetchTask: Task<Void, Never>?
@@ -465,6 +469,11 @@ final class PlayerController: ObservableObject {
     /// Guards repeat-one against the end notification
     /// and the near-end clock check firing together.
     private var lastRepeatRestartAt: Date?
+    /// Guards the end-of-track hand-over against the
+    /// end notification and the near-end clock check
+    /// firing for the same ending.
+    private var lastEndHandledAt: Date?
+    private var lastEndHandledTrackId: String?
     private weak var library: LibraryStore?
     // Listening-log accumulation for Replay: heard
     // seconds are batched and flushed to the library
@@ -561,6 +570,7 @@ final class PlayerController: ObservableObject {
                     seconds: time.seconds.isFinite ? time.seconds : 0)
                 self.accumulateListenedTime(currentSeconds: time.seconds)
                 self.checkRepeatOneNearEnd(currentSeconds: time.seconds)
+                self.checkTrackEndNearEnd(currentSeconds: time.seconds)
             }
         }
     }
@@ -873,7 +883,13 @@ final class PlayerController: ObservableObject {
             excludingIds: Set(queue.map { $0.videoId }),
             limit: limit
         )
-        if currentTrack?.videoId == current.videoId, !tracks.isEmpty {
+        if currentTrack?.videoId == current.videoId, !tracks.isEmpty,
+           autoplaySeedToPrepare?.videoId == current.videoId {
+            // Only stored when this track is the seed
+            // autoplay will actually continue from;
+            // otherwise it would overwrite a
+            // preparation already made for the queue's
+            // last track.
             preparedAutoplaySeedId = current.videoId
             preparedAutoplayTracks = tracks
             schedulePrefetch()
@@ -1002,11 +1018,34 @@ final class PlayerController: ObservableObject {
         isPlaying = true
     }
 
+    /// The same clock check for every other ending:
+    /// a stream that never posts the end notification
+    /// otherwise sits paused at its end and the next
+    /// song — queue successor or autoplay — never
+    /// starts. Only while actually playing, so a
+    /// pause near the end is left alone, and the
+    /// duration here is the longest reliable length
+    /// (stream length, metadata, item length), so a
+    /// longer actual stream is not cut short.
+    private func checkTrackEndNearEnd(currentSeconds: Double) {
+        guard repeatMode != .one, duration > 10,
+              player.currentItem != nil,
+              player.timeControlStatus == .playing,
+              currentSeconds.isFinite,
+              currentSeconds >= duration - 0.35 else { return }
+        handleTrackEnd()
+    }
+
     private func handleTrackEnd() {
         if repeatMode == .one {
             restartForRepeatOne()
             return
         }
+        if let last = lastEndHandledAt,
+           lastEndHandledTrackId == currentTrack?.videoId,
+           Date().timeIntervalSince(last) < 3 { return }
+        lastEndHandledAt = Date()
+        lastEndHandledTrackId = currentTrack?.videoId
         if crossfadeEnabled { fadeInPending = true }
         if hasNext {
             playNext()
@@ -1067,6 +1106,12 @@ final class PlayerController: ObservableObject {
     private var preparedAutoplayTracks: [Track] = []
     private var autoplayPrepareTask: Task<Void, Never>?
     private var preparingAutoplaySeedId: String?
+    /// A seed whose preparation already retried and
+    /// still came back empty; not prepared again
+    /// until the seed changes, so an empty answer
+    /// does not loop the fetch. The hand-over still
+    /// retries once there.
+    private var autoplayPrepareExhaustedSeedId: String?
 
     /// Whether playback will hand over to autoplay
     /// when the current track ends: no queue
@@ -1075,6 +1120,23 @@ final class PlayerController: ObservableObject {
     private var autoplayContinuationNeeded: Bool {
         autoplayEnabled && repeatMode == .off
             && !hasNext && currentTrack != nil
+    }
+
+    /// The seed whose continuation is worth preparing
+    /// now: the queue's last track, once playback is
+    /// on it or on the track before it. Preparing
+    /// only once the last track itself started gave
+    /// the recommendation engine — several sequential
+    /// network round trips, any of which can hang —
+    /// just that one song to finish in, and its first
+    /// song's audio still had to prefetch after it;
+    /// starting a song earlier leaves both ready.
+    private var autoplaySeedToPrepare: Track? {
+        guard autoplayEnabled, repeatMode == .off,
+              let current = currentTrack else { return nil }
+        guard let index = currentQueueIndex else { return current }
+        guard index >= queue.count - 2 else { return nil }
+        return queue.last ?? current
     }
 
     /// The first prepared autoplay song that is not
@@ -1093,36 +1155,50 @@ final class PlayerController: ObservableObject {
     }
 
     /// Fetches the autoplay continuation ahead of
-    /// time when the current track is the queue's
-    /// last. Called from schedulePrefetch, so every
+    /// time, from the queue's second-to-last track
+    /// on. Called from schedulePrefetch, so every
     /// queue, repeat and autoplay change re-checks
     /// it; a preparation for another seed is
-    /// cancelled, and a finished one (even an empty
-    /// answer) is not refetched until the seed
-    /// changes — the hand-over retries then.
+    /// cancelled. An empty answer is retried while
+    /// the seed is still the one coming up, instead
+    /// of leaving the whole fetch to the hand-over.
     private func prepareAutoplayIfNeeded() {
-        guard autoplayContinuationNeeded,
-              let current = currentTrack else { return }
-        if preparedAutoplaySeedId == current.videoId { return }
-        if preparingAutoplaySeedId == current.videoId { return }
+        guard let seed = autoplaySeedToPrepare else { return }
+        if preparedAutoplaySeedId == seed.videoId,
+           !preparedAutoplayTracks.isEmpty { return }
+        if autoplayPrepareExhaustedSeedId == seed.videoId { return }
+        if preparingAutoplaySeedId == seed.videoId { return }
         autoplayPrepareTask?.cancel()
-        preparingAutoplaySeedId = current.videoId
+        preparingAutoplaySeedId = seed.videoId
         let excluded = Set(queue.map { $0.videoId })
         autoplayPrepareTask = Task { [weak self] in
             guard let self else { return }
-            let ordered = await InnertubeClient.shared.recommendedTracks(
-                seed: current,
-                tasteArtists: tasteArtists(),
-                excludingIds: excluded,
-                limit: 25
-            )
-            if preparingAutoplaySeedId == current.videoId {
+            var ordered: [Track] = []
+            for attempt in 0..<3 {
+                if attempt > 0 {
+                    try? await Task.sleep(nanoseconds: 15_000_000_000)
+                    guard !Task.isCancelled,
+                          autoplaySeedToPrepare?.videoId == seed.videoId
+                    else { break }
+                }
+                ordered = await InnertubeClient.shared.recommendedTracks(
+                    seed: seed,
+                    tasteArtists: tasteArtists(),
+                    excludingIds: excluded,
+                    limit: 12
+                )
+                if !ordered.isEmpty || Task.isCancelled { break }
+            }
+            if preparingAutoplaySeedId == seed.videoId {
                 preparingAutoplaySeedId = nil
                 autoplayPrepareTask = nil
             }
             guard !Task.isCancelled else { return }
-            preparedAutoplaySeedId = current.videoId
+            preparedAutoplaySeedId = seed.videoId
             preparedAutoplayTracks = ordered
+            if ordered.isEmpty {
+                autoplayPrepareExhaustedSeedId = seed.videoId
+            }
             schedulePrefetch()
         }
     }
@@ -1337,24 +1413,21 @@ final class PlayerController: ObservableObject {
                 // downloading the same file twice.
                 await prefetchTask.value
             }
-            // A prefetch that resolved while the
-            // album-audio substitution missed holds
-            // the MV edit itself; using it would skip
-            // the substitution entirely at switch
-            // time. Drop that record and resolve
-            // afresh below.
-            if let prefetched = prefetchedTracks[track.videoId] {
-                // The prefetched file is only trusted
-                // once its source is confirmed album
-                // audio: an unknown type used to pass
-                // here, and a substituted id was never
-                // checked at all.
-                let prefetchedType = await InnertubeClient.shared
-                    .musicVideoType(videoId: prefetched.playId)
-                if prefetchedType != "MUSIC_VIDEO_TYPE_ATV" {
-                    prefetchedTracks[track.videoId] = nil
-                    AppLog.log("先読みがアルバム音源と確認できないため破棄して差し替えを再解決: \(prefetched.playId) (type=\(prefetchedType ?? "不明"))")
-                }
+            // The prefetched source's type was checked
+            // while prefetching, through the same
+            // substitution resolution this flow runs:
+            // checking again here put a network round
+            // trip (three attempts when it fails) into
+            // the silence between songs, and discarding
+            // the file then re-resolved and re-downloaded
+            // the whole song at switch time. A source
+            // that could not be confirmed album audio
+            // is what the same resolution would have
+            // settled on here anyway, so it plays as
+            // prefetched instead of starting over.
+            if let prefetched = prefetchedTracks[track.videoId],
+               !prefetched.confirmedAlbumAudio {
+                AppLog.log("先読み音源はアルバム音源と未確認のまま再生: \(prefetched.playId)")
             }
             if currentTrack?.videoId == track.videoId,
                let prefetched = prefetchedTracks[track.videoId],
@@ -2470,10 +2543,18 @@ final class PlayerController: ObservableObject {
                 remoteURL: resolved.url, videoId: playId,
                 userAgent: InnertubeClient.mediaUserAgent(forClientLabel: resolved.clientLabel))
             try Task.checkCancellation()
+            // Confirm the source type now, while the
+            // current song still plays, so the switch
+            // needs no network check of its own.
+            let confirmedAlbumAudio = await InnertubeClient.shared
+                .musicVideoType(videoId: playId)
+                == "MUSIC_VIDEO_TYPE_ATV"
+            try Task.checkCancellation()
             prefetchedTracks[track.videoId] = PrefetchedTrack(
                 playId: playId, localURL: localURL,
                 loudnessDb: resolved.loudnessDb,
-                lengthSeconds: resolved.lengthSeconds)
+                lengthSeconds: resolved.lengthSeconds,
+                confirmedAlbumAudio: confirmedAlbumAudio)
             pruneAudioCache()
             AppLog.log("先読み完了: \(track.title)")
         } catch {

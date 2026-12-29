@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.41
+
+- 曲が終わったら、AutoPlayの次の曲がすぐ流れるようになった。今までは、AutoPlayの続きはキューの最後の曲が始まってから用意していたので、おすすめの取得（何回も通信する）がその1曲の間に終わらないと、曲の終わりで取得の続きを待つ無音ができていた。これからは最後から2曲目が流れている間から続きを用意し、取得が空で返ってきても曲が終わる前に取り直すので、終わりの時点では次の曲もその音源の先読みも揃っている。あわせて、先読みした音源の確認（アルバム音源かどうか）は先読みの間に済ませる形にした。今までは切り替えの瞬間に確認の通信が入り、確認できないと先読みを捨てて音源の解決とダウンロードを最初からやり直していたので、キューでもAutoPlayでも曲と曲の間に長い無音ができていた。曲の終わりの検知も、終了通知が来ない音源では時計側で拾って次へ進む形にした（リピート1曲では今までどおり）。先読みに失敗した場合は今までどおり、曲の終わりで通常の取得に回って次が流れる。キューの再生、リピート、シャッフル、手動の次曲操作は今までどおり。
+
+- When a song ends, the next AutoPlay song now starts right away. The AutoPlay continuation used to be prepared only once the queue's last song had started, so when fetching the recommendations — several network round trips — did not finish within that one song, the end of the song waited on the rest of the fetch in silence. Preparation now starts while the second-to-last song plays, and an empty answer is retried before the song ends, so both the next song and its prefetched audio are ready at the hand-over. The prefetched source is also confirmed as album audio during the prefetch itself. That check used to run at the switch, and when it could not confirm, the prefetched file was discarded and the stream resolution and download started over — a long silence between songs, in the queue as well as in AutoPlay. The end of a track is also picked up from the clock when a stream never posts its end notification, so playback still advances (repeat-one behaves as before). If preparation fails, the hand-over falls back to fetching then, as before. Queue playback, repeat, shuffle, and manual next-track operation are unchanged.
+
 ## v17.33.40
 
 - キューのパネルが、履歴の位置から少しずれただけの状態でも、吸われて履歴だけの位置に直るようになった。v17.33.39では、履歴の位置から24pt以上初期画面の方へ動くと初期画面へ吸われていたので、再生中のヘッダーが下に少し見える程度にずれただけでも初期画面まで行ってしまうことがあった。これからは、どちらかの位置から88pt未満のずれは元の位置へ戻り、88pt以上動いたスクロールや、勢いで着地がそこまで届くフリックだけがもう一方の位置へ吸われる。初期画面の位置から少しずれた場合も同じで、初期画面へ直る。履歴をさらに上へ大きくスクロールして見返す操作と、初期画面より下へキューを大きくスクロールする操作は今までどおり自由にできる。吸われたときの軽い触覚フィードバックも今までどおりで、指で押さえている間は吸われない。
