@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.89
+
+- 既存のアルバムに入れているローカル曲は、ジャケ写の設定でそのアルバムのジャケ写も選べるようになった。今までは、アルバムのページから開いたときや、曲にアルバムのジャケ写が記録されているときにしか選択肢に出ず、それ以外の場所から開くとファイルのジャケ写とカメラロールの写真しか選べなかった。これからは、曲が入っているアルバムのジャケ写が選択肢に出て、選ぶとそのジャケ写が使われる。ジャケ写がまだ記録されていない場合は、アルバムのページから取得して表示する。アルバムに入っていない曲では今までどおり。
+
+- A local track attached to an existing album can now choose that album's jacket in the jacket setup. Before, the choice only appeared when the setup was opened from the album page or the album jacket was already recorded on the track; opened from anywhere else, only the file's jacket and a camera-roll photo could be chosen. The jacket of the album the track belongs to now appears as a choice, and picking it uses that jacket. When it was never recorded, it is fetched from the album page for display. Tracks that belong to no album are unchanged.
+
 ## v17.33.88
 
 - 歌詞を選んで表示しているライブ・テレビの曲で、歌詞行をタップしてスキップすると、タップした行ではなく直前の行の位置に止まってしまう形が直った。歌詞の現在位置はタイミング調整を足した時刻で判定しているのに、タップのスキップ先は調整前の行の時刻そのままだったため、調整がマイナス側だと判定上の時刻がタップした行に届かず、直前の行が現在の行になっていた。これからは判定と同じ基準でタップした行の開始位置にスキップする。イントロを伸ばす調整と歌詞のスピードは表示側の時刻に含まれているので、そのまま効く。通常の曲でも同じ基準になり、タイミング調整が0のときは今までどおり。

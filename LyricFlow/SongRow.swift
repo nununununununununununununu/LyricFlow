@@ -622,6 +622,8 @@ struct LocalArtworkSetupView: View {
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var player: PlayerController
     @Environment(\.dismiss) private var dismiss
+    @State private var fetchedAlbumJacket: String?
+    @State private var fetchingAlbumJacket = false
     @State private var showPicker = false
     @State private var pickerItem: PhotosPickerItem?
     @State private var errorMessage: String?
@@ -635,7 +637,25 @@ struct LocalArtworkSetupView: View {
         if !albumThumbnailURLString.isEmpty {
             return albumThumbnailURLString
         }
-        return liveTrack.albumArtworkString
+        if let kept = liveTrack.albumArtworkString {
+            return kept
+        }
+        if let linked = library
+            .albumLink(forLocalTrackId: track.videoId)?
+            .albumThumbnailURLString,
+           !linked.isEmpty {
+            return linked
+        }
+        return fetchedAlbumJacket
+    }
+
+    /// Whether the track belongs to an existing
+    /// album whose jacket is not known yet, so
+    /// it still has to be fetched.
+    private var albumJacketPending: Bool {
+        albumJacket == nil
+            && library.albumLink(
+                forLocalTrackId: track.videoId) != nil
     }
 
     var body: some View {
@@ -667,6 +687,13 @@ struct LocalArtworkSetupView: View {
                         choiceRow(choice: "album",
                                   title: "アルバムのジャケ写",
                                   jacket: albumJacket)
+                    } else if albumJacketPending {
+                        HStack(spacing: 12) {
+                            ProgressView()
+                                .frame(width: 48, height: 48)
+                            Text("アルバムのジャケ写を読み込んでいます")
+                                .foregroundStyle(.secondary)
+                        }
                     }
                     if let embedded = liveTrack.embeddedArtworkString {
                         choiceRow(choice: "embedded",
@@ -693,6 +720,9 @@ struct LocalArtworkSetupView: View {
             }
             .navigationTitle("ジャケ写を設定")
             .navigationBarTitleDisplayMode(.inline)
+            .task {
+                await fetchLinkedAlbumJacket()
+            }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("完了") { dismiss() }
@@ -733,6 +763,41 @@ struct LocalArtworkSetupView: View {
                 Text(errorMessage ?? "")
             }
         }
+    }
+
+    /// A track attached to an existing album
+    /// can use that album's jacket even when
+    /// this screen was opened away from the
+    /// album page and the jacket was never
+    /// recorded on the track: fetch the album
+    /// page from the link and offer its jacket.
+    private func fetchLinkedAlbumJacket() async {
+        guard albumJacket == nil, !fetchingAlbumJacket,
+              let link = library.albumLink(
+                forLocalTrackId: track.videoId)
+        else { return }
+        fetchingAlbumJacket = true
+        defer { fetchingAlbumJacket = false }
+        var item: ReleaseItem?
+        if !link.albumId.isEmpty {
+            item = ReleaseItem(
+                browseId: link.albumId,
+                title: link.albumTitle,
+                subtitle: link.albumArtist,
+                thumbnailURLString: "")
+        } else {
+            item = await InnertubeClient.shared
+                .albumPageItem(for: liveTrack)
+        }
+        guard let item,
+              let page = try? await InnertubeClient.shared
+                .fetchAlbumPage(item),
+              !page.thumbnailURLString.isEmpty
+        else { return }
+        fetchedAlbumJacket = page.thumbnailURLString
+        library.recordAlbumThumbnail(
+            trackId: track.videoId,
+            thumbnailURLString: page.thumbnailURLString)
     }
 
     private func choiceRow(choice: String, title: String,

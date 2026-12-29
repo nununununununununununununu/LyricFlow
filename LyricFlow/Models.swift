@@ -999,6 +999,12 @@ struct AlbumLocalTrackLink: Codable, Equatable {
     var albumTitle: String
     var albumArtist: String
     var trackIds: [String]
+    /// The album's jacket, kept when known so
+    /// the jacket setup can offer it even when
+    /// opened away from the album page.
+    /// Optional so links saved before it was
+    /// kept still decode.
+    var albumThumbnailURLString: String? = nil
 }
 
 final class LibraryStore: ObservableObject {
@@ -1411,6 +1417,29 @@ final class LibraryStore: ObservableObject {
         return albumLocalTrackLinks[index].trackIds.contains(track.videoId)
     }
 
+    /// The album a local track belongs to, when
+    /// it was attached to an existing album.
+    func albumLink(forLocalTrackId trackId: String)
+        -> AlbumLocalTrackLink? {
+        albumLocalTrackLinks.first {
+            $0.trackIds.contains(trackId)
+        }
+    }
+
+    /// Keeps an album's jacket on its link, so
+    /// the jacket setup can offer it without
+    /// fetching the album page again.
+    func recordAlbumThumbnail(trackId: String,
+                              thumbnailURLString: String) {
+        guard !thumbnailURLString.isEmpty,
+              let index = albumLocalTrackLinks.firstIndex(where: {
+                  $0.trackIds.contains(trackId)
+              }) else { return }
+        albumLocalTrackLinks[index].albumThumbnailURLString =
+            thumbnailURLString
+        save()
+    }
+
     /// Attaches already-imported local tracks to
     /// an album, keeping the order given and
     /// never listing the same track twice.
@@ -1447,6 +1476,10 @@ final class LibraryStore: ObservableObject {
             if !albumArtist.isEmpty {
                 albumLocalTrackLinks[index].albumArtist = albumArtist
             }
+            if !albumThumbnailURLString.isEmpty {
+                albumLocalTrackLinks[index].albumThumbnailURLString =
+                    albumThumbnailURLString
+            }
             for id in ids
             where !albumLocalTrackLinks[index].trackIds.contains(id) {
                 albumLocalTrackLinks[index].trackIds.append(id)
@@ -1454,7 +1487,9 @@ final class LibraryStore: ObservableObject {
         } else {
             albumLocalTrackLinks.append(AlbumLocalTrackLink(
                 albumId: albumId, albumTitle: albumTitle,
-                albumArtist: albumArtist, trackIds: ids))
+                albumArtist: albumArtist, trackIds: ids,
+                albumThumbnailURLString: albumThumbnailURLString.isEmpty
+                    ? nil : albumThumbnailURLString))
         }
         save()
     }
@@ -1514,6 +1549,14 @@ final class LibraryStore: ObservableObject {
         attachLocalTracks(prepared, albumId: albumId,
                           albumTitle: albumTitle,
                           albumArtist: albumArtist)
+        // The jacket choices were applied above,
+        // so only the album jacket itself is
+        // recorded on the link here.
+        if let first = prepared.first {
+            recordAlbumThumbnail(
+                trackId: first.videoId,
+                thumbnailURLString: albumThumbnailURLString)
+        }
     }
 
     /// Applies one jacket choice to a local
