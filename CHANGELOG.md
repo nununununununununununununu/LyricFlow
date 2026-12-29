@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.72
+
+- 検索バーが本来の位置より下に下がっていたのが直った。検索前は「検索」のタイトルのすぐ下、検索中は画面の最上部に来るようになった。タイトルと右上のアイコンの固定、Liquid Glass、右の閉じるボタンとの重なり修正は今までどおり。
+
+- The search field no longer sits lower than it should. It now rests just under the search title before searching, and at the very top of the screen while searching. The fixed title and top-right icon, the Liquid Glass field, and the close button beside it are unchanged.
+
 ## v17.33.71
 
 - 検索画面の「検索」のタイトルと右上のアイコンが、スクロールしても動かなくなった。検索バーやジャンル、最近検索された項目のスクロールは今までどおり。

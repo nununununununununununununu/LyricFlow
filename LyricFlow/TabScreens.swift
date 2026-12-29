@@ -4273,7 +4273,15 @@ struct SearchView: View {
                         value: geo.size.height)
                 }
             }
-            .offset(y: max(searchFieldPinTop, searchFieldSpacerTop))
+            // The field's resting place is the top
+            // of this stack: just under the fixed
+            // title, or at the very top while
+            // searching. The spacer's measured top
+            // inside the scroll view carries the
+            // scroll view's own top inset, so it
+            // only drives the glass shadow below,
+            // never the field's position.
+            .offset(y: searchFieldPinTop)
             .zIndex(1)
         }
         }
