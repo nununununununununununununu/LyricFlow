@@ -17,10 +17,6 @@ struct ArtworkImage<Placeholder: View>: View {
     /// retrying the same failing URL left the
     /// lyrics header on its placeholder.
     var fallbackURL: URL? = nil
-    /// How the image meets its frame: fill for
-    /// square jackets, fit for a wide video
-    /// thumbnail that must stay whole.
-    var contentMode: ContentMode = .fill
     @ViewBuilder var placeholder: () -> Placeholder
     @State private var attempt = 0
     @State private var useFallback = false
@@ -37,7 +33,7 @@ struct ArtworkImage<Placeholder: View>: View {
         if let effectiveURL, effectiveURL.isFileURL,
            let image = UIImage(contentsOfFile: effectiveURL.path) {
             Image(uiImage: image).resizable()
-                .aspectRatio(contentMode: contentMode)
+                .aspectRatio(contentMode: .fill)
         } else {
             remoteBody
         }
@@ -48,7 +44,7 @@ struct ArtworkImage<Placeholder: View>: View {
             switch phase {
             case .success(let image):
                 image.resizable()
-                    .aspectRatio(contentMode: contentMode)
+                    .aspectRatio(contentMode: .fill)
             case .failure:
                 placeholder()
                     .onAppear {
@@ -102,11 +98,10 @@ struct TrackArtworkImage<Placeholder: View>: View {
 
     private var displayURL: URL? {
         // A chosen live / television performance
-        // shows its own wide thumbnail, whole,
-        // inside the square: black above and
-        // below, nothing cropped away. The album
-        // artwork resolution below is for video
-        // stills standing in for a song jacket.
+        // shows its own wide thumbnail, centre-
+        // cropped to fill the square frame. The
+        // album artwork resolution below is for
+        // video stills standing in for a jacket.
         if track.isPerformance {
             return track.thumbnailURL
         }
@@ -118,16 +113,7 @@ struct TrackArtworkImage<Placeholder: View>: View {
 
     var body: some View {
         Group {
-            if track.isPerformance {
-                ZStack {
-                    Color.black
-                    if let url = displayURL {
-                        ArtworkImage(url: url, contentMode: .fit) {
-                            Color.black
-                        }
-                    }
-                }
-            } else if let url = displayURL {
+            if let url = displayURL {
                 ArtworkImage(url: url) {
                     placeholder()
                 }

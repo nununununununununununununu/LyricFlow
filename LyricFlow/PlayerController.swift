@@ -2807,9 +2807,9 @@ final class PlayerController: ObservableObject {
             && !track.isPerformance
         var url: URL?
         if track.isPerformance {
-            // The wide thumbnail itself, shown
-            // whole inside the square jacket frame
-            // on black; no album cover is resolved
+            // The wide thumbnail itself, centre-
+            // cropped to fill the square jacket
+            // frame; no album cover is resolved
             // over a chosen performance.
             displayArtworkURL = track.thumbnailURL
             url = track.thumbnailURL

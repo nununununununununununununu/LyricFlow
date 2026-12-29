@@ -53,8 +53,9 @@ struct Track: Identifiable, Codable, Hashable {
     /// video chosen explicitly from search: its
     /// own video audio plays as it is, never
     /// substituted with the album audio, and
-    /// its wide thumbnail is shown whole inside
-    /// a black square. Optional so libraries
+    /// its wide thumbnail is centre-cropped
+    /// to fill the square jacket frame.
+    /// Optional so libraries
     /// saved by older versions still decode.
     var isPerformanceVideo: Bool? = nil
 

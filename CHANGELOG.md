@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.51
+
+- ライブ・テレビ映像の横長サムネイルの見せ方が変わった。今までは切り取らず、正方形の黒い背景の中にそのまま入れて上下に黒帯が出ていた。これからはYouTube Musicと同じく、中央で正方形に切り取ってフレームいっぱいに表示される。検索の行、プレイヤーのジャケ写（歌詞・履歴の小さいジャケ写も含む）、ミニプレイヤー、Macの再生バー、横向き表示、クレジット画面、キューの行など、映像のサムネイルが出る場所すべてで同じ切り取り方になる。通常曲のジャケ写、アーティスト写真の全体表示、プレイヤーの配置とモーフは今までどおり。
+
+- A live / television performance's wide thumbnail is shown differently. It used to sit whole inside a black square, with black bars above and below. It is now centre-cropped to a square and fills the frame, the way YouTube Music shows it. The same crop applies everywhere the thumbnail appears: the search row, the player's jacket (including the small jacket in lyrics and history modes), the mini player, the Mac playback bar, the landscape layout, the credits screen, and queue rows. Ordinary jackets, the whole-frame artist photos, and the player layout and morph are unchanged.
+
 ## v17.33.50
 
 - 検索で、YouTubeにしかないライブバージョンやテレビのパフォーマンス映像も聞けるようになった。検索を確定したあとのチップに「ライブ・テレビ」が増え、「すべて」の一番下にも同じ名前のセクションが出る。通常の曲の並びには混ざらない。ここに出るのは、タイトルや説明にライブ映像・コンサート・音楽番組などの表記がある映像だけで、通常の曲やミュージックビデオ、カバーやリアクションは入らない。選んだ映像はアルバム音源に差し替えられず、その映像の音源のまま再生される。横長のサムネイルは切り取らず、正方形の黒い背景の中にそのまま入る形で、検索の行でもプレイヤーのジャケ写でも上下に黒帯が出る。通常曲の検索（Apple Music順、再生時の厳密な対応付け）、ミュージックビデオからアルバム音源への差し替え、検索結果の三点リーダーメニューは今までどおり。
