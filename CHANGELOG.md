@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.48
+
+- 背景の鼓動の強さを上げたときに、はっきり強くなるようになった。今までは、鼓動のもとになる音の大きさがキックの立ち上がりだけを測る形で、普段の値は中ほどまでしか上がらないのに、その値をさらに弱める曲線を通していたので、強さを10%にしても背景の拡大は数%ほどで、ぼやけた色の塊の上ではほとんど見えなかった。キックのピークも、読み取る間隔の間に落ちてしまっていた。これからはピークを少し保持して読み取れるようにし、既定の4%までは今までどおりの見え方のまま、4%を超えた分は拡大の深さと曲線の両方が開いて、10%では通常のキックで背景が1割ほど膨らむ。0%では今までどおり止まる。鼓動は歌詞モードだけという範囲、通常画面の背景、歌詞カードの背景は今までどおり。
+
+- Raising the background pulse strength now strengthens it clearly. The level behind the pulse measures only the kick's onset, so it ordinarily sits mid-range, and it was then passed through a curve that weakened it further: even at 10% the background scaled by only a few percent, nearly invisible over blurred colour pools. The kick's peak also fell away between the level's reads. The peak is now held briefly so a read catches it, and while the mapping up to the 4% default is unchanged, past the default both the depth and the curve open up, so at 10% an ordinary kick swells the background by about a tenth. At 0% it still stops. The pulse remains lyrics-mode only, and the normal screen's and lyric card's backgrounds are unchanged.
+
 ## v17.33.47
 
 - クレジット画面が、Apple Musicのクレジット画面と同じ形になった。ジャケ写、曲名、アーティスト・アルバム・発売日、再生ボタン、「歌詞を表示」の行の下に、パフォーミングアーティスト、作詞／作曲、プロダクション／エンジニアリングのセクションが白いカードで並び、各行に名前と役割が出る。クレジットは曲のカタログページから役割付きで取得するので、取れる曲では演奏者・作詞作曲・プロデューサーやエンジニアまで並ぶ。取れない情報は作らず、セクションごと出ない。カタログ側にクレジットがない曲では、分かる範囲（アーティスト、歌詞のクレジットにある作成者、歌詞提供）だけが出る。再生ボタンは実際に再生し、再生中の曲では一時停止になる。「歌詞を表示」はその曲の歌詞を開く。検索結果のメニューとプレイヤーのメニューのどちらからでも同じ画面が開く。

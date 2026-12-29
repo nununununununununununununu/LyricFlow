@@ -106,6 +106,7 @@ final class AudioLevelBox {
     init(generation: Int = -1) { self.generation = generation }
     private static let levelLock = NSLock()
     private static var sharedValue: Double = 0
+    private static var sharedValueTime: Double = 0
     /// Set by the tap's prepare callback; read on the
     /// audio thread only.
     var sampleRate: Double = 44100
@@ -210,7 +211,24 @@ final class AudioLevelBox {
     var cachedOutputGain = 1.0
     var cachedSpatial = false
     func store(_ rms: Double) {
-        Self.levelLock.lock(); Self.sharedValue = rms; Self.levelLock.unlock()
+        // Peak hold with a short decay: the tap
+        // stores a kick onset per buffer, but the
+        // level is only read every 50 ms, by which
+        // time the onset has already fallen back
+        // toward the sustained bass and the pulse
+        // read a fraction of the kick. Holding the
+        // peak for a decay of about 0.12 s lets the
+        // next read catch it; between kicks the
+        // value still falls to the onset measure
+        // itself, so sustained bass does not keep
+        // the background swollen.
+        let now = CACurrentMediaTime()
+        Self.levelLock.lock()
+        let elapsed = max(0, now - Self.sharedValueTime)
+        let decayed = Self.sharedValue * exp(-elapsed / 0.12)
+        Self.sharedValue = max(rms, decayed)
+        Self.sharedValueTime = now
+        Self.levelLock.unlock()
     }
     func read() -> Double {
         Self.levelLock.lock(); defer { Self.levelLock.unlock() }

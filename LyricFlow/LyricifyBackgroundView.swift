@@ -816,30 +816,44 @@ final class LyricifyBackgroundRenderer: NSObject, MTKViewDelegate {
         } else {
             transitionMix = 1
         }
-        // Bass pulse: the power is the audio level
-        // through a smootherstep. Squaring that power
-        // again crushed the movement at ordinary
-        // levels -- at a level of 0.4 the power is
-        // about 0.32, so even the slider's 10% top
-        // scaled the image by barely 1%, invisible
-        // over blurred pools with no edges to read
-        // the zoom against. The scale now follows
-        // the power itself, and the slider value maps
-        // to a depth that keeps the 4% default where
-        // it was (about 1% at mid power, 2% at full)
-        // while the top of the range reaches a 12%
-        // depth, so raising the slider past the
-        // default strengthens the pulse clearly
-        // instead of by fractions of a percent.
+        // Bass pulse. The level is a kick-onset
+        // measure, so at ordinary moments it sits
+        // around 0.2-0.4 rather than near 1, and a
+        // smootherstep of that is only 0.06-0.32:
+        // even a 12% depth then scaled the image by
+        // 1-4%, invisible over blurred pools with
+        // no edges to read the zoom against. Up to
+        // the 4% default the mapping is unchanged
+        // (depth half the slider value, smootherstep
+        // power, about 1% at mid level and 2% at
+        // full). Past the default both halves of
+        // the product open up together: the depth
+        // rises to 30% at the 10% top, and the power
+        // curve blends from the smootherstep toward
+        // level^0.75, which reads 0.30 at a level of
+        // 0.2 and 0.41 at 0.3. The top of the range
+        // therefore scales by about 9% at a level
+        // of 0.2 and 12% at 0.3 -- a movement the
+        // pools' own drift cannot be mistaken for --
+        // while each 1% step past the default adds
+        // a clearly larger swing than the last.
         var imageScale: Float = 1
         if lyricsMode, pulse, !paused {
             let level = Float(min(max(audioLevel, 0), 1))
-            let power = level * level * level
+            let smoother = level * level * level
                 * (level * (level * 6 - 15) + 10)
             let strength = Float(min(max(pulseStrength, 0), 0.10))
-            let depth = strength <= 0.04
-                ? strength * 0.5
-                : 0.02 + (strength - 0.04) * (0.10 / 0.06)
+            let depth: Float
+            let power: Float
+            if strength <= 0.04 {
+                depth = strength * 0.5
+                power = smoother
+            } else {
+                let t = (strength - 0.04) / 0.06
+                depth = 0.02 + t * 0.28
+                power = smoother * (1 - t)
+                    + pow(level, 0.75) * t
+            }
             imageScale = 1 + depth * power
         }
         // Classic always samples the central 0.8 of the
