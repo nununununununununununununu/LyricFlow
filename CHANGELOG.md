@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.66
+
+- 検索画面でスクロールすると、検索バーが上端に浮き上がって留まるようになった。最初は今までどおりタイトルの下に灰色のバーがあり、スクロールに合わせて一緒に上がっていき、上端に近づくにつれて背景がLiquid Glassに変わって、そのまま上端に浮いた状態でジャンルのカードが下を流れていく。上に戻すと灰色のバーに戻って元の位置に収まる。検索中は今までどおりバーが最上部にあり、結果をスクロールしたときだけ同じくガラスになる。バーの大きさ、文字、検索の動作は今までどおり。
+
+- On the Search screen, the search bar now floats up and stays at the top as you scroll. It starts as the grey bar under the title as before, rises with the scroll, and its background turns into Liquid Glass as it nears the top, where it stays floating while the genre cards flow underneath. Scrolling back up returns it to the grey bar in its original place. While searching it stays at the very top as before and turns to glass only when the results are scrolled. The bar's size, text and search behaviour are unchanged.
+
 ## v17.33.65
 
 - 短い間奏で、行の終了時間に合わせてハイライトが消え切るようになった。今までは無音が5秒から8秒未満の間だけが対象で、それより短い間奏では終了時間を過ぎても前の行が光ったままだったうえ、対象の間奏でも消え始めるのが終了時間からで、カラオケの塗りが薄れ切るまでさらに0.45秒かかっていた。これからは終了時間が分かっている行では無音2秒から8秒未満が対象になり、消え始めは終了時間の0.45秒前に前倒しされるので、終了時間のところでちょうど消え切る。判定はタイミング調整を反映した時刻で行われるため、調整を変えても行の終了時間と一緒に動く。8秒以上の無音で3点ドットが出る条件、ハイライトの移り方、カスケード、スクロールは今までどおり。

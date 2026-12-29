@@ -4117,6 +4117,20 @@ private enum GenreCardCache {
     }
 }
 
+private struct SearchFieldSpacerTopKey: PreferenceKey {
+    static var defaultValue: CGFloat = 63
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = nextValue()
+    }
+}
+
+private struct SearchFieldHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 40
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = nextValue()
+    }
+}
+
 struct SearchView: View {
     @EnvironmentObject private var player: PlayerController
     @EnvironmentObject private var library: LibraryStore
@@ -4146,6 +4160,8 @@ struct SearchView: View {
     @State private var segment: Int = 0
     @State private var searchTask: Task<Void, Never>?
     @FocusState private var fieldFocused: Bool
+    @State private var searchFieldSpacerTop: CGFloat = 63
+    @State private var searchFieldHeight: CGFloat = 40
 
     private let categories: [SearchCategory] = [
         SearchCategory(label: "J-Pop", color: Color(red: 0.20, green: 0.48, blue: 0.83), query: "J-Pop", tokens: ["J-Pop"]),
@@ -4171,6 +4187,15 @@ struct SearchView: View {
     /// focused or a query is present.
     private var searching: Bool { fieldFocused || !query.isEmpty }
 
+    private var searchFieldPinTop: CGFloat { searching ? 2 : 6 }
+
+    private var searchFieldGlassProgress: CGFloat {
+        if searching {
+            return min(max((2 - searchFieldSpacerTop) / 24, 0), 1)
+        }
+        return min(max((30 - searchFieldSpacerTop) / 24, 0), 1)
+    }
+
     /// The search tab's account icon in a Liquid
     /// Glass circle 2pt wider than the icon
     /// itself: a 38pt circle around the 36pt
@@ -4191,6 +4216,7 @@ struct SearchView: View {
     }
 
     var body: some View {
+        ZStack(alignment: .top) {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 if !searching {
@@ -4220,7 +4246,15 @@ struct SearchView: View {
                         .buttonStyle(.plain)
                     }
                 }
-                searchFieldRow
+                Color.clear
+                    .frame(height: searchFieldHeight)
+                    .background {
+                        GeometryReader { geo in
+                            Color.clear.preference(
+                                key: SearchFieldSpacerTopKey.self,
+                                value: geo.frame(in: .named("searchScroll")).minY)
+                        }
+                    }
                 if searching, confirmedQuery.isEmpty
                     || confirmedQuery != query.trimmingCharacters(in: .whitespaces) {
                     Picker("", selection: $segment) {
@@ -4240,6 +4274,21 @@ struct SearchView: View {
             .padding(.top, 2)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .coordinateSpace(name: "searchScroll")
+        .onPreferenceChange(SearchFieldSpacerTopKey.self) { searchFieldSpacerTop = $0 }
+        searchFieldRow
+            .padding(.horizontal, 16)
+            .background {
+                GeometryReader { geo in
+                    Color.clear.preference(
+                        key: SearchFieldHeightKey.self,
+                        value: geo.size.height)
+                }
+            }
+            .offset(y: max(searchFieldPinTop, searchFieldSpacerTop))
+            .zIndex(1)
+        }
+        .onPreferenceChange(SearchFieldHeightKey.self) { searchFieldHeight = $0 }
         // No navigation bar on the search tab: the
         // header (account icon + large title) is part of
         // the content above, and while searching it
@@ -4310,6 +4359,32 @@ struct SearchView: View {
         }
     }
 
+    @ViewBuilder
+    private var searchFieldGlassCapsule: some View {
+        if #available(iOS 26.0, *) {
+            Capsule()
+                .fill(Color.clear)
+                .glassEffect(.regular, in: Capsule())
+        } else {
+            Capsule()
+                .fill(.ultraThinMaterial)
+                .overlay(Capsule().stroke(Color.primary.opacity(0.08), lineWidth: 1))
+        }
+    }
+
+    @ViewBuilder
+    private var searchFieldGlassCircle: some View {
+        if #available(iOS 26.0, *) {
+            Circle()
+                .fill(Color.clear)
+                .glassEffect(.regular, in: Circle())
+        } else {
+            Circle()
+                .fill(.ultraThinMaterial)
+                .overlay(Circle().stroke(Color.primary.opacity(0.08), lineWidth: 1))
+        }
+    }
+
     private var searchFieldRow: some View {
         HStack(spacing: 10) {
             HStack(spacing: 6) {
@@ -4331,7 +4406,17 @@ struct SearchView: View {
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 9)
-            .background(Color(.secondarySystemBackground), in: Capsule())
+            .background {
+                ZStack {
+                    Capsule()
+                        .fill(Color(.secondarySystemBackground))
+                        .opacity(1 - searchFieldGlassProgress)
+                    searchFieldGlassCapsule
+                        .opacity(searchFieldGlassProgress)
+                }
+            }
+            .shadow(color: Color.black.opacity(0.12 * searchFieldGlassProgress),
+                    radius: 12, y: 4)
             if searching {
                 Button {
                     closeSearch()
@@ -4340,7 +4425,15 @@ struct SearchView: View {
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(.primary)
                         .frame(width: 36, height: 36)
-                        .background(Color(.secondarySystemBackground), in: Circle())
+                        .background {
+                            ZStack {
+                                Circle()
+                                    .fill(Color(.secondarySystemBackground))
+                                    .opacity(1 - searchFieldGlassProgress)
+                                searchFieldGlassCircle
+                                    .opacity(searchFieldGlassProgress)
+                            }
+                        }
                 }
                 .buttonStyle(.plain)
             }
