@@ -1,5 +1,15 @@
 # Changelog
 
+## v17.33.71
+
+- 検索画面の「検索」のタイトルと右上のアイコンが、スクロールしても動かなくなった。検索バーやジャンル、最近検索された項目のスクロールは今までどおり。
+- 検索バーがLiquid Glassになった。右の閉じるボタンもガラスの円になり、検索バーと重ならなくなった。
+- 最近検索された項目の左端のお気に入り星が見切れなくなり、行の三点リーダーが青くなくなった。
+
+- The search screen's title and top-right icon no longer move when scrolling. The search field, genres and recent items scroll as before.
+- The search field is now Liquid Glass, the close button beside it is a glass circle, and the two no longer overlap.
+- The favourite star at the left edge of recent items is no longer clipped, and the rows' ellipsis is no longer blue.
+
 ## v17.33.70
 
 - クレジット画面がさらに一回り小さくなった。ジャケット、曲名とサブタイトル、再生ボタン、「歌詞を表示」の行、セクション見出し、クレジットの名前と役割の文字、アバターまで、画面の要素がそろって縮んだ。表示される内容やボタンの動作は今までどおり。

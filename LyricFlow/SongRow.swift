@@ -186,8 +186,8 @@ struct SongRow: View {
                 .buttonStyle(.plain)
             }
         }
-        // Star spacing: 4pt from the screen edge
-        // to the star's left edge and about 4pt
+        // Star spacing: 6pt from the screen edge
+        // to the star's left edge and about 2pt
         // from its right edge to the artwork. The
         // left-margin star is the same small 8pt
         // marker on every screen -- search, the
@@ -201,7 +201,7 @@ struct SongRow: View {
         // button is a different thing and keeps
         // its size). The search list is inset
         // 16pt, so the artwork sits at 16pt and
-        // the 8pt star spans about 4...12pt,
+        // the 8pt star spans about 6...14pt,
         // placed by offset so the ellipsis
         // stays on the edge.
         .padding(.leading, 0)
@@ -210,7 +210,7 @@ struct SongRow: View {
                 Image(systemName: "star.fill")
                     .font(.system(size: 8))
                     .foregroundStyle(.primary)
-                    .offset(x: -12)
+                    .offset(x: -10)
             }
         }
         .contentShape(Rectangle())
@@ -419,6 +419,7 @@ struct SongRow: View {
                 .frame(width: 30, height: 44)
                 .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
     }
 
     /// Runs an action on the playable track: a

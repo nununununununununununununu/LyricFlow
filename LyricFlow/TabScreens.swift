@@ -4190,10 +4190,7 @@ struct SearchView: View {
     private var searchFieldPinTop: CGFloat { searching ? 2 : 6 }
 
     private var searchFieldGlassProgress: CGFloat {
-        if searching {
-            return min(max((2 - searchFieldSpacerTop) / 24, 0), 1)
-        }
-        return min(max((30 - searchFieldSpacerTop) / 24, 0), 1)
+        min(max((2 - searchFieldSpacerTop) / 24, 0), 1)
     }
 
     /// The search tab's account icon in a Liquid
@@ -4216,36 +4213,27 @@ struct SearchView: View {
     }
 
     var body: some View {
+        VStack(spacing: 0) {
+            if !searching {
+                HStack(alignment: .top) {
+                    Text("検索")
+                        .font(.largeTitle.weight(.bold))
+                        .foregroundStyle(.primary)
+                    Spacer()
+                    Button {
+                        showSettings = true
+                    } label: {
+                        searchAccountIcon
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 2)
+                .padding(.bottom, 12)
+            }
         ZStack(alignment: .top) {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                if !searching {
-                    // The header lives in the content
-                    // now: no navigation bar on this tab
-                    // at all (one asked for the
-                    // empty bar to go away and the title
-                    // to move up). The account
-                    // icon keeps its top-right spot, on the
-                    // same row as the large title.
-                    // Title and account icon on ONE row,
-                    // like Library: the separate icon row
-                    // above the title was the extra top
-                    // space still visible on Search (and
-                    // Home) only (the report,
-                    //).
-                    HStack(alignment: .top) {
-                        Text("検索")
-                            .font(.largeTitle.weight(.bold))
-                            .foregroundStyle(.primary)
-                        Spacer()
-                        Button {
-                            showSettings = true
-                        } label: {
-                            searchAccountIcon
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
                 Color.clear
                     .frame(height: searchFieldHeight)
                     .background {
@@ -4288,13 +4276,13 @@ struct SearchView: View {
             .offset(y: max(searchFieldPinTop, searchFieldSpacerTop))
             .zIndex(1)
         }
+        }
         .onPreferenceChange(SearchFieldHeightKey.self) { searchFieldHeight = $0 }
-        // No navigation bar on the search tab: the
-        // header (account icon + large title) is part of
-        // the content above, and while searching it
-        // collapses away entirely so the field sits at
-        // the very top of the screen (the real app's
-        // behaviour, kept from the earlier report).
+        // No navigation bar on the search tab. The
+        // title and account icon stay fixed above
+        // the scroll view; while searching they
+        // collapse away so the field sits at the
+        // very top of the screen.
         .toolbar(.hidden, for: .navigationBar)
         .navigationDestination(isPresented: $showSettings) {
             SettingsView()
@@ -4359,34 +4347,36 @@ struct SearchView: View {
         }
     }
 
+    /// Liquid Glass is applied to the field
+    /// container itself. A clear capsule shape
+    /// carrying the effect in the background,
+    /// cross-faded by opacity, did not render
+    /// as glass.
     @ViewBuilder
-    private var searchFieldGlassCapsule: some View {
+    private func searchFieldGlass<Content: View>(_ content: Content) -> some View {
         if #available(iOS 26.0, *) {
-            Capsule()
-                .fill(Color.clear)
-                .glassEffect(.regular, in: Capsule())
+            content.glassEffect(.regular.interactive(), in: Capsule())
         } else {
-            Capsule()
-                .fill(.ultraThinMaterial)
+            content
+                .background(Color(.secondarySystemBackground), in: Capsule())
                 .overlay(Capsule().stroke(Color.primary.opacity(0.08), lineWidth: 1))
         }
     }
 
     @ViewBuilder
-    private var searchFieldGlassCircle: some View {
+    private func searchCloseGlass<Content: View>(_ content: Content) -> some View {
         if #available(iOS 26.0, *) {
-            Circle()
-                .fill(Color.clear)
-                .glassEffect(.regular, in: Circle())
+            content.glassEffect(.regular.interactive(), in: Circle())
         } else {
-            Circle()
-                .fill(.ultraThinMaterial)
+            content
+                .background(Color(.secondarySystemBackground), in: Circle())
                 .overlay(Circle().stroke(Color.primary.opacity(0.08), lineWidth: 1))
         }
     }
 
     private var searchFieldRow: some View {
         HStack(spacing: 10) {
+            searchFieldGlass(
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass")
                     .foregroundStyle(.secondary)
@@ -4394,6 +4384,7 @@ struct SearchView: View {
                     .submitLabel(.search)
                     .focused($fieldFocused)
                     .onSubmit { runSearchNow() }
+                    .frame(minWidth: 0, maxWidth: .infinity)
                 if !query.isEmpty {
                     Button {
                         query = ""
@@ -4406,38 +4397,25 @@ struct SearchView: View {
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 9)
-            .background {
-                ZStack {
-                    Capsule()
-                        .fill(Color(.secondarySystemBackground))
-                        .opacity(1 - searchFieldGlassProgress)
-                    searchFieldGlassCapsule
-                        .opacity(searchFieldGlassProgress)
-                }
-            }
+            .frame(maxWidth: .infinity)
+            )
             .shadow(color: Color.black.opacity(0.12 * searchFieldGlassProgress),
                     radius: 12, y: 4)
             if searching {
                 Button {
                     closeSearch()
                 } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(.primary)
-                        .frame(width: 36, height: 36)
-                        .background {
-                            ZStack {
-                                Circle()
-                                    .fill(Color(.secondarySystemBackground))
-                                    .opacity(1 - searchFieldGlassProgress)
-                                searchFieldGlassCircle
-                                    .opacity(searchFieldGlassProgress)
-                            }
-                        }
+                    searchCloseGlass(
+                        Image(systemName: "xmark")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(.primary)
+                            .frame(width: 36, height: 36)
+                    )
                 }
                 .buttonStyle(.plain)
             }
         }
+        .frame(maxWidth: .infinity)
     }
 
     @ViewBuilder
