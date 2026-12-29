@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.73
+
+- 検索の「ライブ・テレビ」に公式のライブ映像が出るようになった。今までは検索語そのままで動画検索していたため、上位はミュージックビデオばかりで、公式のライブ映像が最初のページに入らず、曲名で検索すると何も出ないことがあった。これからは「ライブ」「LIVE」を付けた検索も合わせて行い、結果が少ないときは「テレビ」を付けた検索も追加する。Music Bankやベストアーティスト、レコード大賞などの番組名や、ライブムービーなどの表記でも拾えるようになり、アーティスト本人のチャンネルや番組名入りの公式映像が先に並ぶ。歌ってみたやカバー、カラオケ、ファンカムなどは今までどおり出ず、通常の曲検索にライブ音源が混ざることもない。
+
+- Official live performances now appear under Live / TV in search. The plain query's video results were mostly music videos, so an official live take often sat below the first page and a song-title search could return nothing. The search now also runs with live wording added, and with television wording when results are thin. Programme names such as Music Bank, Best Artist and the Japan Record Awards, and wording such as live movie, are recognised, and the artist's own channel or a named broadcaster leads the list. Covers, karaoke and fancams stay out as before, and nothing here is mixed into ordinary song results.
+
 ## v17.33.72
 
 - 検索バーが本来の位置より下に下がっていたのが直った。検索前は「検索」のタイトルのすぐ下、検索中は画面の最上部に来るようになった。タイトルと右上のアイコンの固定、Liquid Glass、右の閉じるボタンとの重なり修正は今までどおり。

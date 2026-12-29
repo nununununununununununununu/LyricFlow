@@ -174,8 +174,86 @@ final class InnertubeClient {
     /// own.
     func searchPerformances(query: String) async throws -> [Track] {
         _ = await visitorData()
+        // The plain query's video results are
+        // mostly music videos, and an official
+        // live take often sits below the first
+        // page of them, so the same search is
+        // also run with the performance wording
+        // added. Every result still has to
+        // answer the plain query itself.
+        var queries = [query]
+        if !query.contains("ライブ") {
+            queries.append(query + " ライブ")
+        }
+        if !query.lowercased().contains("live") {
+            queries.append(query + " LIVE")
+        }
+        var batches: [Int: [Track]] = [:]
+        var failures = 0
+        await withTaskGroup(of: (Int, [Track]?).self) { group in
+            for (index, searchQuery) in queries.enumerated() {
+                group.addTask {
+                    (index, try? await self.performanceTracks(
+                        searchQuery: searchQuery, query: query))
+                }
+            }
+            for await (index, tracks) in group {
+                if let tracks {
+                    batches[index] = tracks
+                } else {
+                    failures += 1
+                }
+            }
+        }
+        var tracks: [Track] = []
+        var seen = Set<String>()
+        for index in queries.indices {
+            for track in batches[index] ?? []
+            where seen.insert(track.videoId).inserted {
+                tracks.append(track)
+            }
+        }
+        // Television performances surface under
+        // the broadcast wording instead; only
+        // spend that search when the live
+        // searches came back thin.
+        if tracks.count < 5, !query.contains("テレビ") {
+            let television = (try? await performanceTracks(
+                searchQuery: query + " テレビ", query: query)) ?? []
+            for track in television
+            where seen.insert(track.videoId).inserted {
+                tracks.append(track)
+            }
+        }
+        if tracks.isEmpty, failures == queries.count {
+            throw InnertubeError.badResponse(
+                "Performance search did not answer")
+        }
+        // The artist's own channel (or a
+        // broadcaster named in the title) leads:
+        // a re-upload of the same performance
+        // keeps its place behind it instead of
+        // pushing the official video off the
+        // list. Order inside each half is the
+        // search order above.
+        let queryKey = LyricsClient.normalizedForMatch(query)
+        func vouched(_ track: Track) -> Bool {
+            let channel = LyricsClient.normalizedForMatch(track.artist)
+            guard channel.count >= 3 else { return false }
+            return queryKey.contains(channel)
+                || LyricsClient.normalizedForMatch(track.title)
+                    .contains(channel)
+        }
+        let ordered = tracks.filter(vouched)
+            + tracks.filter { !vouched($0) }
+        return Array(ordered.prefix(30))
+            .filter { !Self.looksChinese($0) }
+    }
+
+    private func performanceTracks(searchQuery: String,
+                                   query: String) async throws -> [Track] {
         var body = webRemixContext()
-        body["query"] = query
+        body["query"] = searchQuery
         body["params"] = "EgWKAQIQAWoKEAoQAxAEEAUQCg==" // videos
         let json = try await post(path: "search", body: body)
         var renderers: [[String: Any]] = []
@@ -187,9 +265,8 @@ final class InnertubeClient {
                   seen.insert(track.videoId).inserted
             else { continue }
             tracks.append(track)
-            if tracks.count >= 30 { break }
         }
-        return tracks.filter { !Self.looksChinese($0) }
+        return tracks
     }
 
     /// Whether a video title / byline announces
@@ -209,7 +286,18 @@ final class InnertubeClient {
             "ベストヒット歌謡祭", "紅白歌合戦", "the first take",
             "live performance", "live version", "live at ",
             "live in ", "live from ", "concert", "tv performance",
-            "television performance"
+            "television performance",
+            "ライブムービー", "live movie", "ライブクリップ",
+            "live clip", "official live", "live video",
+            "ライブ動画", "パフォーマンス映像",
+            "performance video", "生歌唱", "歌唱映像",
+            "ベストアーティスト", "レコード大賞",
+            "music bank", "show! musiccore", "music core",
+            "inkigayo", "m countdown", "엠카운트다운",
+            "인기가요", "music awards", "tv-live", "tv live",
+            "ライブツアー", "live tour", "単独公演",
+            "公演映像", "rock in japan", "countdown japan",
+            "summer sonic", "フェスティバル"
         ]
         if markers.contains(where: { lower.contains($0) }) {
             return true
@@ -221,7 +309,9 @@ final class InnertubeClient {
         let tags = ["（ライブ）", "(ライブ)", "【ライブ】", "[ライブ]",
                     "（live）", "(live)", "【live】", "[live]",
                     "- live", "／ライブ", "/ライブ", " ライブ ",
-                    " live ", "ライブ！", "live!"]
+                    " live ", "ライブ！", "live!",
+                    " live【", " live[", " live(", " live（",
+                    "live[", "live【", " ライブ【", " ライブ["]
         return tags.contains { lower.contains($0) }
     }
 
@@ -236,7 +326,12 @@ final class InnertubeClient {
             "歌ってみた", "弾いてみた", "弾き語り", "カバー", "cover",
             "カラオケ", "karaoke", "リアクション", "reaction",
             "解説", "考察", "練習", "オルゴール", "nightcore",
-            "sped up", "spedup", "切り抜き"
+            "sped up", "spedup", "切り抜き",
+            "covered by", "歌いました", "演奏してみた",
+            "踊ってみた", "dance cover", "吹奏楽",
+            "路上ライブ", "live mix", "ライブ風",
+            "ライブ音響", "立体音響", "耐久", "作業用",
+            "fancam", "fullcam", "직캠"
         ]
         return words.contains { lower.contains($0) }
     }
