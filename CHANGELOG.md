@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.55
+
+- 短い間奏で、ハイライトが消えるようになった。無音が5秒から8秒未満の間（音節タイミングがない曲では行の開始間隔が8秒から12秒未満の間）は今までどおり3点ドットは出ず、スクロールも動かないが、その間、前の行にハイライトが残ったままにはならず、間奏が始まるところでなめらかに消えて、次の行が動き始めるのに合わせてそちらへ移る。消え方と移り方は通常の行の切り替わりと同じで、明るさ・ぼかし・大きさは0.3秒かけて変わり、カラオケの塗りは0.45秒かけて薄れ、次の行の塗りは動き始めにすぐ入る。8秒以上の無音で3点ドットが出る条件、カスケードの間隔と移動時間、間奏ドットの最後の大きな収縮、冒頭の最初の行が来る前の灰色の待機、クレジットへの引き継ぎ、手動で付けたドットとドット非表示の設定は今までどおり。
+
+- The highlight now clears during a short interlude. A silence of five to under eight seconds (an eight-to-under-twelve-second start-to-start span where there is no syllable timing) still earns no interlude dots and still does not scroll, but the previous line no longer stays lit through it: the highlight eases off where the gap begins and moves to the next line as that line starts to travel. Clearing and arriving use the ordinary line-change timing -- brightness, blur and size change over 0.3 seconds, the karaoke sweep fades over 0.45 seconds, and the next line's sweep comes in as its travel begins. The eight-second condition for dots, the cascade interval and travel time, the dots' final large shrink, the grey wait before the first line, the credits handover, and hand-set dots and the dots-off setting are unchanged.
+
 ## v17.33.54
 
 - 履歴パネルのクロスフェードのボタンが、静止画と動画の切り替えボタンになった。シャッフル、リピート、AutoPlayの右にある4つ目のボタンで、静止画のときは写真のマーク、動画のときは再生マーク付きの四角が出て、動画表示中は他のボタンと同じく白く光る。押すたびに静止画と動画が切り替わる。動画がない曲（アルバム音源、ローカル曲など）ではボタンは薄くなって押せない。配置と大きさは今までのボタンの枠のままで、他の要素は今までどおり。メニューの「動画で表示／静止画で表示」も残っていて、ボタンと状態は食い違わない。デフォルトは静止画で、曲が変わると静止画に戻り、背景の色は動画にしても静止画のジャケ写から取る形も今までどおり。クロスフェード自体は消えておらず、設定の「再生」にオン／オフが移り、長さの設定もそのまま残っている。
