@@ -3966,10 +3966,10 @@ struct SyncedLyricsScroller: View, Equatable {
     /// there is none. With syllable timing the singing end is
     /// known exactly: an interlude is the SILENCE after it, and
     /// needs a full 8s. Without syllables the line's end is
-    /// unknown, so only a very long start-to-start gap (12s+) is
+    /// unknown, so only a long start-to-start gap (10s+) is
     /// treated as an interlude, starting halfway through it.
     /// A shorter gap (2s to under 8s of measured
-    /// silence, or an 8s to under 12s start-to-start span with
+    /// silence, or an 8s to under 10s start-to-start span with
     /// no syllable timing) gets no dots: there is no dots
     /// slot and no scroll movement, and the highlight
     /// leaves the line before it for the gap's span.
@@ -4001,7 +4001,7 @@ struct SyncedLyricsScroller: View, Equatable {
             return next.time - sungEnd >= 8 ? sungEnd : nil
         }
         let span = next.time - line.time
-        return span >= 12 ? line.time + span * 0.5 : nil
+        return span >= 10 ? line.time + span * 0.5 : nil
     }
 
     /// When a short gap after the given line begins,
@@ -4009,7 +4009,7 @@ struct SyncedLyricsScroller: View, Equatable {
     /// of silence (or an 8s or more start-to-start
     /// span with no syllable timing, judged halfway
     /// through as the dots were), but under the 8s
-    /// of silence (12s span) that earns interlude
+    /// of silence (10s span) that earns interlude
     /// dots. The measured-end silence only needs
     /// 2s: the end is known exactly there, so a
     /// shorter interlude is still a real silence
@@ -4039,7 +4039,7 @@ struct SyncedLyricsScroller: View, Equatable {
             return silence >= 2 && silence < 8 ? sungEnd : nil
         }
         let span = next.time - line.time
-        return span >= 8 && span < 12 ? line.time + span * 0.5 : nil
+        return span >= 8 && span < 10 ? line.time + span * 0.5 : nil
     }
 
     /// The end the provider or the editor actually
@@ -7667,7 +7667,7 @@ final class CustomLyricsStore: ObservableObject {
     /// nothing suppressed them -- the same condition
     /// the scroller's flow uses (intro of 8s or more;
     /// after a line, 8s of silence past the sung end
-    /// with syllable timing, else a 12s start-to-start
+    /// with syllable timing, else a 10s start-to-start
     /// gap). The editor shows its hide-dots toggle
     /// exactly on these lines, so the toggle never
     /// sits somewhere it could not take effect, and
@@ -7687,7 +7687,7 @@ final class CustomLyricsStore: ObservableObject {
             } else if let syllables = line.syllables, let last = syllables.last {
                 generates = next.time - (last.time + last.duration) >= 8
             } else {
-                generates = next.time - line.time >= 12
+                generates = next.time - line.time >= 10
             }
             if generates {
                 positions.insert(index + 1)

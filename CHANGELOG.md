@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.87
+
+- 音節の時刻がない歌詞でも、10秒くらいの間奏で3点ドットが出るようになった。今までは、行の終わりが分からない歌詞では次の行まで12秒以上ないと間奏とみなされず、10秒前後の間奏ではドットが出ずにハイライトが消えるだけだった。これからは次の行まで10秒以上あればドットが出る。短い間奏でドットが出ない形、音節の時刻がある歌詞で無音8秒以上という条件、最後の収縮の形と間隔は今までどおり。
+
+- Interlude dots now appear for a roughly ten-second interlude even when the lyrics carry no syllable timing. Without a known line end, a gap needed a full 12s to the next line to count as an interlude, so a gap of around ten seconds only cleared the highlight. A 10s start-to-start gap now earns the dots. Short interludes still get no dots, syllable-timed lyrics still need 8s of silence, and the final shrink keeps its shape and spacing.
+
 ## v17.33.86
 
 - キュー画面の出入りで、タイトルのマーキーやジャケット、星が二重に重なって見えなくなった。キューのパネル全体がジャケットのモーフと同じ長さでゆっくり消えたり現れたりしていたため、移動中のジャケット・タイトル・星と、消えかけのパネル側のヘッダーやボタン行、曲リストが重なっていた。パネル側は開くときは少し遅れて短く現れ、閉じるときは先に短く消える形にしたので、モーフはほぼ何もない場所を通る。プレイヤーの配置やモーフの動き自体は今までどおり。
