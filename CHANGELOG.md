@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.84
+
+- リピート再生の状態でプレイリストやアルバムのページから再生すると、AutoPlayもオンになり、アルバムやプレイリストの次の曲がキューに入るようになった。リピートの状態はそのまま保持されるので、1曲リピートでは曲が終わると同じ曲がもう一度流れ、次へ進めばキューの曲が流れる。どの再生モードもオンでないときは、AutoPlayも勝手にオンにならず、どのモードもオフのまま、アルバムやプレイリストの次の曲などキューの曲が普通に流れる。検索や履歴など、他の画面からの再生は今までどおり。
+
+- Playing from a playlist or album page while repeat is on now also turns AutoPlay on and queues the album's or playlist's next songs. The repeat state itself is kept: repeat-one still restarts the same song at its end, and skipping forward plays the queued songs. With no playback mode on, AutoPlay is not switched on either, and the queue simply plays through the album's or playlist's next songs with every mode off. Playing from search, history, and other screens is unchanged.
+
 ## v17.33.83
 
 - ライブ・テレビの曲で、歌詞のスピードも調節できるようになった。「歌詞を選択」の画面で0.80倍から1.20倍まで0.01倍刻みで決められ、-0.01倍・+0.01倍・+0.05倍のボタンと「等速に戻す」もある。1.00倍より大きくすると歌詞が速く進み、小さくするとゆっくり進むので、ライブのテンポが元の曲と違っても最後まで合わせられる。イントロを伸ばす調整と組み合わせて使え、イントロで合わせた歌い出しの位置はそのままで、それ以降の間隔が変わる。スピードもその曲だけに保存され、データの書き出し・読み込みにも含まれる。通常の曲では今までどおり出ない。

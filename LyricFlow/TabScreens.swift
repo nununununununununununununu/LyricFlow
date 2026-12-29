@@ -2993,7 +2993,7 @@ private struct PlaylistAlbumStylePage<Artwork: View, ToolbarMenu: View, RowMenu:
     private func play(shuffle: Bool) {
         let queue = shuffle ? tracks.shuffled() : tracks
         if let first = queue.first {
-            player.select(first, library: library, queue: queue)
+            player.select(first, library: library, queue: queue, autoplay: true)
         }
     }
 
@@ -3086,7 +3086,7 @@ private struct PlaylistAlbumStylePage<Artwork: View, ToolbarMenu: View, RowMenu:
             ForEach(Array(tracks.enumerated()), id: \.offset) { index, track in
                 HStack(spacing: 0) {
                     Button {
-                        player.select(track, library: library, queue: tracks)
+                        player.select(track, library: library, queue: tracks, autoplay: true)
                     } label: {
                         HStack(spacing: 8) {
                             Text("\(index + 1)")
@@ -6902,7 +6902,7 @@ struct AlbumPageView: View {
                         Button {
                             let shuffled = playableTracks(page).shuffled()
                             if let first = shuffled.first {
-                                player.select(first, library: library, queue: shuffled)
+                                player.select(first, library: library, queue: shuffled, autoplay: true)
                             }
                         } label: {
                             Label("シャッフル再生", systemImage: "shuffle")
@@ -7188,7 +7188,7 @@ struct AlbumPageView: View {
             Button {
                 let shuffled = playableTracks(page).shuffled()
                 if let first = shuffled.first {
-                    player.select(first, library: library, queue: shuffled)
+                    player.select(first, library: library, queue: shuffled, autoplay: true)
                 }
             } label: {
                 translucentCircle() {
@@ -7201,7 +7201,7 @@ struct AlbumPageView: View {
             Button {
                 let queue = playableTracks(page)
                 if let first = queue.first {
-                    player.select(first, library: library, queue: queue)
+                    player.select(first, library: library, queue: queue, autoplay: true)
                 }
             } label: {
                 whiteKnockout(shape: Capsule()) {
@@ -7255,7 +7255,7 @@ struct AlbumPageView: View {
             Button {
                 let shuffled = playableTracks(page).shuffled()
                 if let first = shuffled.first {
-                    player.select(first, library: library, queue: shuffled)
+                    player.select(first, library: library, queue: shuffled, autoplay: true)
                 }
             } label: {
                 translucentCircle() {
@@ -7268,7 +7268,7 @@ struct AlbumPageView: View {
             Button {
                 let queue = playableTracks(page)
                 if let first = queue.first {
-                    player.select(first, library: library, queue: queue)
+                    player.select(first, library: library, queue: queue, autoplay: true)
                 }
             } label: {
                 whiteKnockout(shape: Capsule()) {
@@ -7354,7 +7354,7 @@ struct AlbumPageView: View {
                     // too wide (the report).
                     Button {
                         player.select(track, library: library,
-                                      queue: track.unavailable ? [track] : playableTracks(page))
+                                      queue: track.unavailable ? [track] : playableTracks(page), autoplay: true)
                     } label: {
                         HStack(spacing: 8) {
                             // Leading-aligned so the
@@ -7464,7 +7464,7 @@ struct AlbumPageView: View {
                     HStack(spacing: 0) {
                         Button {
                             player.select(track, library: library,
-                                          queue: playableTracks(page))
+                                          queue: playableTracks(page), autoplay: true)
                         } label: {
                             HStack(spacing: 8) {
                                 Text("\(index + 1)")

@@ -688,7 +688,8 @@ final class PlayerController: ObservableObject {
         }
     }
 
-    func select(_ track: Track, library: LibraryStore, queue: [Track] = []) {
+    func select(_ track: Track, library: LibraryStore, queue: [Track] = [],
+                autoplay: Bool = false) {
         self.library = library
         if !queue.isEmpty, queue.contains(where: { $0.videoId == track.videoId }) {
             self.queue = queue
@@ -696,6 +697,17 @@ final class PlayerController: ObservableObject {
                 originalQueue = queue
                 shuffleUpcoming()
             }
+        }
+        if autoplay, repeatMode != .off {
+            // Album and playlist pages turn AutoPlay
+            // on for their queue while repeat is on.
+            // Repeat is left as it is: repeat-one
+            // still restarts the track, and the
+            // queue's next songs stay queued behind
+            // it. With no playback mode on, nothing
+            // is switched on here and the queue
+            // simply plays through.
+            autoplayEnabled = true
         }
         library.recordPlay(track)
         Task { await start(track: track) }
