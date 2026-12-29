@@ -1,5 +1,13 @@
 # Changelog
 
+## v17.33.74
+
+- 歌詞画面に「歌詞を選択」ボタンが出るようになった。ライブ映像のように、そのままでは歌詞が見つからない曲でも、曲を検索して選んだ曲の歌詞を表示できる。選択はその曲だけに保存され、次に再生したときも同じ歌詞が出る。解除もできる。
+- イントロの間奏を伸ばせるようになった。選択画面で秒数を決めると、その分だけ歌詞の開始が遅れ、冒頭の間奏が長くなる。以降の歌詞も同じだけ後ろにずれるので、イントロが長いライブ映像でも歌い出しに合わせられる。秒数もその曲だけに保存される。
+
+- The lyrics screen now has a "Select lyrics" button. For a live take whose own title finds no usable lyrics, search for a song and show that song's lyrics instead. The choice is saved for that track only and comes back the next time it plays, and it can be cleared.
+- The opening interlude can be stretched. Setting the seconds in the same screen delays the lyrics by that much, lengthening the intro interlude and moving every later line back by the same amount, so a live take with a long intro still lines up with the first sung line. The stretch is saved per track too.
+
 ## v17.33.73
 
 - 検索の「ライブ・テレビ」に公式のライブ映像が出るようになった。今までは検索語そのままで動画検索していたため、上位はミュージックビデオばかりで、公式のライブ映像が最初のページに入らず、曲名で検索すると何も出ないことがあった。これからは「ライブ」「LIVE」を付けた検索も合わせて行い、結果が少ないときは「テレビ」を付けた検索も追加する。Music Bankやベストアーティスト、レコード大賞などの番組名や、ライブムービーなどの表記でも拾えるようになり、アーティスト本人のチャンネルや番組名入りの公式映像が先に並ぶ。歌ってみたやカバー、カラオケ、ファンカムなどは今までどおり出ず、通常の曲検索にライブ音源が混ざることもない。

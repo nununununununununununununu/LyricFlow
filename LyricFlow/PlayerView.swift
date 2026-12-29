@@ -322,6 +322,7 @@ struct PlayerView: View {
     @State private var recommendedLoading: Bool = false
     @AppStorage("showLyrics") private var showLyrics: Bool = false
     @State private var showLyricsSettings = false
+    @State private var showLyricsSourcePicker = false
     @State private var showShareSheet = false
     @State private var shareLyricsRequest = 0
     @State private var showCreatePlaylist = false
@@ -651,6 +652,25 @@ struct PlayerView: View {
                                 .animation(.easeInOut(duration: 0.35), value: controlsHidden)
                         }
                         .overlay(alignment: .topLeading) {
+                            if showLyrics && !controlsHidden {
+                                Button {
+                                    showLyricsSourcePicker = true
+                                } label: {
+                                    HStack(spacing: 5) {
+                                        Image(systemName: "text.magnifyingglass")
+                                            .font(.system(size: 14, weight: .medium))
+                                        Text("歌詞を選択")
+                                            .font(.system(size: 14, weight: .medium))
+                                    }
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 12)
+                                    .frame(height: 40)
+                                    .background(Color.white.opacity(0.35), in: Capsule())
+                                }
+                                .offset(x: isForeignLyrics ? 60 : 12, y: -46)
+                            }
+                        }
+                        .overlay(alignment: .topLeading) {
                             if showLyrics && isForeignLyrics && !controlsHidden {
                                 Button {
                                     showTranslation.toggle()
@@ -694,7 +714,7 @@ struct PlayerView: View {
                 playerHeight = height
             }
         }
-        .task(id: "\(player.currentTrack?.videoId ?? "")#\(lyricsPrefs.provider(for: player.currentTrack?.videoId ?? "") ?? "")") {
+        .task(id: "\(player.currentTrack?.videoId ?? "")#\(lyricsPrefs.provider(for: player.currentTrack?.videoId ?? "") ?? "")#\(lyricsPrefs.sourceTrack(for: player.currentTrack?.videoId ?? "")?.videoId ?? "")") {
             await loadLyrics()
         }
         .alert("Singはベータ版です", isPresented: $showSingBetaNotice) {
@@ -729,6 +749,11 @@ struct PlayerView: View {
         .sheet(isPresented: $showLyricsSettings) {
             if let track = player.currentTrack {
                 TrackLyricsSettingsView(track: track, currentProviderLabel: currentLyricsProviderLabel, lyricsState: lyricsState)
+            }
+        }
+        .sheet(isPresented: $showLyricsSourcePicker) {
+            if let track = player.currentTrack {
+                LyricsSourcePickerView(track: track)
             }
         }
         .onAppear {
@@ -3179,18 +3204,27 @@ struct PlayerView: View {
 
     private func loadLyrics() async {
         guard let track = player.currentTrack else { return }
+        // A song chosen by hand supplies the
+        // lyrics for this take (a live recording
+        // whose own title finds nothing usable);
+        // everything fetched, cached and matched
+        // below is that song's, while the screen
+        // still belongs to the playing track.
+        let lyricsTrack = lyricsPrefs.sourceTrack(for: track.videoId) ?? track
         // Already loaded earlier (the player was
         // closed and reopened): show it as-is, no
         // reload and no loading state.
-        if let cached = LyricsClient.shared.cachedLyrics(for: track) {
+        if let cached = LyricsClient.shared.cachedLyrics(for: lyricsTrack) {
             lyricsState = .loaded(cached)
-            let withParts = await applyPartInfo(to: cached, track: track)
-            await applyAIBreaks(to: withParts, track: track)
+            let withParts = await applyPartInfo(to: cached, track: lyricsTrack,
+                                                screenVideoId: track.videoId)
+            await applyAIBreaks(to: withParts, track: lyricsTrack,
+                                screenVideoId: track.videoId)
             return
         }
         lyricsState = .loading
         do {
-            let result = try await LyricsClient.shared.fetchLyrics(for: track)
+            let result = try await LyricsClient.shared.fetchLyrics(for: lyricsTrack)
             if player.currentTrack?.videoId == track.videoId {
                 lyricsState = .loaded(result)
             }
@@ -3199,8 +3233,10 @@ struct PlayerView: View {
             // never before it: the lyrics show as
             // soon as they load, and the left/right
             // split lands when lrc.red answers.
-            let withParts = await applyPartInfo(to: result, track: track)
-            await applyAIBreaks(to: withParts, track: track)
+            let withParts = await applyPartInfo(to: result, track: lyricsTrack,
+                                                screenVideoId: track.videoId)
+            await applyAIBreaks(to: withParts, track: lyricsTrack,
+                                screenVideoId: track.videoId)
         } catch {
             if player.currentTrack?.videoId == track.videoId {
                 lyricsState = .failed("LRCLIB had no synced lyrics for this song, and the YouTube Music fallback failed: \(error.localizedDescription)")
@@ -3215,11 +3251,12 @@ struct PlayerView: View {
     /// when part data matched, the input otherwise
     /// -- and keeps the cache and the screen on
     /// the merged copy.
-    private func applyPartInfo(to result: LyricsResult, track: Track) async -> LyricsResult {
+    private func applyPartInfo(to result: LyricsResult, track: Track,
+                               screenVideoId: String? = nil) async -> LyricsResult {
         guard let merged = await LyricsClient.shared.applyLrcRedParts(to: result, track: track)
         else { return result }
         LyricsClient.shared.storeInCache(merged, for: track)
-        if player.currentTrack?.videoId == track.videoId {
+        if player.currentTrack?.videoId == (screenVideoId ?? track.videoId) {
             lyricsState = .loaded(merged)
         }
         return merged
@@ -3231,7 +3268,8 @@ struct PlayerView: View {
     /// this is usually instant or a no-op). The
     /// updated result goes back into the lyrics
     /// cache so a reopened player keeps the breaks.
-    private func applyAIBreaks(to result: LyricsResult, track: Track) async {
+    private func applyAIBreaks(to result: LyricsResult, track: Track,
+                               screenVideoId: String? = nil) async {
         guard let lines = result.syncedLines,
               !lines.contains(where: { !$0.aiBreaks.isEmpty }) else { return }
         let breaks = await GeminiLineBreakClient.shared.breaks(track: track, lines: lines)
@@ -3243,7 +3281,7 @@ struct PlayerView: View {
             return line
         }
         LyricsClient.shared.storeInCache(updated, for: track)
-        if player.currentTrack?.videoId == track.videoId {
+        if player.currentTrack?.videoId == (screenVideoId ?? track.videoId) {
             lyricsState = .loaded(updated)
         }
     }
@@ -4616,6 +4654,187 @@ private struct ProgressSection: View {
 }
 
 
+/// Choosing another song's lyrics for the
+/// playing take, and stretching the opening
+/// interlude for a longer intro. The choice and
+/// the stretch are saved per track in
+/// LyricsPrefsStore, so they come back the next
+/// time this take plays.
+struct LyricsSourcePickerView: View {
+    var track: Track
+
+    @ObservedObject private var prefs = LyricsPrefsStore.shared
+    @Environment(\.dismiss) private var dismiss
+    @State private var query: String = ""
+    @State private var results: [Track] = []
+    @State private var searching: Bool = false
+    @State private var searchFailed: Bool = false
+    @State private var searchTask: Task<Void, Never>?
+
+    private var introBinding: Binding<Double> {
+        Binding(
+            get: { prefs.introExtension(for: track.videoId) },
+            set: { prefs.setIntroExtension($0, for: track.videoId) }
+        )
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(track.title)
+                            .font(.headline)
+                            .lineLimit(1)
+                        Text(track.shownArtist)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                    if let source = prefs.sourceTrack(for: track.videoId) {
+                        LabeledContent("選択中の歌詞",
+                                       value: "\(source.title) - \(source.shownArtist)")
+                        Button("選択を解除する", role: .destructive) {
+                            prefs.setSourceTrack(nil, for: track.videoId)
+                        }
+                    } else {
+                        Text("この曲の歌詞を表示しています。")
+                            .foregroundStyle(.secondary)
+                    }
+                } header: {
+                    Text("表示する歌詞")
+                } footer: {
+                    Text("曲を検索して選ぶと、その曲の歌詞をこの曲に表示します。選択はこの曲だけに保存されます。")
+                }
+                Section {
+                    HStack {
+                        Text("イントロを伸ばす")
+                        Spacer()
+                        Text(String(format: "+%.1f秒",
+                                    prefs.introExtension(for: track.videoId)))
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
+                    }
+                    Slider(value: introBinding, in: 0...120, step: 0.5)
+                    HStack {
+                        Button("-1秒") { nudgeIntro(-1) }
+                        Spacer()
+                        Button("+1秒") { nudgeIntro(1) }
+                        Spacer()
+                        Button("+5秒") { nudgeIntro(5) }
+                    }
+                    if prefs.introExtension(for: track.videoId) > 0 {
+                        Button("伸ばさない") {
+                            prefs.setIntroExtension(0, for: track.videoId)
+                        }
+                    }
+                } header: {
+                    Text("イントロの間奏")
+                } footer: {
+                    Text("ライブ映像でイントロが長いとき、その分だけ歌詞の開始を遅らせます。冒頭の間奏が長くなり、以降の歌詞も同じだけ後ろにずれます。")
+                }
+                Section("曲を検索") {
+                    HStack(spacing: 8) {
+                        Image(systemName: "magnifyingglass")
+                            .foregroundStyle(.secondary)
+                        TextField("曲名やアーティスト名", text: $query)
+                            .autocorrectionDisabled()
+                            .submitLabel(.search)
+                            .onSubmit { runSearch() }
+                        if searching {
+                            ProgressView()
+                        }
+                    }
+                    if searchFailed {
+                        Text("検索できませんでした。もう一度お試しください。")
+                            .foregroundStyle(.secondary)
+                    }
+                    ForEach(results) { result in
+                        Button {
+                            prefs.setSourceTrack(result, for: track.videoId)
+                            dismiss()
+                        } label: {
+                            HStack(spacing: 12) {
+                                TrackArtworkImage(track: result) {
+                                    Color.secondary.opacity(0.2)
+                                }
+                                .frame(width: 44, height: 44)
+                                .clipShape(RoundedRectangle(cornerRadius: 6))
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(result.title)
+                                        .foregroundStyle(.primary)
+                                        .lineLimit(1)
+                                    Text(result.shownArtist)
+                                        .font(.subheadline)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+                                }
+                                Spacer()
+                                if prefs.sourceTrack(for: track.videoId)?.videoId
+                                    == result.videoId {
+                                    Image(systemName: "checkmark")
+                                        .foregroundStyle(.tint)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            .navigationTitle("歌詞を選択")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("完了") { dismiss() }
+                }
+            }
+            .onChange(of: query) { _, _ in
+                searchTask?.cancel()
+                let trimmed = query.trimmingCharacters(in: .whitespaces)
+                guard trimmed.count >= 2 else {
+                    results = []
+                    searching = false
+                    return
+                }
+                searchTask = Task {
+                    try? await Task.sleep(nanoseconds: 350_000_000)
+                    guard !Task.isCancelled else { return }
+                    await search(trimmed)
+                }
+            }
+            .onDisappear { searchTask?.cancel() }
+        }
+    }
+
+    private func nudgeIntro(_ delta: Double) {
+        let current = prefs.introExtension(for: track.videoId)
+        prefs.setIntroExtension(min(120, max(0, current + delta)),
+                                for: track.videoId)
+    }
+
+    private func runSearch() {
+        let trimmed = query.trimmingCharacters(in: .whitespaces)
+        guard trimmed.count >= 2 else { return }
+        searchTask?.cancel()
+        searchTask = Task { await search(trimmed) }
+    }
+
+    private func search(_ trimmed: String) async {
+        searching = true
+        searchFailed = false
+        do {
+            let found = try await InnertubeClient.shared.searchSongs(query: trimmed)
+            guard !Task.isCancelled,
+                  query.trimmingCharacters(in: .whitespaces) == trimmed else { return }
+            results = found
+        } catch {
+            guard !Task.isCancelled else { return }
+            results = []
+            searchFailed = true
+        }
+        searching = false
+    }
+}
+
 /// Per-track lyrics settings: pick the provider for this song only
 /// and/or give it its own timing offset. Saved in
 /// LyricsPrefsStore; unset values fall back to the
@@ -4804,7 +5023,7 @@ struct TrackLyricsSettingsView: View {
                          ? "歌詞を貼り付けて、再生しながら行ごとに時刻を付けられます。設定した歌詞は、取得した歌詞より優先して表示されます。"
                          : "行の削除、文字の修正、間奏ドットの非表示をこの曲だけに保存できます。")
                 }
-                if prefs.provider(for: track.videoId) != nil || prefs.offset(for: track.videoId) != nil {
+                if prefs.provider(for: track.videoId) != nil || prefs.offset(for: track.videoId) != nil || prefs.sourceTrack(for: track.videoId) != nil || prefs.introExtension(for: track.videoId) > 0 {
                     Section {
                         Button("この曲の設定をリセット", role: .destructive) {
                             prefs.clear(for: track.videoId)

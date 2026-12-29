@@ -255,11 +255,33 @@ struct LyricsView: View {
                             hasLrcRedParts: Bool = false) -> some View {
         let applied = customLyrics.applied(lines: lines,
                                            videoId: track?.videoId ?? "")
+        // A longer intro on this take moves every
+        // line later by the same amount, so the
+        // opening interlude (dots or the grey wait)
+        // stretches by exactly that much and the
+        // rest of the song keeps its own spacing.
+        // Custom edits are applied first, on the
+        // unshifted times their keys were made from.
+        let introExtension = lyricsPrefs.introExtension(
+            for: track?.videoId ?? "")
+        let shownLines = introExtension > 0
+            ? applied.lines.map { line -> LyricLine in
+                var line = line
+                line.time += introExtension
+                line.endTime = line.endTime.map { $0 + introExtension }
+                line.syllables = line.syllables?.map { syllable in
+                    var syllable = syllable
+                    syllable.time += introExtension
+                    return syllable
+                }
+                return line
+            }
+            : applied.lines
         return SyncedLyricsScroller(
-            lines: applied.lines,
+            lines: shownLines,
             hiddenDotsBefore: applied.hiddenDotsBefore,
             forcedDotsBefore: applied.forcedDotsBefore,
-            outroDotsStart: applied.outroDotsStart,
+            outroDotsStart: applied.outroDotsStart.map { $0 + introExtension },
             provider: provider,
             composer: composer,
             hasLrcRedParts: hasLrcRedParts,

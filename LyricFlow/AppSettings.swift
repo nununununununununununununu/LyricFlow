@@ -404,6 +404,17 @@ final class LyricsPrefsStore: ObservableObject {
     struct Entry: Codable {
         var provider: String?
         var offset: Double?
+        /// Another song whose lyrics this track
+        /// shows, chosen by hand for a live take
+        /// whose own title carries no usable
+        /// lyrics. Optional so entries saved
+        /// before it existed still decode.
+        var sourceTrack: Track?
+        /// Seconds added before the first line,
+        /// for a live take whose intro runs
+        /// longer than the chosen song's. The
+        /// whole lyric timing moves by this much.
+        var introExtension: Double?
     }
 
     @Published private(set) var entries: [String: Entry] = [:]
@@ -437,6 +448,26 @@ final class LyricsPrefsStore: ObservableObject {
         store(entry, for: videoId)
     }
 
+    func sourceTrack(for videoId: String) -> Track? {
+        entries[videoId]?.sourceTrack
+    }
+
+    func setSourceTrack(_ track: Track?, for videoId: String) {
+        var entry = entries[videoId] ?? Entry()
+        entry.sourceTrack = track
+        store(entry, for: videoId)
+    }
+
+    func introExtension(for videoId: String) -> Double {
+        entries[videoId]?.introExtension ?? 0
+    }
+
+    func setIntroExtension(_ seconds: Double, for videoId: String) {
+        var entry = entries[videoId] ?? Entry()
+        entry.introExtension = seconds > 0 ? seconds : nil
+        store(entry, for: videoId)
+    }
+
     func clear(for videoId: String) {
         entries.removeValue(forKey: videoId)
         persist()
@@ -453,7 +484,7 @@ final class LyricsPrefsStore: ObservableObject {
     }
 
     private func store(_ entry: Entry, for videoId: String) {
-        if entry.provider == nil && entry.offset == nil {
+        if entry.provider == nil && entry.offset == nil && entry.sourceTrack == nil && entry.introExtension == nil {
             entries.removeValue(forKey: videoId)
         } else {
             entries[videoId] = entry
