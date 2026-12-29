@@ -505,6 +505,24 @@ struct PlayerView: View {
                             Group {
                             if showHistory {
                                 historyPanel(artworkInset: headerInset(geo: geo))
+                                    // The panel's own content
+                                    // fades on its own short
+                                    // clock, not on the morph
+                                    // spring: sharing the
+                                    // spring kept the fading
+                                    // panel header, pills and
+                                    // rows on screen for the
+                                    // whole travel, doubled
+                                    // against the artwork,
+                                    // title marquee and star
+                                    // moving over them. In
+                                    // late and out early, so
+                                    // the morph crosses a
+                                    // mostly clear region.
+                                    .transition(.asymmetric(
+                                        insertion: .opacity.animation(.easeOut(duration: 0.22).delay(0.16)),
+                                        removal: .opacity.animation(.easeOut(duration: 0.14))
+                                    ))
                             } else if showLyrics {
                                 VStack(alignment: .leading, spacing: 0) {
                                     lyricsHeader(track: track)

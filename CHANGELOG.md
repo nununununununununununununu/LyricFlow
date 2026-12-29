@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.86
+
+- キュー画面の出入りで、タイトルのマーキーやジャケット、星が二重に重なって見えなくなった。キューのパネル全体がジャケットのモーフと同じ長さでゆっくり消えたり現れたりしていたため、移動中のジャケット・タイトル・星と、消えかけのパネル側のヘッダーやボタン行、曲リストが重なっていた。パネル側は開くときは少し遅れて短く現れ、閉じるときは先に短く消える形にしたので、モーフはほぼ何もない場所を通る。プレイヤーの配置やモーフの動き自体は今までどおり。
+
+- Opening and closing the queue no longer doubles the title marquee, the jacket, and the star. The whole queue panel used to fade in and out over the same span as the jacket morph, so the travelling jacket, title, and star crossed the panel's own fading header, pill row, and track list. The panel now arrives late and briefly when opening and leaves early and briefly when closing, so the morph crosses a mostly clear region. The player layout and the morph itself are unchanged.
+
 ## v17.33.85
 
 - プレイリストとアルバムの曲番号が、20番台でも縦に割れなくなった。番号の幅が16ptしかなく、「2」のように幅のある数字が2つ並ぶと入りきらずに改行していたため、3桁まで1行に入る幅にした。あわせて、プレイリストのページをスクロールしても再生・シャッフル・ダウンロードのボタン行が上部についてこなくなり、スクロールで流れて消えるようになった。戻る・共有・三点リーダーの上部ボタンは今までどおり。
