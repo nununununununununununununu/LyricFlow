@@ -1,5 +1,13 @@
 # Changelog
 
+## v17.33.88
+
+- 歌詞を選んで表示しているライブ・テレビの曲で、歌詞行をタップしてスキップすると、タップした行ではなく直前の行の位置に止まってしまう形が直った。歌詞の現在位置はタイミング調整を足した時刻で判定しているのに、タップのスキップ先は調整前の行の時刻そのままだったため、調整がマイナス側だと判定上の時刻がタップした行に届かず、直前の行が現在の行になっていた。これからは判定と同じ基準でタップした行の開始位置にスキップする。イントロを伸ばす調整と歌詞のスピードは表示側の時刻に含まれているので、そのまま効く。通常の曲でも同じ基準になり、タイミング調整が0のときは今までどおり。
+- 間奏が7秒以上あれば3点ドットが出るようになった。音節の時刻がある歌詞では歌い終わりからの無音7秒以上、音節の時刻がない歌詞では次の行まで7秒以上、冒頭のイントロも7秒以上でドットが出る。7秒未満の短い間奏では今までどおりドットは出ず、ハイライトが消えるだけ。最後の収縮の形と間隔は今までどおり。
+
+- Tapping a lyric line to skip on a live / television track showing chosen lyrics no longer lands on the line before the tapped one. The current line is judged on a clock with the timing offset added, but the tap seek used the raw line time, so with a negative offset the judged clock fell short of the tapped line and the previous line stayed current. The seek now lands on the tapped line's start by the same judgement. The intro stretch and lyric speed are already inside the displayed times and keep working as they are. Ordinary songs follow the same rule, and with the timing offset at zero nothing changes.
+- Interlude dots now appear from a seven-second gap. With syllable timing that is 7s of silence after the sung end; without it, 7s to the next line; a 7s intro earns them too. A shorter gap still gets no dots and only clears the highlight, and the final shrink keeps its shape and spacing.
+
 ## v17.33.87
 
 - 音節の時刻がない歌詞でも、10秒くらいの間奏で3点ドットが出るようになった。今までは、行の終わりが分からない歌詞では次の行まで12秒以上ないと間奏とみなされず、10秒前後の間奏ではドットが出ずにハイライトが消えるだけだった。これからは次の行まで10秒以上あればドットが出る。短い間奏でドットが出ない形、音節の時刻がある歌詞で無音8秒以上という条件、最後の収縮の形と間隔は今までどおり。
