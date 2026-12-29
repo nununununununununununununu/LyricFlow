@@ -1789,10 +1789,10 @@ struct PlayerView: View {
             if isAirPodsOutput && !sing.isEnabled {
                 HStack(alignment: .center, spacing: 3) {
                     DolbyMark()
-                        .frame(width: 12.4, height: 8.5)
+                        .frame(width: 13.95, height: 9.6)
                         .opacity(0.6)
-                    Text("Dolby").font(.system(size: 12, weight: .semibold))
-                        + Text("\u{2009}Atmos").font(.system(size: 12, weight: .medium))
+                    Text("Dolby").font(.system(size: 13.5, weight: .semibold))
+                        + Text("\u{2009}Atmos").font(.system(size: 13.5, weight: .medium))
                 }
                 .foregroundStyle(.white.opacity(0.6))
             }

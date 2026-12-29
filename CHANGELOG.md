@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.53
+
+- シークバーの下に出るDolby Atmosのロゴが1.5pt大きくなった。文字は12ptから13.5ptになり、左のマークも同じ比率で12.4×8.5ptから13.95×9.6ptになった。星、三点リーダー、シークバー、ボタン、他の文字の大きさと位置は今までどおり。SingのときはDolbyロゴが出ない形も今までどおり。
+
+- The Dolby Atmos logo under the seek bar is 1.5pt larger. The wordmark goes from 12pt to 13.5pt, and the mark beside it scales by the same ratio, from 12.4 by 8.5pt to 13.95 by 9.6pt. The star, the ellipsis, the seek bar, the buttons, and every other label keep their size and place. The logo still stays hidden while Sing is on.
+
 ## v17.33.52
 
 - プレイヤーのメニューから、動画か静止画かを選べるようになった。ライブ・テレビ映像や、曲自体がミュージックビデオの曲では、メニューに「動画で表示」が出る。選ぶと正方形のジャケ写の枠の中で映像が再生位置に合わせて流れ、もう一度選ぶと「静止画で表示」に戻る。デフォルトは静止画で、曲が変わると静止画に戻る。動画がない曲（アルバム音源、ローカル曲など）ではこの行自体が出ない。動画にしても音は今の再生のままで、背景の色も静止画のジャケ写から取る形のまま。歌詞・履歴の小さいジャケ写は静止画のまま。モーションアートワークは今までどおり設定で動き、動画を選んだ曲ではそちらが優先されてモーションアートワークは出ない。
