@@ -73,40 +73,7 @@ extension View {
 /// Browsing further up a long history, or further
 /// down the queue, passes through untouched, apart
 /// from the catch at the history's top.
-private struct PanelSnapBehavior: ScrollTargetBehavior {
-    var headerOffset: CGFloat
-
-    /// The catch engaging is felt as well as seen:
-    /// settling on the history's resting place (the
-    /// most recent history track at the panel's
-    /// bottom) or on the header's resting place (the
-    /// position the panel opens at) gives one light
-    /// tap. The generator is kept prepared so the
-    /// tap lands at full strength the moment the
-    /// panel stops. The target can be proposed more
-    /// than once for one gesture, so repeated
-    /// proposals for the same resting place within
-    /// half a second give one tap, while settling
-    /// on a different place taps again after a
-    /// short interval. A scroll already resting at
-    /// a place stays silent.
-    private static let catchGenerator =
-        UIImpactFeedbackGenerator(style: .rigid)
-    private static var lastCatchHapticAt: Date = .distantPast
-    private static var lastCatchHapticPlace: CGFloat = .nan
-
-    private func catchHaptic(at place: CGFloat) {
-        let now = Date()
-        let sinceLast = now.timeIntervalSince(Self.lastCatchHapticAt)
-        let samePlace = abs(place - Self.lastCatchHapticPlace) <= 1
-        guard sinceLast > (samePlace ? 0.5 : 0.15) else { return }
-        Self.lastCatchHapticAt = now
-        Self.lastCatchHapticPlace = place
-        Self.catchGenerator.prepare()
-        Self.catchGenerator.impactOccurred(intensity: 0.55)
-        Self.catchGenerator.prepare()
-    }
-
+private struct PanelSnapBehavior {
     /// Where the current scroll set out from, and
     /// where the last one came to rest. A scroll's
     /// direction only reads against its starting
@@ -138,20 +105,6 @@ private struct PanelSnapBehavior: ScrollTargetBehavior {
 
     static func clearScrollStart() {
         scrollStartOffset = .nan
-    }
-
-    /// The header's measured place in the content,
-    /// recorded as it is measured. The behavior is
-    /// handed a copy when the panel is built, before
-    /// the history above the header has its final
-    /// height, so the measured copy is the one the
-    /// catch decision trusts once it exists.
-    private static var measuredHeaderOffset: CGFloat = 0
-
-    static func recordHeaderOffset(_ offset: CGFloat) {
-        if offset > 40 {
-            measuredHeaderOffset = offset
-        }
     }
 
     /// Where a scroll proposing `proposed` should
@@ -278,22 +231,169 @@ private struct PanelSnapBehavior: ScrollTargetBehavior {
         }
         return nil
     }
+}
 
-    func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
-        let proposed = target.rect.minY
-        let measured = Self.measuredHeaderOffset
-        guard let settled = Self.settledPlace(
-            proposed: proposed,
-            headerOffset: measured > 40 ? measured : headerOffset,
-            containerHeight: context.containerSize.height
-        ) else {
-            Self.recordResting(offset: proposed)
-            return
+/// The panel catches on its resting places while a
+/// scroll is still moving, the way the stock queue
+/// does: one gesture from the header stops at the
+/// history's place instead of sailing through it
+/// into the history, and one from there stops back
+/// at the header. The next gesture from a resting
+/// place browses on freely. The catch is applied
+/// to the underlying scroll view's offset as it
+/// moves, because deciding only where a scroll
+/// would land let a drag carry straight through
+/// both places with nothing felt. Landing between
+/// the places still settles by the decision above.
+private struct PanelSnapClamp: UIViewRepresentable {
+    var headerOffset: CGFloat
+    var containerHeight: CGFloat
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.isUserInteractionEnabled = false
+        context.coordinator.host = view
+        context.coordinator.headerOffset = headerOffset
+        context.coordinator.containerHeight = containerHeight
+        DispatchQueue.main.async { context.coordinator.attach() }
+        return view
+    }
+
+    func updateUIView(_ view: UIView, context: Context) {
+        context.coordinator.host = view
+        context.coordinator.headerOffset = headerOffset
+        context.coordinator.containerHeight = containerHeight
+        if !context.coordinator.isAttached {
+            DispatchQueue.main.async { context.coordinator.attach() }
         }
-        target.rect.origin.y = settled
-        Self.recordResting(offset: settled)
-        if abs(proposed - settled) > 0.25 {
-            catchHaptic(at: settled)
+    }
+
+    static func dismantleUIView(_ view: UIView, coordinator: Coordinator) {
+        coordinator.detach()
+    }
+
+    final class Coordinator: NSObject {
+        weak var host: UIView?
+        var headerOffset: CGFloat = 0
+        var containerHeight: CGFloat = 0
+        private weak var scrollView: UIScrollView?
+        private var observation: NSKeyValueObservation?
+        private var startOffset: CGFloat = .nan
+        private var caught = false
+        private var clamping = false
+        private let generator = UIImpactFeedbackGenerator(style: .rigid)
+        var isAttached: Bool { scrollView != nil }
+
+        func attach() {
+            guard let host, let window = host.window else { return }
+            if let scrollView, scrollView.window === window { return }
+            // The clamp sits behind the panel at the
+            // panel's own frame, so the panel's scroll
+            // view is the one sharing that frame.
+            let hostFrame = host.convert(host.bounds, to: window)
+            var best: UIScrollView?
+            var bestScore = CGFloat.greatestFiniteMagnitude
+            func walk(_ view: UIView) {
+                if let scroll = view as? UIScrollView,
+                   scroll.contentSize.height > scroll.bounds.height + 1 {
+                    let frame = scroll.convert(scroll.bounds, to: window)
+                    let score = abs(frame.minX - hostFrame.minX)
+                        + abs(frame.minY - hostFrame.minY)
+                        + abs(frame.width - hostFrame.width)
+                        + abs(frame.height - hostFrame.height)
+                    if score < bestScore {
+                        bestScore = score
+                        best = scroll
+                    }
+                }
+                for sub in view.subviews { walk(sub) }
+            }
+            walk(window)
+            guard let found = best, bestScore < 4 else { return }
+            detach()
+            scrollView = found
+            found.panGestureRecognizer.addTarget(
+                self, action: #selector(handlePan(_:)))
+            observation = found.observe(\.contentOffset, options: [.new]) {
+                [weak self] scroll, _ in
+                self?.offsetMoved(scroll)
+            }
+        }
+
+        func detach() {
+            observation?.invalidate()
+            observation = nil
+            scrollView?.panGestureRecognizer.removeTarget(
+                self, action: #selector(handlePan(_:)))
+            scrollView = nil
+            startOffset = .nan
+            caught = false
+        }
+
+        @objc private func handlePan(_ gesture: UIPanGestureRecognizer) {
+            guard let scrollView else { return }
+            if gesture.state == .began {
+                startOffset = scrollView.contentOffset.y
+                caught = false
+                generator.prepare()
+            }
+        }
+
+        private func offsetMoved(_ scroll: UIScrollView) {
+            guard !clamping, headerOffset > 40, containerHeight > 0,
+                  scroll.isDragging || scroll.isDecelerating else { return }
+            if startOffset.isNaN {
+                startOffset = scroll.contentOffset.y
+            }
+            let header = headerOffset
+            let history = max(header - containerHeight, 0)
+            let offset = scroll.contentOffset.y
+            let start = startOffset
+            var boundary: CGFloat?
+            if start >= header - 8 {
+                if start <= header + 8, offset < history {
+                    boundary = history
+                } else if start > header + 8, offset < header {
+                    boundary = header
+                }
+            } else if start <= history + 8 {
+                if start >= history - 8, offset > header {
+                    boundary = header
+                } else if start < history - 8, offset > history {
+                    boundary = history
+                }
+            } else if offset < history {
+                boundary = history
+            } else if offset > header {
+                boundary = header
+            }
+            // A history that fits the panel rests at
+            // the very top, where the scroll view's
+            // own edge already stops it; only the tap
+            // is owed there, and the bounce past the
+            // top is left alone.
+            if history == 0, start >= header - 8, start <= header + 8,
+               offset <= 0.5 {
+                if !caught {
+                    caught = true
+                    generator.impactOccurred(intensity: 0.55)
+                    generator.prepare()
+                }
+                return
+            }
+            guard let boundary else { return }
+            clamping = true
+            scroll.setContentOffset(
+                CGPoint(x: scroll.contentOffset.x, y: boundary),
+                animated: false)
+            clamping = false
+            if !caught {
+                caught = true
+                generator.impactOccurred(intensity: 0.55)
+                generator.prepare()
+            }
         }
     }
 }
@@ -2882,7 +2982,10 @@ struct PlayerView: View {
                 // not move the artwork row.
                 .contentMargins(.top, 0, for: .scrollContent)
                 .contentMargins(.horizontal, 0, for: .scrollContent)
-                .scrollTargetBehavior(PanelSnapBehavior(headerOffset: panelHeaderContentY + 4))
+                .background(
+                    PanelSnapClamp(headerOffset: panelHeaderContentY + 4,
+                                   containerHeight: panelContainerHeight)
+                )
                 .background(
                     GeometryReader { geo in
                         Color.clear
@@ -2901,11 +3004,13 @@ struct PlayerView: View {
                     panelScrollActive = active
                     panelScrollHolding = holding
                     if !active {
-                        schedulePanelRestSettle(proxy: proxy)
+                        schedulePanelRestSettle(proxy: proxy, delay: 50_000_000)
                     }
                 }
                 .onChange(of: panelHeaderMeasuredTop) { _, _ in
-                    schedulePanelRestSettle(proxy: proxy)
+                    if #unavailable(iOS 18.0, macOS 15.0) {
+                        schedulePanelRestSettle(proxy: proxy)
+                    }
                 }
                 .onPreferenceChange(PanelContainerHeightKey.self) { height in
                     if abs(height - panelContainerHeight) > 0.5 {
@@ -2921,7 +3026,6 @@ struct PlayerView: View {
                     }
                 }
                 .onPreferenceChange(PanelHeaderContentKey.self) { contentY in
-                    PanelSnapBehavior.recordHeaderOffset(contentY + 4)
                     if abs(contentY - panelHeaderContentY) > 0.5 {
                         panelHeaderContentY = contentY
                         // The content above the header
@@ -2983,10 +3087,11 @@ struct PlayerView: View {
     /// scrolling further into the queue stay free, and
     /// nothing here runs while a finger still holds
     /// the panel where the scroll phase is reported.
-    private func schedulePanelRestSettle(proxy: ScrollViewProxy) {
+    private func schedulePanelRestSettle(proxy: ScrollViewProxy,
+                                         delay: UInt64 = 450_000_000) {
         panelRestSettleTask?.cancel()
         panelRestSettleTask = Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 450_000_000)
+            try? await Task.sleep(nanoseconds: delay)
             guard !Task.isCancelled, showHistory,
                   !panelScrollHolding else { return }
             settlePanelAtRest(proxy: proxy)

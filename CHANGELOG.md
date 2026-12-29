@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.92
+
+- キュー画面で、履歴側へスクロールすると履歴の位置（最新の履歴が一番下になる場所）で、戻すと初期画面の位置で、触覚付きで引っかかって止まるようになった。今まではスクロールが終わる場所の判定だけで引っかけようとしていたため、ドラッグやフリックでそのまま両方の位置を通り過ぎてしまい、引っかかりも触覚も感じられなかった。これからはスクロールしている最中に引っかかりが効き、1回のスクロールでは履歴の位置か初期画面の位置で止まる。止まった場所からもう一度スクロールすれば、履歴をさらに見返したり、キューをさらに進めたりできる形は今までどおり。途中で離して両方の位置の間に止まった場合も、近い方の位置に収まる。
+
+- The queue panel now catches with a tap at the history's place (the most recent history track at the panel's bottom) when scrolling toward the history, and at the opening place when scrolling back. Before, the catch only judged where a scroll would land, so a drag or flick carried straight through both places with nothing felt. The catch now engages while the scroll is still moving, and one scroll stops at the history's place or the opening place. Scrolling again from a resting place still browses further up the history or further down the queue, and letting go between the two places still settles onto one of them.
+
 ## v17.33.91
 
 - 歌詞のタイミング調整の標準が+0.5秒になった。調整したことがない場合は、設定画面でも+0.5秒と表示され、ハイライトが歌い出しより少し早く進む形になる。すでにタイミング調整を設定している場合は、その保存された値がそのまま使われ、勝手に変わらない。曲ごとに設定したずれも今までどおり優先される。
