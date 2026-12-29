@@ -4749,11 +4749,13 @@ private struct ProgressSection: View {
 
 
 /// Choosing another song's lyrics for the
-/// playing take, and stretching the opening
-/// interlude for a longer intro. The choice and
-/// the stretch are saved per track in
-/// LyricsPrefsStore, so they come back the next
-/// time this take plays.
+/// playing take, stretching the opening
+/// interlude for a longer intro, and matching
+/// the lyric speed to a different live tempo.
+/// The choice, the stretch and the speed are
+/// saved per track in LyricsPrefsStore, so
+/// they come back the next time this take
+/// plays.
 struct LyricsSourcePickerView: View {
     var track: Track
 
@@ -4769,6 +4771,13 @@ struct LyricsSourcePickerView: View {
         Binding(
             get: { prefs.introExtension(for: track.videoId) },
             set: { prefs.setIntroExtension($0, for: track.videoId) }
+        )
+    }
+
+    private var speedBinding: Binding<Double> {
+        Binding(
+            get: { prefs.speed(for: track.videoId) },
+            set: { prefs.setSpeed($0, for: track.videoId) }
         )
     }
 
@@ -4833,6 +4842,39 @@ struct LyricsSourcePickerView: View {
                     Text("イントロの間奏")
                 } footer: {
                     Text("ライブ映像でイントロが長いとき、その分だけ歌詞の開始を遅らせます。冒頭の間奏が長くなり、以降の歌詞も同じだけ後ろにずれます。")
+                }
+                Section {
+                    HStack {
+                        Text("歌詞のスピード")
+                        Spacer()
+                        Text(String(format: "%.2f倍",
+                                    prefs.speed(for: track.videoId)))
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
+                    }
+                    Slider(value: speedBinding, in: 0.8...1.2, step: 0.01)
+                    // Borderless, as in the intro row
+                    // above, so each button takes its
+                    // own tap.
+                    HStack {
+                        Button("-0.01倍") { nudgeSpeed(-0.01) }
+                            .buttonStyle(.borderless)
+                        Spacer()
+                        Button("+0.01倍") { nudgeSpeed(0.01) }
+                            .buttonStyle(.borderless)
+                        Spacer()
+                        Button("+0.05倍") { nudgeSpeed(0.05) }
+                            .buttonStyle(.borderless)
+                    }
+                    if prefs.speed(for: track.videoId) != 1 {
+                        Button("等速に戻す") {
+                            prefs.setSpeed(1, for: track.videoId)
+                        }
+                    }
+                } header: {
+                    Text("歌詞のスピード")
+                } footer: {
+                    Text("ライブのテンポが元の曲と違うとき、歌詞の進む速さを合わせます。1.00倍より大きくすると速く進み、小さくするとゆっくり進みます。イントロで合わせた歌い出しの位置はそのままで、それ以降の間隔が変わります。")
                 }
                 Section("曲を検索") {
                     HStack(spacing: 8) {
@@ -4910,6 +4952,14 @@ struct LyricsSourcePickerView: View {
         let current = prefs.introExtension(for: track.videoId)
         prefs.setIntroExtension(min(120, max(0, current + delta)),
                                 for: track.videoId)
+    }
+
+    private func nudgeSpeed(_ delta: Double) {
+        let current = prefs.speed(for: track.videoId)
+        // Round to the slider's step so repeated
+        // nudges land on clean hundredths.
+        let nudged = ((current + delta) * 100).rounded() / 100
+        prefs.setSpeed(nudged, for: track.videoId)
     }
 
     private func runSearch() {
@@ -5124,7 +5174,7 @@ struct TrackLyricsSettingsView: View {
                          ? "歌詞を貼り付けて、再生しながら行ごとに時刻を付けられます。設定した歌詞は、取得した歌詞より優先して表示されます。"
                          : "行の削除、文字の修正、間奏ドットの非表示をこの曲だけに保存できます。")
                 }
-                if prefs.provider(for: track.videoId) != nil || prefs.offset(for: track.videoId) != nil || prefs.sourceTrack(for: track.videoId) != nil || prefs.introExtension(for: track.videoId) > 0 {
+                if prefs.provider(for: track.videoId) != nil || prefs.offset(for: track.videoId) != nil || prefs.sourceTrack(for: track.videoId) != nil || prefs.introExtension(for: track.videoId) > 0 || prefs.speed(for: track.videoId) != 1 {
                     Section {
                         Button("この曲の設定をリセット", role: .destructive) {
                             prefs.clear(for: track.videoId)

@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.83
+
+- ライブ・テレビの曲で、歌詞のスピードも調節できるようになった。「歌詞を選択」の画面で0.80倍から1.20倍まで0.01倍刻みで決められ、-0.01倍・+0.01倍・+0.05倍のボタンと「等速に戻す」もある。1.00倍より大きくすると歌詞が速く進み、小さくするとゆっくり進むので、ライブのテンポが元の曲と違っても最後まで合わせられる。イントロを伸ばす調整と組み合わせて使え、イントロで合わせた歌い出しの位置はそのままで、それ以降の間隔が変わる。スピードもその曲だけに保存され、データの書き出し・読み込みにも含まれる。通常の曲では今までどおり出ない。
+
+- Live / television tracks can now adjust the lyric speed as well. In the "Select lyrics" screen it runs from 0.80x to 1.20x in 0.01x steps, with -0.01x / +0.01x / +0.05x buttons and a return to normal speed. Above 1.00x the lyrics run faster and below it slower, so a live tempo that differs from the original song still lines up at the end. It combines with the intro stretch: the first line stays where the intro put it, and the spacing after it changes. The speed is saved per track and included in data export and import. Ordinary songs still do not show it.
+
 ## v17.33.82
 
 - 「歌詞を選択」の文字付きボタンは、ライブ・テレビの曲の歌詞を初めて開いたときだけ出るようになった。その後は三点リーダーのメニューの中に「歌詞を選択」が入るので、そこから開ける。通常の曲では今までどおり出ない。あわせて、イントロを伸ばす調整の「-1秒」を押しても秒数が増えてしまう問題を直した。-1秒で1秒減り、+1秒・+5秒はその分だけ増える。スライダー、「伸ばさない」、秒数の保存は今までどおり。

@@ -260,18 +260,31 @@ struct LyricsView: View {
         // opening interlude (dots or the grey wait)
         // stretches by exactly that much and the
         // rest of the song keeps its own spacing.
-        // Custom edits are applied first, on the
-        // unshifted times their keys were made from.
+        // A different live tempo then scales the
+        // spacing after the first line: the first
+        // line stays where the intro put it, and
+        // every later start, end and syllable
+        // moves closer together or further apart
+        // by the speed. Custom edits are applied
+        // first, on the unshifted times their keys
+        // were made from.
         let introExtension = lyricsPrefs.introExtension(
             for: track?.videoId ?? "")
-        let shownLines = introExtension > 0
+        let speed = lyricsPrefs.speed(
+            for: track?.videoId ?? "")
+        let anchor = applied.lines.first?.time ?? 0
+        func retimed(_ time: Double) -> Double {
+            introExtension + anchor + (time - anchor) / speed
+        }
+        let shownLines = introExtension > 0 || speed != 1
             ? applied.lines.map { line -> LyricLine in
                 var line = line
-                line.time += introExtension
-                line.endTime = line.endTime.map { $0 + introExtension }
+                line.time = retimed(line.time)
+                line.endTime = line.endTime.map(retimed)
                 line.syllables = line.syllables?.map { syllable in
                     var syllable = syllable
-                    syllable.time += introExtension
+                    syllable.time = retimed(syllable.time)
+                    syllable.duration /= speed
                     return syllable
                 }
                 return line
@@ -281,7 +294,7 @@ struct LyricsView: View {
             lines: shownLines,
             hiddenDotsBefore: applied.hiddenDotsBefore,
             forcedDotsBefore: applied.forcedDotsBefore,
-            outroDotsStart: applied.outroDotsStart.map { $0 + introExtension },
+            outroDotsStart: applied.outroDotsStart.map(retimed),
             provider: provider,
             composer: composer,
             hasLrcRedParts: hasLrcRedParts,

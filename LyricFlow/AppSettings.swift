@@ -415,6 +415,13 @@ final class LyricsPrefsStore: ObservableObject {
         /// longer than the chosen song's. The
         /// whole lyric timing moves by this much.
         var introExtension: Double?
+        /// How fast the lyric timing runs on
+        /// this take, for a live tempo that
+        /// differs from the chosen song's.
+        /// 1 is the song's own speed; nil is
+        /// the same, so entries saved before
+        /// it existed still decode.
+        var speed: Double?
     }
 
     @Published private(set) var entries: [String: Entry] = [:]
@@ -468,6 +475,17 @@ final class LyricsPrefsStore: ObservableObject {
         store(entry, for: videoId)
     }
 
+    func speed(for videoId: String) -> Double {
+        min(1.2, max(0.8, entries[videoId]?.speed ?? 1))
+    }
+
+    func setSpeed(_ speed: Double, for videoId: String) {
+        var entry = entries[videoId] ?? Entry()
+        let clamped = min(1.2, max(0.8, speed))
+        entry.speed = abs(clamped - 1) < 0.000_1 ? nil : clamped
+        store(entry, for: videoId)
+    }
+
     func clear(for videoId: String) {
         entries.removeValue(forKey: videoId)
         persist()
@@ -484,7 +502,7 @@ final class LyricsPrefsStore: ObservableObject {
     }
 
     private func store(_ entry: Entry, for videoId: String) {
-        if entry.provider == nil && entry.offset == nil && entry.sourceTrack == nil && entry.introExtension == nil {
+        if entry.provider == nil && entry.offset == nil && entry.sourceTrack == nil && entry.introExtension == nil && entry.speed == nil {
             entries.removeValue(forKey: videoId)
         } else {
             entries[videoId] = entry
