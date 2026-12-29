@@ -372,9 +372,10 @@ final class PlayerController: ObservableObject {
         case off, all, one
     }
 
-    /// The history panel's four pills ( modelled on the stock app's panel):
-    /// shuffle, repeat, autoplay (the infinity pill) and
-    /// crossfade. All four are real modes — no decorative
+    /// The history panel's playback pills (modelled on the
+    /// stock app's panel): shuffle, repeat and autoplay
+    /// (the infinity pill); the fourth pill is the still /
+    /// video choice. All are real modes -- no decorative
     /// controls.
     @Published var shuffleEnabled: Bool = false
     @Published var repeatMode: RepeatMode = .off
@@ -384,9 +385,10 @@ final class PlayerController: ObservableObject {
     @Published var autoplayEnabled: Bool = true {
         didSet { schedulePrefetch() }
     }
-    /// The crossfade pill: the outgoing track fades out
-    /// over its last seconds and the incoming one fades
-    /// in. A fade-through, not an overlap: the streams
+    /// Crossfade, switched from the playback settings:
+    /// the outgoing track fades out over its last
+    /// seconds and the incoming one fades in. A
+    /// fade-through, not an overlap: the streams
     /// resolve and download one at a time, so the two
     /// tracks cannot genuinely overlap yet.
     @Published var crossfadeEnabled: Bool = false

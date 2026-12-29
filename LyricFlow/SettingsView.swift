@@ -260,6 +260,7 @@ struct SettingsView: View {
                 SecureField("Last.fm APIキー（おすすめの曲）", text: $lastfmApiKey)
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
+                Toggle("クロスフェード", isOn: $player.crossfadeEnabled)
                 Picker("クロスフェードの長さ", selection: $crossfadeSeconds) {
                     Text("2秒").tag(2.0)
                     Text("4秒").tag(4.0)

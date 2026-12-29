@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.54
+
+- 履歴パネルのクロスフェードのボタンが、静止画と動画の切り替えボタンになった。シャッフル、リピート、AutoPlayの右にある4つ目のボタンで、静止画のときは写真のマーク、動画のときは再生マーク付きの四角が出て、動画表示中は他のボタンと同じく白く光る。押すたびに静止画と動画が切り替わる。動画がない曲（アルバム音源、ローカル曲など）ではボタンは薄くなって押せない。配置と大きさは今までのボタンの枠のままで、他の要素は今までどおり。メニューの「動画で表示／静止画で表示」も残っていて、ボタンと状態は食い違わない。デフォルトは静止画で、曲が変わると静止画に戻り、背景の色は動画にしても静止画のジャケ写から取る形も今までどおり。クロスフェード自体は消えておらず、設定の「再生」にオン／オフが移り、長さの設定もそのまま残っている。
+
+- The history panel's crossfade button is now the still / video switch. It is the fourth pill, to the right of shuffle, repeat and AutoPlay: a photo glyph while the still jacket shows, a play-marked rectangle while the video shows, lit white like the other active pills during video. Each tap flips between still and video. On a track with no video of its own -- album audio, a local file -- the pill stays in place, dimmed and inert. Its place and size are the old button's frame, and nothing else moved. The menu's "Show video / Show still" row remains and never disagrees with the pill. The still jacket is still the default, the choice still ends when the track changes, and the background colours still come from the still jacket even during video. Crossfade itself is not gone: its on / off switch moved to the Playback settings, beside the length setting, which is unchanged.
+
 ## v17.33.53
 
 - シークバーの下に出るDolby Atmosのロゴが1.5pt大きくなった。文字は12ptから13.5ptになり、左のマークも同じ比率で12.4×8.5ptから13.95×9.6ptになった。星、三点リーダー、シークバー、ボタン、他の文字の大きさと位置は今までどおり。SingのときはDolbyロゴが出ない形も今までどおり。

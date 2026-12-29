@@ -365,9 +365,10 @@ struct PlayerView: View {
     @State private var videoAvailable: Bool = false
     /// The video display choice for the current
     /// track. The still jacket is the default: this
-    /// turns on only from the menu, and resets on
-    /// every track change, so a choice made for one
-    /// track never carries into the next.
+    /// turns on only from the menu or the history
+    /// panel's pill, and resets on every track
+    /// change, so a choice made for one track never
+    /// carries into the next.
     @State private var videoChosen: Bool = false
     /// The muted video stream resolved for the
     /// current track after the choice, and the
@@ -1653,7 +1654,9 @@ struct PlayerView: View {
         videoAvailable = type != nil && type != "MUSIC_VIDEO_TYPE_ATV"
     }
 
-    /// The menu's video / still choice. Choosing
+    /// The video / still choice, shared by the menu
+    /// row and the history panel's pill so the two
+    /// never disagree. Choosing
     /// the video resolves its muted stream; the
     /// audio, the background (still taken from the
     /// jacket) and the layout are untouched. A
@@ -2558,8 +2561,25 @@ struct PlayerView: View {
                                     loadRecommendations()
                                 }
                             }
-                            playbackPill(systemImage: "arrow.2.squarepath", active: player.crossfadeEnabled) {
-                                player.crossfadeEnabled.toggle()
+                            // The still / video choice, in the
+                            // frame the crossfade pill used to
+                            // occupy. The glyph shows the
+                            // current form -- photo for the
+                            // still jacket, play.rectangle for
+                            // the video -- and the pill lights
+                            // up while the video is showing,
+                            // like the other active pills. A
+                            // track with no video of its own
+                            // keeps the pill in place but dimmed
+                            // and inert, so the row never
+                            // changes shape between tracks.
+                            playbackPill(systemImage: videoChosen ? "play.rectangle" : "photo",
+                                         active: videoChosen,
+                                         enabled: videoAvailable && player.currentTrack != nil,
+                                         accessibilityLabel: videoChosen ? "静止画で表示" : "動画で表示") {
+                                if let track = player.currentTrack {
+                                    toggleVideoDisplay(track: track)
+                                }
                             }
                         }
                         .padding(.top, 6)
@@ -3007,16 +3027,26 @@ struct PlayerView: View {
     /// translucent capsule with a centred glyph; active
     /// pills are near-white with a dark glyph, like the
     /// stock app.
-    private func playbackPill(systemImage: String, active: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+    private func playbackPill(systemImage: String, active: Bool, enabled: Bool = true,
+                              accessibilityLabel: String? = nil,
+                              action: @escaping () -> Void) -> some View {
+        let button = Button(action: action) {
             Image(systemName: systemImage)
                 .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(active ? Color.black : Color.white)
+                .foregroundStyle(!enabled ? Color.white.opacity(0.35)
+                                 : active ? Color.black : Color.white)
                 .frame(maxWidth: .infinity)
                 .frame(height: 38)
-                .background(Capsule().fill(active ? Color.white.opacity(0.92) : Color.white.opacity(0.16)))
+                .background(Capsule().fill(active && enabled ? Color.white.opacity(0.92)
+                                           : Color.white.opacity(enabled ? 0.16 : 0.08)))
         }
         .buttonStyle(.plain)
+        .disabled(!enabled)
+        if let accessibilityLabel {
+            button.accessibilityLabel(accessibilityLabel)
+        } else {
+            button
+        }
     }
 
     private func panelRow(_ track: Track,
