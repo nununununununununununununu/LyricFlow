@@ -565,7 +565,7 @@ struct HomeView: View {
         } label: {
             VStack(alignment: .leading, spacing: 6) {
                 cardArtwork(track)
-                Text(track.title)
+                Text(track.displayTitle)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
@@ -1125,7 +1125,7 @@ struct LibraryView: View {
             }
             .aspectRatio(1, contentMode: .fit)
             .clipShape(RoundedRectangle(cornerRadius: 10))
-            Text(track.title)
+            Text(track.displayTitle)
                 .font(.system(size: 9.5, weight: .semibold))
                 .foregroundStyle(.primary)
                 .lineLimit(1)
@@ -3094,7 +3094,7 @@ private struct PlaylistAlbumStylePage<Artwork: View, ToolbarMenu: View, RowMenu:
                                 .foregroundStyle(secondaryText)
                                 .frame(width: 16, alignment: .leading)
                             VStack(alignment: .leading, spacing: 1) {
-                                Text(track.title)
+                                Text(track.displayTitle)
                                     .font(.system(size: 14))
                                     .foregroundStyle(primaryText)
                                     .lineLimit(1)
@@ -3121,7 +3121,7 @@ private struct PlaylistAlbumStylePage<Artwork: View, ToolbarMenu: View, RowMenu:
                         ControlGroup {
                             DownloadTileButton(track: track)
                             FavoriteTileButton(track: track)
-                            ShareLink(item: "\(track.title) — \(track.shownArtist)") {
+                            ShareLink(item: "\(track.displayTitle) — \(track.shownArtist)") {
                                 Label("共有", systemImage: "square.and.arrow.up")
                             }
                         }
@@ -3834,7 +3834,7 @@ struct AlbumLocalTrackPickerView: View {
                                 .frame(width: 44, height: 44)
                                 .clipShape(RoundedRectangle(cornerRadius: 6))
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(track.title)
+                                    Text(track.displayTitle)
                                         .foregroundStyle(.primary)
                                         .lineLimit(1)
                                     if !track.shownArtist.isEmpty {
@@ -3958,7 +3958,7 @@ struct AlbumLocalTrackPickerView: View {
                             }
                         }
                     } header: {
-                        Text(track.title)
+                        Text(track.displayTitle)
                     }
                 }
             }
@@ -5706,7 +5706,7 @@ struct ArtistPageView: View {
             .frame(width: 44, height: 44)
             .clipShape(RoundedRectangle(cornerRadius: 6))
             VStack(alignment: .leading, spacing: 0) {
-                Text(track.title)
+                Text(track.displayTitle)
                     .font(.system(size: 14))
                     .foregroundStyle(.white)
                     .lineLimit(1)
@@ -5898,7 +5898,7 @@ struct TopSongsListView: View {
             .frame(width: 44, height: 44)
             .clipShape(RoundedRectangle(cornerRadius: 6))
             VStack(alignment: .leading, spacing: 0) {
-                Text(track.title)
+                Text(track.displayTitle)
                     .font(.system(size: 14))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
@@ -6106,7 +6106,7 @@ struct GenrePageView: View {
                                             }
                                             .frame(width: 160, height: 160)
                                             .clipShape(RoundedRectangle(cornerRadius: 10))
-                                            Text(track.title)
+                                            Text(track.displayTitle)
                                                 .font(.subheadline.weight(.medium))
                                                 .foregroundStyle(.primary)
                                                 .lineLimit(2)
@@ -7379,7 +7379,7 @@ struct AlbumPageView: View {
                                 .font(.system(size: 14))
                                 .foregroundStyle(secondaryText)
                                 .frame(width: 16, alignment: .leading)
-                            Text(track.title)
+                            Text(track.displayTitle)
                                 .font(.system(size: 14))
                                 .foregroundStyle(primaryText)
                                 .lineLimit(1)
@@ -7398,7 +7398,7 @@ struct AlbumPageView: View {
                         ControlGroup {
                             DownloadTileButton(track: track)
                             FavoriteTileButton(track: track)
-                            ShareLink(item: "\(track.title) — \(track.shownArtist)") {
+                            ShareLink(item: "\(track.displayTitle) — \(track.shownArtist)") {
                                 Label("共有", systemImage: "square.and.arrow.up")
                             }
                         }
@@ -7471,7 +7471,7 @@ struct AlbumPageView: View {
                                     .font(.system(size: 14))
                                     .foregroundStyle(secondaryText)
                                     .frame(width: 16, alignment: .leading)
-                                Text(track.title)
+                                Text(track.displayTitle)
                                     .font(.system(size: 14))
                                     .foregroundStyle(primaryText)
                                     .lineLimit(1)

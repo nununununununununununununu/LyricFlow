@@ -294,7 +294,7 @@ struct LyricsView: View {
             trackId: track?.videoId ?? "",
             animationsPaused: animationsPaused,
             shareLyricsRequest: shareLyricsRequest,
-            cardTitle: track?.title ?? "",
+            cardTitle: track?.displayTitle ?? "",
             cardArtist: track?.shownArtist ?? "",
             cardArtworkURL: track.flatMap { player.artworkURL(for: $0) },
             fontWeightName: fontWeightName

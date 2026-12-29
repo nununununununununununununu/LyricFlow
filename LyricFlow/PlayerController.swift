@@ -3069,7 +3069,7 @@ final class PlayerController: ObservableObject {
     private func updateNowPlayingInfo() {
         guard let track = currentTrack else { return }
         var info: [String: Any] = [:]
-        info[MPMediaItemPropertyTitle] = track.title
+        info[MPMediaItemPropertyTitle] = track.displayTitle
         info[MPMediaItemPropertyArtist] = track.shownArtist
         if !track.album.isEmpty { info[MPMediaItemPropertyAlbumTitle] = track.album }
         info[MPMediaItemPropertyPlaybackDuration] = duration

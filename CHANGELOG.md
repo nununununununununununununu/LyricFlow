@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.80
+
+- ライブ・テレビ映像のタイトルから、先頭のアーティスト名が外れるようになった。「Mrs. GREEN APPLE – lulu.【LIVE from …】」のような動画タイトルは「lulu.【LIVE from …】」と出て、アーティスト欄と重ならなくなった。保存済みのライブ曲でも同じように出る。タイトル先頭にアーティスト名がない曲と、通常の曲のタイトルは今までどおり。
+
+- Live / television titles no longer repeat the artist name at their head. A video title such as "Mrs. GREEN APPLE – lulu.【LIVE from ...】" now shows as "lulu.【LIVE from ...】", beside the artist slot instead of repeating it, including for live tracks already saved. Titles without the artist name at the head, and ordinary songs, are unchanged.
+
 ## v17.33.79
 
 - ライブ・テレビ映像のジャケ写が、プレイヤーの大きい表示でも粗くならなくなった。検索で渡されるサムネイルは400×225しかなく、正方形に切り取ると225ピクセル分しか残らなかったため、プレイヤーでは同じ映像の1280×720の静止画を使うようになった。高画質の静止画がない映像では、今までのサムネイルがそのまま出る。正方形の中央切り取りと、背景の色の取り方は今までどおり。

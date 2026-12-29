@@ -689,7 +689,7 @@ struct MiniPlayerAccessory: View {
     /// other line back.
     private func marqueeCycleDuration(track: Track, width: CGFloat) -> Double? {
         var lines: [(String, UIFont)] = [
-            (track.title, .systemFont(ofSize: 12.5, weight: .semibold))
+            (track.displayTitle, .systemFont(ofSize: 12.5, weight: .semibold))
         ]
         if !track.artist.isEmpty {
             lines.append((track.shownArtist, .systemFont(ofSize: 10)))
@@ -790,7 +790,7 @@ struct MiniPlayerAccessory: View {
                     let cycle = marqueeCycleDuration(track: track, width: viewportWidth)
                     VStack(alignment: .leading, spacing: 0) {
                         MarqueeText(
-                            text: track.title,
+                            text: track.displayTitle,
                             uiFont: .systemFont(ofSize: 12.5, weight: .semibold),
                             color: .primary,
                             height: 15,
@@ -1026,7 +1026,7 @@ struct MiniPlayerBar: View {
             HStack(spacing: 10) {
                 artwork(track)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(track.title)
+                    Text(track.displayTitle)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.primary)
                         .lineLimit(1)
@@ -1148,7 +1148,7 @@ private struct MacPlaybackBar: View {
         HStack(spacing: 12) {
             artwork
             VStack(alignment: .leading, spacing: 2) {
-                Text(player.currentTrack?.title ?? "再生停止中")
+                Text(player.currentTrack?.displayTitle ?? "再生停止中")
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
@@ -1644,7 +1644,7 @@ struct StandaloneMiniPlayerView: View {
         VStack(spacing: 14) {
             artwork
             VStack(spacing: 3) {
-                Text(player.currentTrack?.title ?? "再生停止中")
+                Text(player.currentTrack?.displayTitle ?? "再生停止中")
                     .font(.headline)
                     .lineLimit(1)
                 Text(player.currentTrack?.shownArtist ?? "LyricFlow")

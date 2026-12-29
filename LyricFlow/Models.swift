@@ -235,6 +235,95 @@ struct Track: Identifiable, Codable, Hashable {
         return album
     }
 
+    /// The title as shown in title slots: a live /
+    /// television video often carries the artist
+    /// name at the head of its video title
+    /// ("Artist – Song【LIVE from ...】"), which
+    /// repeats the artist slot beside it, so the
+    /// leading artist name and its separator are
+    /// cut for display. The stored title keeps
+    /// the full video title for searching and
+    /// matching, and an ordinary track's title is
+    /// shown as it is.
+    var displayTitle: String {
+        guard isPerformance else { return title }
+        return Track.titleWithoutLeadingArtist(
+            title,
+            artists: [artist, displayArtist, shownArtist])
+    }
+
+    /// `title` with a leading artist name cut,
+    /// when one of `artists` stands at its head
+    /// followed by a separator ("Artist – Song",
+    /// "Artist - Song", "Artist／Song"). Spacing
+    /// and case may differ between the title and
+    /// the stored name ("Mrs.GREEN APPLE" against
+    /// "Mrs. GREEN APPLE"). A name that merely
+    /// begins the song title itself, with no
+    /// separator after it, is left alone, as is
+    /// a title that would be emptied by the cut.
+    static func titleWithoutLeadingArtist(_ title: String,
+                                          artists: [String]) -> String {
+        let trimmed = title.trimmingCharacters(in: .whitespaces)
+        var candidates: [String] = []
+        for artist in artists {
+            var name = artist.trimmingCharacters(in: .whitespaces)
+            if name.lowercased().hasSuffix(" - topic") {
+                name = String(name.dropLast(" - topic".count))
+                    .trimmingCharacters(in: .whitespaces)
+            }
+            if name.count >= 2, !candidates.contains(name) {
+                candidates.append(name)
+            }
+        }
+        // The longest name first, so a short form
+        // of the name cannot cut into a longer one.
+        for name in candidates.sorted(by: { $0.count > $1.count }) {
+            guard let end = leadingNameEnd(in: trimmed, name: name)
+            else { continue }
+            var rest = trimmed[end...]
+                .trimmingCharacters(in: .whitespaces)
+            guard let separator = rest.first,
+                  "–—-‐−－/／|｜:：・~〜".contains(separator)
+            else { continue }
+            rest = rest.dropFirst()
+                .trimmingCharacters(in: .whitespaces)
+            if !rest.isEmpty { return rest }
+        }
+        return title
+    }
+
+    /// The index just past `name` at the head of
+    /// `title`, matching with spacing ignored and
+    /// case and character width folded, or nil
+    /// when the title does not start with the name.
+    private static func leadingNameEnd(in title: String,
+                                       name: String) -> String.Index? {
+        func folded(_ character: Character) -> String {
+            String(character).folding(
+                options: [.caseInsensitive, .widthInsensitive],
+                locale: nil)
+        }
+        var titleIndex = title.startIndex
+        var nameIndex = name.startIndex
+        while nameIndex < name.endIndex {
+            if name[nameIndex].isWhitespace {
+                nameIndex = name.index(after: nameIndex)
+                continue
+            }
+            while titleIndex < title.endIndex,
+                  title[titleIndex].isWhitespace {
+                titleIndex = title.index(after: titleIndex)
+            }
+            guard titleIndex < title.endIndex,
+                  folded(title[titleIndex]) == folded(name[nameIndex])
+            else { return nil }
+            titleIndex = title.index(after: titleIndex)
+            nameIndex = name.index(after: nameIndex)
+        }
+        return titleIndex
+    }
+
     /// Whether this track carries the ANTENNA
     /// jacket: the album is ANTENNA and the
     /// artist is Mrs. GREEN APPLE. Names are

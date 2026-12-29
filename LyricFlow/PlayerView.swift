@@ -971,7 +971,7 @@ struct PlayerView: View {
                 .animation(.spring(response: 0.5, dampingFraction: 0.8), value: player.isPlaying)
                 .padding(.top, 8)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(track.title)
+                    Text(track.displayTitle)
                         .font(.system(size: 19, weight: .bold))
                         .foregroundStyle(.white)
                         .lineLimit(1)
@@ -1444,7 +1444,7 @@ struct PlayerView: View {
         let artistFont = UIFont.systemFont(ofSize: small ? 13 : 17, weight: .regular)
         let titleHeight: CGFloat = small ? 20 : 24
         let artistHeight: CGFloat = small ? 18 : 22
-        let titleTextWidth = ceil((track.title as NSString).size(withAttributes: [.font: titleFont]).width) + 1
+        let titleTextWidth = ceil((track.displayTitle as NSString).size(withAttributes: [.font: titleFont]).width) + 1
         let artistTextWidth = ceil((track.shownArtist as NSString).size(withAttributes: [.font: artistFont]).width) + 1
         // The small header's two lines sit close
         // together: no spacing between the line boxes,
@@ -1457,7 +1457,7 @@ struct PlayerView: View {
                     openAlbum()
                 } label: {
                     MarqueeText(
-                        text: track.title,
+                        text: track.displayTitle,
                         uiFont: titleFont,
                         color: .white,
                         height: titleHeight,
@@ -1489,7 +1489,7 @@ struct PlayerView: View {
                 )
                 .equatable()
                 ArtistNameMenuButton(
-                    albumTitle: track.displayAlbum.isEmpty ? track.title : track.displayAlbum,
+                    albumTitle: track.displayAlbum.isEmpty ? track.displayTitle : track.displayAlbum,
                     artistName: track.shownArtist,
                     onAlbum: openAlbum,
                     onArtist: openArtist
@@ -2951,7 +2951,7 @@ struct PlayerView: View {
             let titleFont = UIFont.systemFont(ofSize: 15, weight: .semibold)
             let artistFont = UIFont.systemFont(ofSize: 13, weight: .regular)
             let titleWidth = max(geo.size.width - 166, 80)
-            let titleTextWidth = ceil((track.title as NSString).size(withAttributes: [.font: titleFont]).width) + 1
+            let titleTextWidth = ceil((track.displayTitle as NSString).size(withAttributes: [.font: titleFont]).width) + 1
             let artistTextWidth = ceil((track.shownArtist as NSString).size(withAttributes: [.font: artistFont]).width) + 1
             // Placed at the morph overlays' exact
             // coordinates rather than in a stack: a
@@ -2981,7 +2981,7 @@ struct PlayerView: View {
                             openAlbum()
                         } label: {
                             MarqueeText(
-                                text: track.title,
+                                text: track.displayTitle,
                                 uiFont: titleFont,
                                 color: .white,
                                 height: 20,
@@ -3004,7 +3004,7 @@ struct PlayerView: View {
                         )
                         .equatable()
                         ArtistNameMenuButton(
-                            albumTitle: track.displayAlbum.isEmpty ? track.title : track.displayAlbum,
+                            albumTitle: track.displayAlbum.isEmpty ? track.displayTitle : track.displayAlbum,
                             artistName: track.shownArtist,
                             onAlbum: openAlbum,
                             onArtist: openArtist
@@ -3094,7 +3094,7 @@ struct PlayerView: View {
                 .frame(width: 48, height: 48)
                 .clipShape(RoundedRectangle(cornerRadius: 6))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(track.title)
+                    Text(track.displayTitle)
                         .font(.system(size: 15))
                         .foregroundStyle(.white.opacity(0.95))
                         .lineLimit(1)
@@ -3595,7 +3595,7 @@ struct MiniPlayerView: View {
             HStack(spacing: 12) {
                 artwork(track)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(track.title)
+                    Text(track.displayTitle)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.primary)
                         .lineLimit(1)
@@ -4192,7 +4192,7 @@ struct TrackCreditsView: View {
         .listSectionSpacing(16)
         .scrollContentBackground(.hidden)
         .background(Color(uiColor: .systemGroupedBackground))
-        .navigationTitle(track.title)
+        .navigationTitle(track.displayTitle)
         .navigationBarTitleDisplayMode(.inline)
         .environment(\.colorScheme, .light)
         .task {
@@ -4219,7 +4219,7 @@ struct TrackCreditsView: View {
             .clipShape(RoundedRectangle(cornerRadius: 12))
             .shadow(color: .black.opacity(0.18), radius: 14, y: 6)
             VStack(spacing: 4) {
-                Text(track.title)
+                Text(track.displayTitle)
                     .font(.system(size: 18, weight: .bold))
                     .multilineTextAlignment(.center)
                 if !subtitle.isEmpty {
@@ -4397,7 +4397,7 @@ private struct CreditsLyricsView: View {
                 player.seek(to: $0)
             }
             .background(Color.black)
-            .navigationTitle(track.title)
+            .navigationTitle(track.displayTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -4683,7 +4683,7 @@ struct LyricsSourcePickerView: View {
             Form {
                 Section {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(track.title)
+                        Text(track.displayTitle)
                             .font(.headline)
                             .lineLimit(1)
                         Text(track.shownArtist)
@@ -4693,7 +4693,7 @@ struct LyricsSourcePickerView: View {
                     }
                     if let source = prefs.sourceTrack(for: track.videoId) {
                         LabeledContent("選択中の歌詞",
-                                       value: "\(source.title) - \(source.shownArtist)")
+                                       value: "\(source.displayTitle) - \(source.shownArtist)")
                         Button("選択を解除する", role: .destructive) {
                             prefs.setSourceTrack(nil, for: track.videoId)
                         }
@@ -4761,7 +4761,7 @@ struct LyricsSourcePickerView: View {
                                 .frame(width: 44, height: 44)
                                 .clipShape(RoundedRectangle(cornerRadius: 6))
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(result.title)
+                                    Text(result.displayTitle)
                                         .foregroundStyle(.primary)
                                         .lineLimit(1)
                                     Text(result.shownArtist)
@@ -4904,7 +4904,7 @@ struct TrackLyricsSettingsView: View {
             Form {
                 Section {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(track.title)
+                        Text(track.displayTitle)
                             .font(.headline)
                             .lineLimit(1)
                         Text(track.shownArtist)
@@ -5150,7 +5150,7 @@ struct LocalLyricsSetupView: View {
             List {
                 Section {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(track.title)
+                        Text(track.displayTitle)
                             .font(.headline)
                             .lineLimit(1)
                         Text(track.shownArtist)
@@ -6278,7 +6278,7 @@ struct CustomLyricsEditorView: View {
                     insertButton(at: index + 1, in: items)
                 }
             } header: {
-                Text(track.title)
+                Text(track.displayTitle)
             } footer: {
                 Text("編集は自動で保存され、この曲の同期歌詞にだけ適用されます。行と行の間の「＋」で新しい行を追加できます。追加した行は、文字を入力すると歌詞に表示されます。文字を空にするか元の歌詞に戻すと、修正は取り消されます。開始時刻と終了時刻は0.1秒・1秒単位で調整でき、元の時刻に戻すと上書きは取り消されます。終了時刻を次の行の開始時刻より後ろにすると、その間は2つの行が同時にハイライトされます。順番が逆転する開始時刻は、表示が壊れないよう自動で収まる範囲に調整されます。同じ歌詞行の繰り返しは、出現箇所ごとに別々に編集できます。取得元や歌詞が変わって行が一致しなくなった編集は、適用されなくなるだけで、表示が壊れることはありません。追加した行は、取得元が変わっても開始時刻の位置に表示されます。パート分けでは各行を左・右に分けられ、「自動」に戻すと取得したパート情報どおりの表示に戻ります。")
             }
@@ -6759,7 +6759,7 @@ struct ManualTranslationEditorView: View {
                     .padding(.vertical, 2)
                 }
             } header: {
-                Text(track.title)
+                Text(track.displayTitle)
             } footer: {
                 Text("空欄の行は自動翻訳が表示されます。「この行は和訳を表示しない」をオンにすると、自動翻訳も表示されません（公式和訳で前の行と1行にまとめられている場合などにご利用ください）。同じ歌詞行の繰り返しは、同じ和訳と空白指定を共有します。入力した和訳は自動で保存されます。")
             }

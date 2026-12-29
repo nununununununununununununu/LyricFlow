@@ -159,7 +159,7 @@ struct SongRow: View {
         HStack(spacing: 12) {
             artwork
             VStack(alignment: .leading, spacing: 2) {
-                Text(track.title)
+                Text(track.displayTitle)
                     .font(.body)
                     .foregroundStyle(.primary)
                     .lineLimit(1)
@@ -314,7 +314,7 @@ struct SongRow: View {
                         Label("共有", systemImage: "square.and.arrow.up.fill")
                     }
                 } else {
-                    ShareLink(item: "\(track.title) — \(track.shownArtist)") {
+                    ShareLink(item: "\(track.displayTitle) — \(track.shownArtist)") {
                         Label("共有", systemImage: "square.and.arrow.up.fill")
                     }
                 }
@@ -649,7 +649,7 @@ struct LocalArtworkSetupView: View {
                         .frame(width: 72, height: 72)
                         .clipShape(RoundedRectangle(cornerRadius: 10))
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(liveTrack.title)
+                            Text(liveTrack.displayTitle)
                                 .font(.headline)
                                 .lineLimit(2)
                             if !liveTrack.shownArtist.isEmpty {
