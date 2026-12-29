@@ -2905,15 +2905,25 @@ struct SyncedLyricsScroller: View, Equatable {
     }
 
     /// Whether the given moment falls in the short
-    /// gap after a line: from where the gap begins
-    /// until the next line takes the focus, which
-    /// runs with the same 0.15s anticipation as
-    /// every line change, so the waiting line is
+    /// gap after a line, for the highlight's
+    /// purposes: clearing begins one sweep fade
+    /// (0.45s) before the gap itself, so the
+    /// highlight has finished leaving exactly
+    /// where the line ends instead of only
+    /// starting to leave there and lingering into
+    /// the silence. The moment is judged on the
+    /// adjusted clock, the same clock the line's
+    /// start and end are judged on, so a timing
+    /// offset moves the clearing together with
+    /// the line end it belongs to. It runs until
+    /// the next line takes the focus, which runs
+    /// with the same 0.15s anticipation as every
+    /// line change, so the waiting line is
     /// already lit as it starts to move.
     private func isShortGap(after index: Int, at adjusted: Double) -> Bool {
         guard let gapStart = shortGapStart(after: index),
               index + 1 < lines.count else { return false }
-        return adjusted >= gapStart
+        return adjusted >= gapStart - 0.45
             && adjusted < lines[index + 1].time - 0.15
     }
 
@@ -2935,7 +2945,8 @@ struct SyncedLyricsScroller: View, Equatable {
         // A short gap has no dots slot and nothing
         // scrolls, but no line is being sung in it:
         // the highlight leaves the previous line
-        // where the gap begins and rests nowhere
+        // so as to be gone where the gap begins
+        // and rests nowhere
         // until the next line takes the focus with
         // the usual anticipation, exactly as it
         // rests on the dots in a longer gap. The
@@ -3900,9 +3911,9 @@ struct SyncedLyricsScroller: View, Equatable {
     /// needs a full 8s. Without syllables the line's end is
     /// unknown, so only a very long start-to-start gap (12s+) is
     /// treated as an interlude, starting halfway through it.
-    /// A shorter gap that used to earn dots (5s to under 8s of
+    /// A shorter gap (2s to under 8s of measured
     /// silence, or an 8s to under 12s start-to-start span with
-    /// no syllable timing) gets none now: there is no dots
+    /// no syllable timing) gets no dots: there is no dots
     /// slot and no scroll movement, and the highlight
     /// leaves the line before it for the gap's span.
     /// See shortGapStart.
@@ -3937,14 +3948,20 @@ struct SyncedLyricsScroller: View, Equatable {
     }
 
     /// When a short gap after the given line begins,
-    /// or nil if there is none: a gap of 5s or more
+    /// or nil if there is none: a gap of 2s or more
     /// of silence (or an 8s or more start-to-start
     /// span with no syllable timing, judged halfway
     /// through as the dots were), but under the 8s
     /// of silence (12s span) that earns interlude
-    /// dots. During such a gap no dots are shown
+    /// dots. The measured-end silence only needs
+    /// 2s: the end is known exactly there, so a
+    /// shorter interlude is still a real silence
+    /// after the singing, not a phrase breath, and
+    /// the highlight should not sit lit through
+    /// it. During such a gap no dots are shown
     /// and nothing scrolls; the highlight leaves
-    /// the previous line where the gap begins and
+    /// the previous line so as to be gone where
+    /// the gap begins (see isShortGap) and
     /// rests nowhere until the next line takes it.
     /// The gap start still ends the sweep
     /// there and keeps a background line after the
@@ -3957,12 +3974,12 @@ struct SyncedLyricsScroller: View, Equatable {
         let next = lines[index + 1]
         if let endTime = line.endTime {
             let silence = next.time - endTime
-            return silence >= 5 && silence < 8 ? endTime : nil
+            return silence >= 2 && silence < 8 ? endTime : nil
         }
         if let syllables = line.syllables, let last = syllables.last {
             let sungEnd = last.time + last.duration
             let silence = next.time - sungEnd
-            return silence >= 5 && silence < 8 ? sungEnd : nil
+            return silence >= 2 && silence < 8 ? sungEnd : nil
         }
         let span = next.time - line.time
         return span >= 8 && span < 12 ? line.time + span * 0.5 : nil

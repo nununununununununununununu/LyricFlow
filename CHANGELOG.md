@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.65
+
+- 短い間奏で、行の終了時間に合わせてハイライトが消え切るようになった。今までは無音が5秒から8秒未満の間だけが対象で、それより短い間奏では終了時間を過ぎても前の行が光ったままだったうえ、対象の間奏でも消え始めるのが終了時間からで、カラオケの塗りが薄れ切るまでさらに0.45秒かかっていた。これからは終了時間が分かっている行では無音2秒から8秒未満が対象になり、消え始めは終了時間の0.45秒前に前倒しされるので、終了時間のところでちょうど消え切る。判定はタイミング調整を反映した時刻で行われるため、調整を変えても行の終了時間と一緒に動く。8秒以上の無音で3点ドットが出る条件、ハイライトの移り方、カスケード、スクロールは今までどおり。
+
+- In a short interlude, the highlight now finishes clearing right at the line's end time. Only silences of five to under eight seconds used to count, so a shorter interlude left the previous line lit past its end, and even in a counted gap the clearing only began at the end time, taking a further 0.45 seconds for the karaoke sweep to fade away. Lines with a known end now count from two to under eight seconds of silence, and the clearing starts 0.45 seconds before the end, so it completes exactly there. The judgement runs on the timing-adjusted clock, so changing the timing offset moves the clearing together with the line end. The eight-second condition for interlude dots, the highlight transfer, the cascade and scrolling are unchanged.
+
 ## v17.33.64
 
 - 歌詞の文字が1pt大きくなった。既定は28ptから29ptになり、設定の範囲も19〜43ptになった。行の配置、基準位置、余白、改行は今までどおりで、歌詞カード、選択画面、翻訳行、クレジット表示の文字は変わっていない。
