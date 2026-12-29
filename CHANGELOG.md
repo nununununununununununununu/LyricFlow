@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.42
+
+- キュー画面で、再生中の曲の行の上に、ジャケ写の下部とアーティスト名だけが見える切れた履歴の行がはみ出して残ることがなくなった。今までは、パネルを開いたときの位置合わせや、ヘッダーより上の内容の高さが変わったあとの寄せ直しが走らない経路があり、ヘッダーが初期位置より少し下で止まると、その上の履歴の行が切れて見えたままになっていた。これからはヘッダーの位置を常時測って寄せ直しに使い、上の内容の高さが変わったときも寄せ直しが予約されるので、初期位置では再生中の曲の行からきれいに始まる。履歴の位置（最新の履歴曲が一番下になる場所）、引っかかりの判定、吸われたときの触覚、履歴の見返しとキューのスクロールは今までどおり。背景色やおすすめの並びは変えていない。
+
+- In the queue panel, a cut-off history row -- the bottom of its artwork and the artist name only -- no longer stays showing above the current track's row. The alignment when the panel opens, and the settle back onto a resting place after the content above the header changed height, could fail to run, leaving the header stopped a little below its opening position with the history row above it cut off in view. The header's position is now measured continuously for the settle, and a height change above the header schedules the settle too, so the opening position starts cleanly at the current track's row. The history position (the most recent history track at the very bottom), the catch decision, the haptic tap when the panel is drawn in, browsing the history, and scrolling the queue are unchanged. The background colour and the order of recommendations are unchanged.
+
 ## v17.33.41
 
 - 曲が終わったら、AutoPlayの次の曲がすぐ流れるようになった。今までは、AutoPlayの続きはキューの最後の曲が始まってから用意していたので、おすすめの取得（何回も通信する）がその1曲の間に終わらないと、曲の終わりで取得の続きを待つ無音ができていた。これからは最後から2曲目が流れている間から続きを用意し、取得が空で返ってきても曲が終わる前に取り直すので、終わりの時点では次の曲もその音源の先読みも揃っている。あわせて、先読みした音源の確認（アルバム音源かどうか）は先読みの間に済ませる形にした。今までは切り替えの瞬間に確認の通信が入り、確認できないと先読みを捨てて音源の解決とダウンロードを最初からやり直していたので、キューでもAutoPlayでも曲と曲の間に長い無音ができていた。曲の終わりの検知も、終了通知が来ない音源では時計側で拾って次へ進む形にした（リピート1曲では今までどおり）。先読みに失敗した場合は今までどおり、曲の終わりで通常の取得に回って次が流れる。キューの再生、リピート、シャッフル、手動の次曲操作は今までどおり。

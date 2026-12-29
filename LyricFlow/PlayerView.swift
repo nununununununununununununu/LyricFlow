@@ -298,6 +298,22 @@ struct PlayerView: View {
     @State private var panelContainerHeight: CGFloat = 0
     @State private var panelScrollActive: Bool = false
     @State private var panelRestSettleTask: Task<Void, Never>? = nil
+    /// The header's measured top inside the panel,
+    /// updated whether or not the morph overlays are
+    /// following it yet. The resting-place settle
+    /// reads this copy, so it can still put the
+    /// header back at the panel's top -- with no
+    /// cut-off history row showing above it -- when
+    /// the overlay tracking has not started, or when
+    /// the content above the header changes height
+    /// after the panel has come to rest.
+    @State private var panelHeaderMeasuredTop: CGFloat = 0
+    /// Whether the panel has been scrolled since it
+    /// opened, so an alignment correction on opening
+    /// or after the content above the header changes
+    /// height stays silent, while a scroll settling
+    /// onto a resting place still taps.
+    @State private var panelHasScrolled: Bool = false
     /// The queue panel's おすすめの曲, from the catalog
     /// recommendation engine, and the track they were
     /// fetched for (a track change refetches).
@@ -733,6 +749,12 @@ struct PlayerView: View {
         }
         .onChange(of: showHistory) { _, isHistory in
             panelSettleTask?.cancel()
+            panelRestSettleTask?.cancel()
+            // A scroll phase left over from the last
+            // time the panel was open must not hold
+            // the resting-place settle off this time.
+            panelScrollActive = false
+            panelHasScrolled = false
             if isHistory {
                 panelHeaderTop = 0
                 panelHeaderTracking = false
@@ -2627,16 +2649,19 @@ struct PlayerView: View {
                     }
                 )
                 .panelScrollActivity { active in
-                    if active, !panelScrollActive {
-                        PanelSnapBehavior.recordScrollStart(
-                            offset: panelHeaderContentY + 4 - panelHeaderTop)
+                    if active {
+                        panelHasScrolled = true
+                        if !panelScrollActive {
+                            PanelSnapBehavior.recordScrollStart(
+                                offset: panelHeaderContentY + 4 - panelHeaderMeasuredTop)
+                        }
                     }
                     panelScrollActive = active
                     if !active {
                         schedulePanelRestSettle(proxy: proxy)
                     }
                 }
-                .onChange(of: panelHeaderTop) { _, _ in
+                .onChange(of: panelHeaderMeasuredTop) { _, _ in
                     schedulePanelRestSettle(proxy: proxy)
                 }
                 .onPreferenceChange(PanelContainerHeightKey.self) { height in
@@ -2645,6 +2670,9 @@ struct PlayerView: View {
                     }
                 }
                 .onPreferenceChange(PanelHeaderTopKey.self) { top in
+                    if abs(top - panelHeaderMeasuredTop) > 0.5 {
+                        panelHeaderMeasuredTop = top
+                    }
                     if panelHeaderTracking {
                         panelHeaderTop = top
                     }
@@ -2652,10 +2680,21 @@ struct PlayerView: View {
                 .onPreferenceChange(PanelHeaderContentKey.self) { contentY in
                     if abs(contentY - panelHeaderContentY) > 0.5 {
                         panelHeaderContentY = contentY
+                        // The content above the header
+                        // changed height -- a history row
+                        // arriving, say -- which moves the
+                        // header without any scroll. If
+                        // the panel was resting at a
+                        // resting place, settle it back
+                        // there instead of leaving a
+                        // cut-off row above the header.
+                        schedulePanelRestSettle(proxy: proxy)
                     }
                 }
                 .onAppear {
                     PanelSnapBehavior.resetResting()
+                    panelScrollActive = false
+                    panelHasScrolled = false
                     proxy.scrollTo("panelHeader", anchor: .top)
                     DispatchQueue.main.async {
                         // Align once more after layout, so
@@ -2711,9 +2750,8 @@ struct PlayerView: View {
 
     private func settlePanelAtRest(proxy: ScrollViewProxy) {
         let headerOffset = panelHeaderContentY + 4
-        guard headerOffset > 40, panelContainerHeight > 0,
-              panelHeaderTracking else { return }
-        let offset = headerOffset - panelHeaderTop
+        guard headerOffset > 40, panelContainerHeight > 0 else { return }
+        let offset = headerOffset - panelHeaderMeasuredTop
         guard let settled = PanelSnapBehavior.settledPlace(
             proposed: offset,
             headerOffset: headerOffset,
@@ -2724,9 +2762,22 @@ struct PlayerView: View {
         }
         PanelSnapBehavior.recordResting(offset: settled)
         guard abs(offset - settled) > 1 else { return }
-        let generator = UIImpactFeedbackGenerator(style: .rigid)
-        generator.prepare()
-        generator.impactOccurred(intensity: 0.55)
+        // The tap belongs to a scroll settling onto
+        // its resting place. Correcting the opening
+        // alignment, or putting the header back after
+        // the content above it changed height, is
+        // silent. Where the scroll phase is not
+        // reported there is no scroll to tell apart,
+        // so the tap stays as it was.
+        var taps = panelHasScrolled
+        if #unavailable(iOS 18.0, macOS 15.0) {
+            taps = true
+        }
+        if taps {
+            let generator = UIImpactFeedbackGenerator(style: .rigid)
+            generator.prepare()
+            generator.impactOccurred(intensity: 0.55)
+        }
         withAnimation(.easeOut(duration: 0.25)) {
             if settled == headerOffset {
                 proxy.scrollTo("panelHeader", anchor: .top)
