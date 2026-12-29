@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.70
+
+- クレジット画面がさらに一回り小さくなった。ジャケット、曲名とサブタイトル、再生ボタン、「歌詞を表示」の行、セクション見出し、クレジットの名前と役割の文字、アバターまで、画面の要素がそろって縮んだ。表示される内容やボタンの動作は今までどおり。
+
+- The credits screen is another size smaller: the jacket, the title and subtitle, the play button, the lyrics row, the section headings, the credit names and roles, and the avatars all shrink together. What is shown and what the buttons do are unchanged.
+
 ## v17.33.69
 
 - クレジット画面の戻るボタンが二重に重なって見える形が直った。自前の丸ボタンを純正の戻るボタンに被せていたのをやめて、純正の戻るボタンだけになった。

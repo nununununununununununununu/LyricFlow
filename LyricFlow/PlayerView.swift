@@ -4143,7 +4143,7 @@ struct TrackCreditsView: View {
                         }
                     } header: {
                         Text(section.title)
-                            .font(.system(size: 16, weight: .bold))
+                            .font(.system(size: 14, weight: .bold))
                             .foregroundStyle(.secondary)
                             .textCase(nil)
                     }
@@ -4177,16 +4177,16 @@ struct TrackCreditsView: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            .frame(width: 190, height: 190)
+            .frame(width: 160, height: 160)
             .clipShape(RoundedRectangle(cornerRadius: 12))
             .shadow(color: .black.opacity(0.18), radius: 14, y: 6)
             VStack(spacing: 4) {
                 Text(track.title)
-                    .font(.system(size: 20, weight: .bold))
+                    .font(.system(size: 18, weight: .bold))
                     .multilineTextAlignment(.center)
                 if !subtitle.isEmpty {
                     Text(subtitle)
-                        .font(.system(size: 13))
+                        .font(.system(size: 12))
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                 }
@@ -4226,10 +4226,10 @@ struct TrackCreditsView: View {
                       ? "pause.fill" : "play.fill")
                 Text(isCurrentTrack && player.isPlaying
                      ? "一時停止" : "再生")
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.system(size: 14, weight: .semibold))
             }
             .foregroundStyle(.red)
-            .frame(width: 180, height: 44)
+            .frame(width: 160, height: 40)
             .background(Capsule().fill(
                 Color(uiColor: .secondarySystemGroupedBackground)))
         }
@@ -4242,13 +4242,13 @@ struct TrackCreditsView: View {
         } label: {
             HStack(spacing: 14) {
                 Image(systemName: "quote.bubble")
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(.red)
-                    .frame(width: 34, height: 34)
+                    .frame(width: 30, height: 30)
                     .overlay(RoundedRectangle(cornerRadius: 10)
                         .stroke(Color(uiColor: .separator), lineWidth: 1))
                 Text("歌詞を表示")
-                    .font(.system(size: 15))
+                    .font(.system(size: 14))
                     .foregroundStyle(.primary)
                 Spacer()
                 Image(systemName: "chevron.right")
@@ -4308,10 +4308,10 @@ struct TrackCreditsView: View {
             avatar(name: entry.name)
             VStack(alignment: .leading, spacing: 2) {
                 Text(entry.name)
-                    .font(.system(size: 15))
+                    .font(.system(size: 14))
                     .foregroundStyle(.primary)
                 Text(entry.roles.joined(separator: "、"))
-                    .font(.system(size: 13))
+                    .font(.system(size: 12))
                     .foregroundStyle(.secondary)
             }
             .alignmentGuide(.listRowSeparatorLeading) {
@@ -4324,9 +4324,9 @@ struct TrackCreditsView: View {
 
     private func avatar(name: String) -> some View {
         Text(initials(name))
-            .font(.system(size: 13, weight: .semibold))
+            .font(.system(size: 12, weight: .semibold))
             .foregroundStyle(.white)
-            .frame(width: 38, height: 38)
+            .frame(width: 32, height: 32)
             .background(Circle().fill(Color(uiColor: .systemGray2)))
     }
 
