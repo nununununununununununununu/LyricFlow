@@ -209,7 +209,7 @@ struct AlbumRoute: Identifiable, Hashable {
 /// already knows, when it is the player asking.
 /// From a search row both are nil and the
 /// screen shows only what its own lookup finds.
-struct CreditsRoute: Identifiable {
+struct CreditsRoute: Identifiable, Hashable {
     let id = UUID()
     let track: Track
     var composer: String? = nil

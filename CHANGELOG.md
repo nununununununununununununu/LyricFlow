@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.62
+
+- クレジット画面へのプッシュ遷移の経路が、ビルドを通る形になった。遷移先の値がアーティストページやアルバムページの経路と同じくHashableに適合するようになり、公開ビルドが止まっていたコンパイルエラーが解消した。クレジットの開き方（検索結果のメニューとプレイヤーのメニューからプッシュ遷移、左上の戻るボタンで戻る）、画面の中身とインセットグループリストの見た目、再生と歌詞表示の動作は今までどおり。
+
+- The credits push route now builds. Its value conforms to Hashable the way the artist and album routes already did, clearing the compile error that stopped the release build. How credits open -- pushed from the search-result menu and the player menu, back button at the top left -- the screen itself with its inset grouped list, and play and show lyrics are unchanged.
+
 ## v17.33.61
 
 - 間奏の3点ドットの最後の収縮が、普通の収縮と同じ形になった。今までは頂点の1.35倍から0.405秒かけて0まで縮み切って消えていた。これからは膨らみ0.45秒と頂点のタメ0.18秒はそのままで、そのあとの0.405秒は普通の収縮と同じくコサインの形で通常の大きさ（1.0倍）まで戻りながら、縮み切らずにフェードアウトして消える。ドットの間隔、真ん中のドットの中心、左位置、消え切る時刻（次の行の0.08秒前）、8秒以上の無音でドットが出る条件は今までどおり。
