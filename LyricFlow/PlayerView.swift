@@ -3032,6 +3032,7 @@ struct PlayerView: View {
     /// translucent capsule with a centred glyph; active
     /// pills are near-white with a dark glyph, like the
     /// stock app.
+    @ViewBuilder
     private func playbackPill(systemImage: String, active: Bool, enabled: Bool = true,
                               accessibilityLabel: String? = nil,
                               action: @escaping () -> Void) -> some View {

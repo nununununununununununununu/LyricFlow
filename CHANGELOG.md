@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.63
+
+- 履歴パネルの再生ピル（シャッフル、リピート、AutoPlay、静止画・動画切り替え）の作りが、ビルドを通る形になった。ピルを作る関数が、作ったビューを返す形に直り、公開ビルドが止まっていたコンパイルエラーが解消した。ピルの見た目と動作は今までどおりで、静止画のときは写真のアイコン、動画のときは再生マークで白く光り、動画が選べない曲では薄く出て押せない。
+
+- The history panel's playback pills -- shuffle, repeat, AutoPlay, and the still/video toggle -- now build. The function that makes a pill returns the view it builds, clearing the compile error that stopped the release build. The pills look and behave as before: a photo glyph for stills, a play glyph lit white for video, and dimmed and unpressable on tracks with no video to show.
+
 ## v17.33.62
 
 - クレジット画面へのプッシュ遷移の経路が、ビルドを通る形になった。遷移先の値がアーティストページやアルバムページの経路と同じくHashableに適合するようになり、公開ビルドが止まっていたコンパイルエラーが解消した。クレジットの開き方（検索結果のメニューとプレイヤーのメニューからプッシュ遷移、左上の戻るボタンで戻る）、画面の中身とインセットグループリストの見た目、再生と歌詞表示の動作は今までどおり。
