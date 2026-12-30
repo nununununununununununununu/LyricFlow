@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.103
+
+- アーティストページのヘッダー画像の下部で、ぼやけた人物が透けて見えなくなった。今までは写真の下のほうがぼかされる範囲と、ページの地色へ消えていく範囲がずれていて、ぼやけているのに人物だと分かる帯がロゴの後ろに残っていた。これからはぼかしと地色へのフェードが同じ範囲で進み、人物は地色へ溶けて消える。モーションアートワークのときは、静止画のぼかしを動画の上に重ねず、地色へのフェードだけで下部を閉じる。写真の表示範囲や大きさ、ロゴとボタンの位置は今までどおり。
+
+- Figures no longer show through, blurred, at the foot of the artist page header. The stretch where the photo softened and the stretch where it faded into the page tint used to sit apart, leaving a band behind the logo where people were blurred yet still recognisable. The softening and the tint fade now run over the same stretch, so figures dissolve into the tint. With motion artwork, no blurred still is laid over the moving image; the tint fade alone closes the foot. The photo's framing and size, and the logo and button positions, are unchanged.
+
 ## v17.33.102
 
 - 検索で文字を入力して結果が出ても、行の文字やジャケ写が膨らんで見えなくなった。今までは最近検索された項目の曲の行は普通の太さだったのに、入力後の結果ではアルバム・アーティスト・プレイリストの行だけ文字が一段太く、ジャケ写の角も曲の行より立っていたため、入力した瞬間に全体が大きくなったように見えていた。これからは結果のどの行も曲の行と同じ太さと角の丸みで並ぶ。行の高さやジャケ写の大きさ、検索の動きは今までどおり。

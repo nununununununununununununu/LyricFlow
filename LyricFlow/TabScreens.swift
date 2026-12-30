@@ -5443,29 +5443,45 @@ struct ArtistPageView: View {
                 heroImage(width: width, height: photoHeight)
             }
 
-            // Blend the portrait into progressively softer copies before adding tint.
-            heroImage(width: width, height: photoHeight)
-                .blur(radius: 1)
-                .mask(
-                    LinearGradient(stops: [
-                        .init(color: .clear, location: 0.68),
-                        .init(color: .black, location: 0.755)
-                    ], startPoint: .top, endPoint: .bottom)
-                )
-            heroImage(width: width, height: photoHeight)
-                .blur(radius: 3.5)
-                .mask(
-                    LinearGradient(stops: [
-                        .init(color: .clear, location: 0.745),
-                        .init(color: .black, location: 0.80)
-                    ], startPoint: .top, endPoint: .bottom)
-                )
+            // Blend the portrait into progressively
+            // softer copies while the page tint rises
+            // over the same stretch, so the softening
+            // and the fade share one boundary: figures
+            // dissolve into the tint instead of
+            // lingering, blurred but recognisable,
+            // below the sharp part of the photo. Over
+            // motion artwork the still copies are
+            // skipped entirely -- a frozen frame laid
+            // over the moving one reads as a second,
+            // translucent set of figures -- and the
+            // tint gradient alone closes the foot.
+            if motionMode == "off" || amInfo?.motionURL == nil {
+                heroImage(width: width, height: photoHeight)
+                    .blur(radius: 1)
+                    .mask(
+                        LinearGradient(stops: [
+                            .init(color: .clear, location: 0.70),
+                            .init(color: .black, location: 0.78)
+                        ], startPoint: .top, endPoint: .bottom)
+                    )
+                heroImage(width: width, height: photoHeight)
+                    .blur(radius: 3.5)
+                    .mask(
+                        LinearGradient(stops: [
+                            .init(color: .clear, location: 0.76),
+                            .init(color: .black, location: 0.84)
+                        ], startPoint: .top, endPoint: .bottom)
+                    )
+            }
 
-            // Leave 24 points of blurred photo visible in the 400-point header.
+            // The tint reaches full strength just past
+            // the end of the blur transition, so no
+            // blurred band is left showing beneath it.
             LinearGradient(stops: [
-                .init(color: tintColor.opacity(0), location: 0.86),
-                .init(color: tintColor.opacity(0.74), location: 0.92),
-                .init(color: tintColor, location: 0.98)
+                .init(color: tintColor.opacity(0), location: 0.72),
+                .init(color: tintColor.opacity(0.45), location: 0.80),
+                .init(color: tintColor.opacity(0.85), location: 0.87),
+                .init(color: tintColor, location: 0.92)
             ], startPoint: .top, endPoint: .bottom)
         }
         .frame(width: width, height: photoHeight)
