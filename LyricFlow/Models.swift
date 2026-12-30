@@ -413,6 +413,12 @@ struct LyricLine: Identifiable {
     /// editor; nil means the part data (or the
     /// ordinary left side) decides.
     var partSideOverride: LyricPartSide? = nil
+    /// A line from a hand-timed set for a file
+    /// track: its syllables are the stamped
+    /// phrases themselves, so the sweep anchors
+    /// on every phrase boundary instead of
+    /// averaging across them.
+    var isHandmadeLine: Bool = false
     var id: Int { index }
 }
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.94
+
+- ローカル曲に手動で付けた同期歌詞で、文節ごとに付けた時刻よりハイライトが早く進む形が直った。今までは行の途中を描く側が文節の境界を平均化していたため、遅れて始まる文節がある行では、付けた時刻より前にハイライトがその文節へ入ってしまうことがあった。これからは手動で付けた行は文節ごとの開始時刻そのものに沿って進む。タイミング調整の設定値の効き方と、取得した歌詞のハイライトは今までどおり。
+
+- Hand-timed synced lyrics on a local track no longer run the highlight ahead of the stamped phrase times. The drawing side averaged across phrase boundaries inside a line, so on a line whose later phrase starts late, the front could enter that phrase well before its stamped moment. Hand-timed lines now follow each stamped phrase start itself. The timing offset setting and fetched lyrics behave as before.
+
 ## v17.33.93
 
 - タブバーがコンパクトになった瞬間、検索ボタンだけ大きい角丸四角のまま一瞬残る形が直った。今までは検索タブの分離切り替えに専用のアニメーションが付いていて、システム側の最小化モーションより検索ボタンの形の変化が遅れていた。これからは切り替えをシステムの最小化モーションにそのまま乗せるので、ホームやミニプレイヤーと足並みをそろえて丸くなる。展開時に検索がバー内に入る形は今までどおり。

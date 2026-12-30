@@ -1798,6 +1798,7 @@ struct SyncedLyricsScroller: View, Equatable {
             && lhs.lines.map(\.isBackground) == rhs.lines.map(\.isBackground)
             && lhs.lines.map(\.backgroundRanges) == rhs.lines.map(\.backgroundRanges)
             && lhs.lines.map(\.partSideOverride) == rhs.lines.map(\.partSideOverride)
+            && lhs.lines.map(\.isHandmadeLine) == rhs.lines.map(\.isHandmadeLine)
             && lhs.lines.map(\.endTime) == rhs.lines.map(\.endTime)
             && lhs.lines.map { $0.syllables?.map(\.time) }
                 == rhs.lines.map { $0.syllables?.map(\.time) }
@@ -5128,7 +5129,12 @@ private struct ActiveSweepLine: View {
             if segStart != nil, syllable.time - segEnd > 0.3 {
                 closeSegment()
             }
-            if isStretch(syllable) {
+            // A hand-timed line's syllables are its
+            // stamped phrases: each one anchors on
+            // its own stamped start, so averaging
+            // across phrases cannot run the front
+            // ahead of a phrase that starts late.
+            if isStretch(syllable) || line.isHandmadeLine {
                 closeSegment()
                 segStart = syllable.time
                 segEnd = syllable.time + syllable.duration
@@ -7276,6 +7282,8 @@ final class CustomLyricsStore: ObservableObject {
                let side = LyricPartSide(rawValue: raw) {
                 synthetic.partSideOverride = side
             }
+            synthetic.isHandmadeLine =
+                pair.value.handmadeSet == true
             rows.append(Row(line: synthetic, original: synthetic,
                             edit: pair.value, sourceOffset: -1,
                             addedKey: pair.key,
