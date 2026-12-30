@@ -4610,10 +4610,10 @@ struct SearchView: View {
                     }
                 }
                 .frame(width: 52, height: 52)
-                .clipShape(RoundedRectangle(cornerRadius: 6))
+                .clipShape(RoundedRectangle(cornerRadius: 8))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(playlist.title)
-                        .font(.body.weight(.medium))
+                        .font(.body)
                         .foregroundStyle(.primary)
                         .lineLimit(1)
                     Text(playlist.subtitle)
@@ -4650,10 +4650,10 @@ struct SearchView: View {
                     }
                 }
                 .frame(width: 52, height: 52)
-                .clipShape(RoundedRectangle(cornerRadius: 6))
+                .clipShape(RoundedRectangle(cornerRadius: 8))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(album.title)
-                        .font(.body.weight(.medium))
+                        .font(.body)
                         .foregroundStyle(.primary)
                         .lineLimit(1)
                     Text(album.subtitle)
@@ -6212,7 +6212,7 @@ private struct ArtistRowView: View {
                 .clipShape(Circle())
                 VStack(alignment: .leading, spacing: 2) {
                     Text(artist.name)
-                        .font(.body.weight(.medium))
+                        .font(.body)
                         .foregroundStyle(.primary)
                         .lineLimit(1)
                     Text("アーティスト")

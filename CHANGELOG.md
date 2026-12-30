@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.102
+
+- 検索で文字を入力して結果が出ても、行の文字やジャケ写が膨らんで見えなくなった。今までは最近検索された項目の曲の行は普通の太さだったのに、入力後の結果ではアルバム・アーティスト・プレイリストの行だけ文字が一段太く、ジャケ写の角も曲の行より立っていたため、入力した瞬間に全体が大きくなったように見えていた。これからは結果のどの行も曲の行と同じ太さと角の丸みで並ぶ。行の高さやジャケ写の大きさ、検索の動きは今までどおり。
+
+- Search results no longer look swollen once text is typed. Recent-search song rows used the regular weight, while album, artist, and playlist rows in the typed results were a step bolder with squarer jacket corners than song rows, so the whole list looked larger the moment typing began. Every result row now matches the song rows in weight and corner rounding. Row height, jacket size, and search behaviour are unchanged.
+
 ## v17.33.101
 
 - Apple Music順の検索から曲を再生するとき、YouTube Music側の同じ曲の対応付けが初回から通りやすくなった。今までは対応付けの検索が1回だけで、その1回が空や失敗で返ると「YouTube Musicで同じ曲が見つかりませんでした。」になって、別の曲を流してからもう一度再生すると通る形だった。これからは検索の言葉を入れ替えて最大3回まで探し直し、一度対応付けできた曲は次からそのまま再生される。同じ曲かどうかの判定（曲名・アーティスト・尺の近さ）は今までどおり厳しいままなので、別のバージョンや同名の別曲が再生されることはない。
