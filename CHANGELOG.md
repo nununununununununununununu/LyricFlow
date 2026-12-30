@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.101
+
+- Apple Music順の検索から曲を再生するとき、YouTube Music側の同じ曲の対応付けが初回から通りやすくなった。今までは対応付けの検索が1回だけで、その1回が空や失敗で返ると「YouTube Musicで同じ曲が見つかりませんでした。」になって、別の曲を流してからもう一度再生すると通る形だった。これからは検索の言葉を入れ替えて最大3回まで探し直し、一度対応付けできた曲は次からそのまま再生される。同じ曲かどうかの判定（曲名・アーティスト・尺の近さ）は今までどおり厳しいままなので、別のバージョンや同名の別曲が再生されることはない。
+
+- Matching a song from the Apple Music-order search to the same recording on YouTube Music now succeeds on the first try more reliably. The match used to rest on a single search, so one empty or failed answer read as "not found on YouTube Music" until another song had played and the row was tried again. The search is now retried up to three times with the query turned around, and a row that matched once plays straight away next time. The strictness of the match itself (title, artist, and closeness of length) is unchanged, so a different version or a same-titled song is still never taken.
+
 ## v17.33.100
 
 - 歌詞カードのアーティスト名が、曲名と同じ大きさで表示されるようになった。今まではジャケ写の横で曲名より少し小さく出ていた。太さと色は今までどおりで、歌詞の文字やカードの形も変わらない。

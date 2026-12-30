@@ -505,7 +505,17 @@ final class InnertubeClient {
     /// version or a same-titled song by the same
     /// artist is not taken. Nil when nothing
     /// matches that strictly.
+    /// Catalog rows already matched this launch,
+    /// by placeholder id: a row that matched
+    /// once plays straight away the next time
+    /// instead of depending on the search side
+    /// answering the same way again.
+    private var resolvedCatalogTracks: [String: Track] = [:]
+
     func resolveAppleCatalogTrack(_ track: Track) async -> Track? {
+        if let resolved = resolvedCatalogTracks[track.videoId] {
+            return resolved
+        }
         let song = CatalogSong(
             title: track.title,
             artist: track.displayArtist.isEmpty ? track.artist : track.displayArtist,
@@ -513,7 +523,11 @@ final class InnertubeClient {
             durationSeconds: track.durationSeconds,
             artworkURLString: track.thumbnailURLString,
             rank: 0)
-        return await resolveCatalogSong(song, maxDurationDifference: 8)
+        let resolved = await resolveCatalogSong(song, maxDurationDifference: 8)
+        if let resolved {
+            resolvedCatalogTracks[track.videoId] = resolved
+        }
+        return resolved
     }
 
     /// The album's most popular track, for the album
@@ -3176,8 +3190,54 @@ final class InnertubeClient {
                                     maxDurationDifference: Int = 45) async -> Track? {
         let song = chosen.durationSeconds > 0 && !chosen.album.isEmpty
             ? chosen : await enrichCatalogSong(chosen)
-        guard let candidates = try? await searchSongs(query: "\(song.title) \(song.artist)")
-        else { return nil }
+        // One search used to decide the whole
+        // match: a refused or empty answer, or a
+        // result page where the recording sat
+        // below the returned rows, read as "not
+        // on YouTube Music" even though the same
+        // row matched on a later try. Ask again
+        // with the query turned around before
+        // giving up; the acceptance test below
+        // is the same for every attempt, so a
+        // retry can only find the same recording,
+        // never a looser one.
+        var queries: [String] = []
+        for query in ["\(song.title) \(song.artist)",
+                      "\(song.artist) \(song.title)",
+                      song.title] {
+            let trimmed = query.trimmingCharacters(in: .whitespaces)
+            if !trimmed.isEmpty, !queries.contains(trimmed) {
+                queries.append(trimmed)
+            }
+        }
+        for (attempt, query) in queries.enumerated() {
+            if attempt > 0 {
+                // A fresh visitor id for the retry:
+                // a stale one is what the search
+                // side refuses or answers thinly.
+                _ = await refreshVisitorData()
+                try? await Task.sleep(nanoseconds: 600_000_000)
+            }
+            guard let candidates = try? await searchSongs(query: query),
+                  !candidates.isEmpty
+            else { continue }
+            if let match = catalogMatch(
+                among: candidates, song: song,
+                maxDurationDifference: maxDurationDifference) {
+                return match
+            }
+        }
+        return nil
+    }
+
+    /// The strict acceptance test for one page
+    /// of search candidates against a catalog
+    /// song, ranked as resolveCatalogSong
+    /// describes. Nil when nothing on the page
+    /// matches that strictly.
+    private func catalogMatch(among candidates: [Track],
+                              song: CatalogSong,
+                              maxDurationDifference: Int) -> Track? {
         let wantedTitle = LyricsClient.normalizedForMatch(song.title)
         let wantedBase = Self.baseTitleForMatch(song.title, artistName: song.artist)
         let wantedAlbum = LyricsClient.normalizedForMatch(
