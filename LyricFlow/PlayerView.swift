@@ -4411,7 +4411,6 @@ struct TrackCreditsView: View {
         }
         .sheet(isPresented: $showLyrics) {
             CreditsLyricsView(track: track)
-                .environmentObject(player)
         }
     }
 
@@ -4593,30 +4592,29 @@ struct TrackCreditsView: View {
 }
 
 /// The lyrics behind the credits screen's
-/// lyrics row, fetched for this track and
-/// shown the same way as in the player.
+/// lyrics row: a plain full-text sheet on a
+/// white ground, with a close button, a
+/// share button, the jacket and names at
+/// its head, and the whole lyric in bold
+/// paragraphs underneath.
 private struct CreditsLyricsView: View {
     var track: Track
-    @EnvironmentObject private var player: PlayerController
     @Environment(\.dismiss) private var dismiss
+    @ObservedObject private var customLyrics = CustomLyricsStore.shared
     @State private var state: LyricsLoadState = .loading
 
     var body: some View {
-        NavigationStack {
-            LyricsView(track: track, state: state, player: player) {
-                player.seek(to: $0)
-            }
-            .background(Color.black)
-            .navigationTitle(track.displayTitle)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("完了") { dismiss() }
-                }
-            }
+        VStack(spacing: 0) {
+            topBar
+            header
+            Divider()
+                .padding(.horizontal, 32)
+                .padding(.top, 20)
+            content
         }
-        .environment(\.colorScheme, .dark)
-        .preferredColorScheme(.dark)
+        .background(Color.white)
+        .environment(\.colorScheme, .light)
+        .preferredColorScheme(.light)
         .task {
             do {
                 let result = try await LyricsClient.shared
@@ -4626,6 +4624,207 @@ private struct CreditsLyricsView: View {
                 state = .failed("歌詞が見つかりませんでした。")
             }
         }
+    }
+
+    private var topBar: some View {
+        HStack {
+            Button {
+                dismiss()
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(.primary)
+                    .frame(width: 44, height: 44)
+                    .background(Circle().fill(
+                        Color(uiColor: .secondarySystemBackground)))
+                    .overlay(Circle().stroke(
+                        Color(uiColor: .separator), lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("閉じる")
+            Spacer()
+            ShareLink(item: shareText) {
+                Image(systemName: "square.and.arrow.up")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 44, height: 44)
+                    .background(Circle().fill(
+                        Color(uiColor: .secondarySystemBackground)))
+                    .overlay(Circle().stroke(
+                        Color(uiColor: .separator), lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("共有")
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 16)
+    }
+
+    private var header: some View {
+        HStack(spacing: 16) {
+            TrackArtworkImage(track: track) {
+                ZStack {
+                    Color(uiColor: .tertiarySystemGroupedBackground)
+                    Image(systemName: "music.note")
+                        .font(.system(size: 24))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .frame(width: 64, height: 64)
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+            VStack(alignment: .leading, spacing: 4) {
+                Text(track.displayTitle)
+                    .font(.system(size: 20, weight: .bold))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                if !track.shownArtist.isEmpty {
+                    Text(track.shownArtist)
+                        .font(.system(size: 19))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 32)
+        .padding(.top, 18)
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch state {
+        case .loading:
+            VStack(spacing: 16) {
+                ProgressView()
+                Text("歌詞を読み込んでいます")
+                    .font(.system(size: 15))
+                    .foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        case .failed(let reason):
+            Text(reason)
+                .font(.system(size: 15))
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .padding(32)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        case .loaded:
+            if paragraphs.isEmpty {
+                Text("歌詞が見つかりませんでした。")
+                    .font(.system(size: 15))
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(32)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 28) {
+                        ForEach(Array(paragraphs.enumerated()),
+                                id: \.offset) { _, paragraph in
+                            Text(paragraph)
+                                .font(.system(size: 22, weight: .bold))
+                                .foregroundStyle(.primary)
+                                .lineSpacing(8)
+                                .frame(maxWidth: .infinity,
+                                       alignment: .leading)
+                        }
+                    }
+                    .padding(.horizontal, 32)
+                    .padding(.top, 28)
+                    .padding(.bottom, 40)
+                }
+            }
+        }
+    }
+
+    /// The full lyric as paragraphs. Plain
+    /// lyrics keep their own blank lines as
+    /// the breaks; synced lyrics break where
+    /// the singing pauses, since the timed
+    /// lines carry no paragraph marks of
+    /// their own. Hand-made corrections are
+    /// applied the same way as in the player.
+    private var paragraphs: [String] {
+        guard case .loaded(let result) = state else { return [] }
+        if let synced = result.syncedLines, !synced.isEmpty {
+            let applied = customLyrics.applied(
+                lines: synced, videoId: track.videoId)
+            return Self.paragraphs(from: applied.lines)
+        }
+        if let plain = result.plainLines {
+            return Self.paragraphs(fromPlain: plain)
+        }
+        return []
+    }
+
+    private var shareText: String {
+        let heading = track.shownArtist.isEmpty
+            ? track.displayTitle
+            : "\(track.displayTitle) — \(track.shownArtist)"
+        guard !paragraphs.isEmpty else { return heading }
+        return heading + "\n\n" + paragraphs.joined(separator: "\n\n")
+    }
+
+    private static func paragraphs(from lines: [LyricLine]) -> [String] {
+        var result: [String] = []
+        var current: [String] = []
+        func flush() {
+            if !current.isEmpty {
+                result.append(current.joined(separator: "\n"))
+                current = []
+            }
+        }
+        for (position, line) in lines.enumerated() {
+            let text = line.text
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            if text.isEmpty {
+                flush()
+                continue
+            }
+            if position > 0, !current.isEmpty,
+               breaksBefore(line, after: lines[position - 1]) {
+                flush()
+            }
+            current.append(text)
+        }
+        flush()
+        return result
+    }
+
+    private static func breaksBefore(_ line: LyricLine,
+                                     after previous: LyricLine) -> Bool {
+        if let end = sungEnd(of: previous) {
+            return line.time - end >= 2
+        }
+        return line.time - previous.time >= 7
+    }
+
+    private static func sungEnd(of line: LyricLine) -> Double? {
+        if let endTime = line.endTime { return endTime }
+        guard let syllables = line.syllables,
+              !syllables.isEmpty else { return nil }
+        return syllables.map { $0.time + $0.duration }.max()
+    }
+
+    private static func paragraphs(fromPlain lines: [String]) -> [String] {
+        var result: [String] = []
+        var current: [String] = []
+        for line in lines {
+            let text = line
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            if text.isEmpty {
+                if !current.isEmpty {
+                    result.append(current.joined(separator: "\n"))
+                    current = []
+                }
+            } else {
+                current.append(text)
+            }
+        }
+        if !current.isEmpty {
+            result.append(current.joined(separator: "\n"))
+        }
+        return result
     }
 }
 

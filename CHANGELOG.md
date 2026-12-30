@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.98
+
+- クレジット画面の「歌詞を表示」が、白背景のシートで歌詞全文を出す形になった。今まではプレイヤーと同じ同期歌詞表示が開いていた。これからは左上の×ボタンと右上の共有ボタン、小さいジャケ写と曲名・アーティスト名の下に、太字の歌詞全文が段落ごとに空行を挟んで並ぶ。共有ボタンでは曲名・アーティスト名と歌詞全文を共有できる。手動で直した歌詞はプレイヤーと同じように反映される。
+
+- The credits screen's lyrics row now opens the full lyric as a sheet on a white ground. It used to open the same synced-lyrics display as the player. Now a close button at the top left and a share button at the top right sit above a small jacket with the title and artist, and the whole lyric follows in bold paragraphs separated by blank lines. The share button shares the title, artist, and full lyric text. Hand-made lyric corrections apply the same way as in the player.
+
 ## v17.33.97
 
 - 役割名なしで名前とスタジオ名だけが書かれたクレジット行が、歌詞の冒頭に残らなくなった。今までは「名前 at スタジオ名」「名前（スタジオ名）」のような行はクレジットとして扱われず、そのまま歌詞として表示されていた。これからは歌詞が始まる前の冒頭部分で、固有名詞のスタジオ名を伴うこの形の行は取り除かれる。スタジオに触れただけの歌詞行や、歌詞が始まった後の行は今までどおり残る。
