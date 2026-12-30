@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.95
+
+- プレイリストの曲リストで、番号と曲名の間の空きが狭くなった。今までは番号の列が3桁ぶんの幅を取っていたため、1〜2桁の番号の行では曲名の左だけ大きく空いて見えていた。番号の位置と行の高さ、右のメニューは今までどおりで、3桁の番号は少し縮んで1行に収まる。
+
+- The gap between the track number and the title in a playlist's track list is narrower. The number column reserved three digits of width, so rows with one- or two-digit numbers left a wide empty space before the title. The number's position, the row height, and the menu at the right are unchanged, and three-digit numbers shrink slightly to stay on one line.
+
 ## v17.33.94
 
 - ローカル曲に手動で付けた同期歌詞で、文節ごとに付けた時刻よりハイライトが早く進む形が直った。今までは行の途中を描く側が文節の境界を平均化していたため、遅れて始まる文節がある行では、付けた時刻より前にハイライトがその文節へ入ってしまうことがあった。これからは手動で付けた行は文節ごとの開始時刻そのものに沿って進む。タイミング調整の設定値の効き方と、取得した歌詞のハイライトは今までどおり。

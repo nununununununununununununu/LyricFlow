@@ -3024,7 +3024,7 @@ private struct PlaylistAlbumStylePage<Artwork: View, ToolbarMenu: View, RowMenu:
                                 .foregroundStyle(secondaryText)
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.6)
-                                .frame(width: 26, alignment: .leading)
+                                .frame(width: 16, alignment: .leading)
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(track.displayTitle)
                                     .font(.system(size: 14))
