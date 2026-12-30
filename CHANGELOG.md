@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.96
+
+- 歌詞の行の間に謎の空白行が入る形が直った。取得元のデータに空白だけの行が混ざっていると、そのまま1行分の空白として表示されていた。これからは空白だけの行は表示前に取り除かれる。歌詞の文字サイズや行間、間奏の3点ドットは今までどおり。
+
+- A mystery blank row no longer appears between lyric lines. When a provider's data carried a whitespace-only line, it was displayed as a full empty row. Whitespace-only lines are now dropped before display. Lyric size, line spacing, and the interlude dots are unchanged.
+
 ## v17.33.95
 
 - プレイリストの曲リストで、番号と曲名の間の空きが狭くなった。今までは番号の列が3桁ぶんの幅を取っていたため、1〜2桁の番号の行では曲名の左だけ大きく空いて見えていた。番号の位置と行の高さ、右のメニューは今までどおりで、3桁の番号は少し縮んで1行に収まる。

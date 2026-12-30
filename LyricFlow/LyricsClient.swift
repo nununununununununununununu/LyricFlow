@@ -819,8 +819,15 @@ final class LyricsClient {
             }
         }
         if var lines = result.syncedLines {
+            // A whitespace-only line is not a sung
+            // line either: some providers carry one
+            // between sections, and it rendered as a
+            // full blank row in the lyrics.
             let kept = lines.filter {
-                !isCreditLine($0.text.trimmingCharacters(in: .whitespaces))
+                let trimmed = $0.text.trimmingCharacters(
+                    in: .whitespacesAndNewlines)
+                return !trimmed.isEmpty
+                    && !isCreditLine($0.text.trimmingCharacters(in: .whitespaces))
             }
             var removed = 0
             if !kept.isEmpty, kept.count < lines.count {
