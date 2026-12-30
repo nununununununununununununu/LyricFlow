@@ -5136,7 +5136,13 @@ enum AppleMusicArtistInfo {
         // and turn the whole artist page black (the
         // =LOVE report); bump so those entries are
         // fetched again with the guard below.
-        "amArtistInfo8:" + name.lowercased()
+        // v9 : entries fetched with the old phone
+        // user agent can carry the logo, photo and
+        // biography but no motion artwork, because
+        // that page variant omits the motion keys;
+        // bump so they are fetched again with the
+        // desktop user agent below.
+        "amArtistInfo9:" + name.lowercased()
     }
 
     /// Artists whose cached entry has an empty
@@ -5157,14 +5163,30 @@ enum AppleMusicArtistInfo {
             // biography, verified off-device). Retry
             // the fetch once per launch for such
             // entries and keep whichever is fuller.
-            if cached.bio.isEmpty, !bioRetriedThisLaunch.contains(key) {
+            // The same partial scrape can also miss
+            // the motion artwork while carrying
+            // everything else, leaving the still
+            // photo standing in the motion frame;
+            // retry those entries once per launch
+            // too, and keep whichever fields are
+            // fuller so a thinner fresh scrape never
+            // drops what the cache already had.
+            if (cached.bio.isEmpty || cached.motionURLString.isEmpty),
+               !bioRetriedThisLaunch.contains(key) {
                 bioRetriedThisLaunch.insert(key)
                 if let fresh = await fetchUncached(artistName: artistName),
-                   !fresh.bio.isEmpty {
-                    if let data = try? JSONEncoder().encode(fresh) {
+                   !fresh.bio.isEmpty || !fresh.motionURLString.isEmpty {
+                    var merged = cached
+                    if !fresh.logoURLString.isEmpty { merged.logoURLString = fresh.logoURLString }
+                    if !fresh.bio.isEmpty { merged.bio = fresh.bio }
+                    if !fresh.genre.isEmpty { merged.genre = fresh.genre }
+                    if fresh.backgroundHex != nil { merged.backgroundHex = fresh.backgroundHex }
+                    if !fresh.imageURLString.isEmpty { merged.imageURLString = fresh.imageURLString }
+                    if !fresh.motionURLString.isEmpty { merged.motionURLString = fresh.motionURLString }
+                    if let data = try? JSONEncoder().encode(merged) {
                         UserDefaults.standard.set(data, forKey: key)
                     }
-                    return fresh
+                    return merged
                 }
             }
             return cached
@@ -5240,7 +5262,17 @@ enum AppleMusicArtistInfo {
         // custom name logo and the editorial biography.
         guard let pageURL = URL(string: "https://music.apple.com/jp/artist/\(artistId)") else { return nil }
         var request = URLRequest(url: pageURL)
-        request.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1", forHTTPHeaderField: "User-Agent")
+        // A desktop user agent gets the full
+        // server-rendered page; the phone user agent
+        // can be served a variant whose embedded
+        // data carries the logo, photo and biography
+        // but no motion artwork keys, so the still
+        // photo stood in the motion frame. The album
+        // motion fetch uses the desktop agent for
+        // the same reason.
+        request.setValue("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15", forHTTPHeaderField: "User-Agent")
+        request.setValue("ja-JP,ja;q=0.9,en;q=0.8", forHTTPHeaderField: "Accept-Language")
+        request.setValue("text/html,application/xhtml+xml", forHTTPHeaderField: "Accept")
         guard let (pageData, _) = try? await URLSession.shared.data(for: request),
               let html = String(data: pageData, encoding: .utf8) else {
             return info.genre.isEmpty ? nil : info
@@ -5365,12 +5397,27 @@ enum AppleMusicArtistInfo {
             .replacingOccurrences(of: "\\u002F", with: "/")
             .replacingOccurrences(of: "\\u002f", with: "/")
         for key in ["motionArtistSquare1x1", "motionArtistFullscreen16x9", "motionArtistWide16x9"] {
-            guard let keyRange = unescaped.range(of: key) else { continue }
-            let window = String(unescaped[keyRange.upperBound...].prefix(1200))
-            if let videoRange = window.range(of: "\"video\":\""),
-               let end = window[videoRange.upperBound...].firstIndex(of: "\"") {
-                let url = String(window[videoRange.upperBound..<end])
-                if url.contains(".m3u8") { return url }
+            // Every occurrence, not just the first:
+            // the key can appear once in a shape
+            // list or a neighbouring section before
+            // the entry that actually carries the
+            // video, and stopping at the first one
+            // left the still photo in the motion
+            // frame. The window ends at the next
+            // motion key so a neighbouring entry's
+            // video is never taken for this one.
+            var searchFrom = unescaped.startIndex
+            while let keyRange = unescaped.range(of: key, range: searchFrom..<unescaped.endIndex) {
+                var window = String(unescaped[keyRange.upperBound...].prefix(4000))
+                if let next = window.range(of: "motionArtist") {
+                    window = String(window[..<next.lowerBound])
+                }
+                if let videoRange = window.range(of: "\"video\":\""),
+                   let end = window[videoRange.upperBound...].firstIndex(of: "\"") {
+                    let url = String(window[videoRange.upperBound..<end])
+                    if url.contains(".m3u8") { return url }
+                }
+                searchFrom = keyRange.upperBound
             }
         }
         return nil

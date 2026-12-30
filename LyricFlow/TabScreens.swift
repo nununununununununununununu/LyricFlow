@@ -5373,9 +5373,19 @@ struct ArtistPageView: View {
     ///). While the photo is still unknown
     /// the square default keeps the layout from
     /// jumping when it arrives; a fallback banner
-    /// without a size in its URL keeps the old 286.
+    /// without a size in its URL keeps the square.
     private func heroPhotoHeight(width: CGFloat) -> CGFloat {
-        return 400
+        // The 400 pt frame belongs to the motion
+        // artwork. Without motion, the still photo
+        // is not cropped into that frame: it shows
+        // whole at its own aspect ratio. While the
+        // photo is still unknown, or its URL
+        // carries no size, the square default keeps
+        // the layout from jumping when it arrives.
+        if motionMode != "off", amInfo?.motionURL != nil {
+            return 400
+        }
+        return mzstaticAspectHeight(of: heroURL, width: width) ?? width
     }
 
     private func hero(width: CGFloat) -> some View {

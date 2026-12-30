@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.104
+
+- アーティストページで、モーションアートワークがあるアーティストはモーションアートワークが流れるようになった。今まではアーティストページの情報取得で、ロゴやアー写や紹介文は取れてもモーションアートワークだけ入っていない形のページを受け取ることがあり、そのまま保存されていたため、モーションアートワークの場所に普通のアー写が入っていた。これからはモーションアートワークまで入った形のページで取得し直し、保存済みの分も取り直す。モーションアートワークがないアーティストでは、アー写をモーションアートワークの枠に切り取って入れず、上下を切らずに本来の比率で全体が表示される。ロゴとボタンの位置や、ページの地色は今までどおり。
+
+- On the artist page, artists who have motion artwork now show the motion artwork itself. The artist information fetch could receive a form of the page carrying the logo, photo, and biography but no motion artwork, and that was what got saved, so an ordinary artist photo stood in the motion artwork's place. The page is now fetched in the form that carries the motion artwork, and saved entries are fetched again. For an artist with no motion artwork, the photo is no longer cropped into the motion frame; it shows whole at its own aspect ratio, with nothing cut off the top or bottom. The logo and button positions and the page tint are unchanged.
+
 ## v17.33.103
 
 - アーティストページのヘッダー画像の下部で、ぼやけた人物が透けて見えなくなった。今までは写真の下のほうがぼかされる範囲と、ページの地色へ消えていく範囲がずれていて、ぼやけているのに人物だと分かる帯がロゴの後ろに残っていた。これからはぼかしと地色へのフェードが同じ範囲で進み、人物は地色へ溶けて消える。モーションアートワークのときは、静止画のぼかしを動画の上に重ねず、地色へのフェードだけで下部を閉じる。写真の表示範囲や大きさ、ロゴとボタンの位置は今までどおり。
