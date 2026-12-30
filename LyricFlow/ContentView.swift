@@ -432,22 +432,17 @@ struct ContentView: View {
         .tabBarMinimizeBehavior(.onScrollDown)
         .animation(.smooth(duration: 0.35, extraBounce: 0),
                    value: searchTabSeparation)
-        .animation(.smooth(duration: 0.35, extraBounce: 0),
-                   value: accessoryInline)
         .background { TabBarSelectionPillTint(accent: accent) }
         .tabViewBottomAccessory {
             MiniPlayerAccessory { inline in
                 guard inline != accessoryInline else { return }
-                // The bounce-free animation above
-                // is scoped to the tab view, so the
-                // bar morphs the search button out
-                // (or back in) along with the
-                // minimize motion rather than the
-                // round button appearing with a pop
-                // and swelling past its resting
-                // size, while views outside the
-                // tab view stay out of the
-                // transaction.
+                // No dedicated animation for the
+                // role change: the search button
+                // morphs out (or back in) on the
+                // system's own minimize motion, so
+                // its shape stays in step with the
+                // rest of the compact row instead
+                // of lagging behind it.
                 accessoryInline = inline
             }
         }

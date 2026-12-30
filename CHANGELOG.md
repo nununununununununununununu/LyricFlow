@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.93
+
+- タブバーがコンパクトになった瞬間、検索ボタンだけ大きい角丸四角のまま一瞬残る形が直った。今までは検索タブの分離切り替えに専用のアニメーションが付いていて、システム側の最小化モーションより検索ボタンの形の変化が遅れていた。これからは切り替えをシステムの最小化モーションにそのまま乗せるので、ホームやミニプレイヤーと足並みをそろえて丸くなる。展開時に検索がバー内に入る形は今までどおり。
+
+- The search button no longer lingers as a large rounded square for a moment when the tab bar minimizes into its compact row. The separation change carried its own animation, so the button's shape trailed the system's minimize motion. The change now rides the system's own motion, rounding in step with the home button and the mini player. In the expanded bar the search tab still sits inside the bar as before.
+
 ## v17.33.92
 
 - キュー画面で、履歴側へスクロールすると履歴の位置（最新の履歴が一番下になる場所）で、戻すと初期画面の位置で、触覚付きで引っかかって止まるようになった。今まではスクロールが終わる場所の判定だけで引っかけようとしていたため、ドラッグやフリックでそのまま両方の位置を通り過ぎてしまい、引っかかりも触覚も感じられなかった。これからはスクロールしている最中に引っかかりが効き、1回のスクロールでは履歴の位置か初期画面の位置で止まる。止まった場所からもう一度スクロールすれば、履歴をさらに見返したり、キューをさらに進めたりできる形は今までどおり。途中で離して両方の位置の間に止まった場合も、近い方の位置に収まる。
