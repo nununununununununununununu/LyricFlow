@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.97
+
+- 役割名なしで名前とスタジオ名だけが書かれたクレジット行が、歌詞の冒頭に残らなくなった。今までは「名前 at スタジオ名」「名前（スタジオ名）」のような行はクレジットとして扱われず、そのまま歌詞として表示されていた。これからは歌詞が始まる前の冒頭部分で、固有名詞のスタジオ名を伴うこの形の行は取り除かれる。スタジオに触れただけの歌詞行や、歌詞が始まった後の行は今までどおり残る。
+
+- Credit lines carrying only a name and a studio, with no role label, no longer stay at the top of the lyrics. Lines like "Name at Victor studio" or "Name (Victor studio)" were not treated as credits and showed as lyric lines. In the leading block before the lyrics begin, this shape with a named studio is now removed. Lyric lines that merely mention a studio, and lines after the lyrics have started, remain as before.
+
 ## v17.33.96
 
 - 歌詞の行の間に謎の空白行が入る形が直った。取得元のデータに空白だけの行が混ざっていると、そのまま1行分の空白として表示されていた。これからは空白だけの行は表示前に取り除かれる。歌詞の文字サイズや行間、間奏の3点ドットは今までどおり。

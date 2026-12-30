@@ -76,9 +76,107 @@ private func isCreditLine(_ trimmed: String) -> Bool {
 /// above are dropped wherever a provider puts them.
 private let leadingCreditPrefixes = ["Editing", "Editor", "Mixing", "Engineer", "Studio", "Publisher", "Label", "Copyright", "Instruments", "Performance", "Synth", "Synthesizer", "ミキシング", "マスタリング", "レコーディング", "エンジニア", "演奏", "歌唱", "ギター", "ベース", "ドラム", "ピアノ", "キーボード", "シンセサイザー", "믹싱", "마스터링", "녹음", "엔지니어", "기타", "베이스", "드럼", "피아노", "키보드", "코러스", "보컬"]
 
+/// Whether a phrase names a specific studio: a studio
+/// word ("studio", "recorders", "スタジオ") tied to a
+/// proper name ("Victor studio", "LAB recorders",
+/// "Studio A", "ビクタースタジオ"). A bare generic
+/// mention ("at the studio") does not qualify, so a
+/// sung line about a studio stays a lyric line.
+private func namesSpecificStudio(_ phrase: String) -> Bool {
+    if phrase.contains("スタジオ") { return true }
+    let words = phrase.split(whereSeparator: {
+        !$0.isLetter && !$0.isNumber
+    }).map(String.init)
+    let studioWords: Set<String> = ["studio", "studios", "recorders"]
+    for (index, word) in words.enumerated()
+    where studioWords.contains(word.lowercased()) {
+        // "Victor studio" / "LAB recorders": the word
+        // before the studio word is a proper name.
+        if index > 0 {
+            let before = words[index - 1]
+            if let first = before.first,
+               first.isUppercase || !first.isASCII {
+                return true
+            }
+        }
+        // "Studio A" / "Studio 2": a capital or digit
+        // right after the studio word.
+        if word.lowercased() != "recorders",
+           index + 1 < words.count,
+           let first = words[index + 1].first,
+           first.isUppercase || first.isNumber {
+            return true
+        }
+    }
+    return false
+}
+
+/// The person side of a studio credit: short, free of
+/// sentence punctuation, and name-shaped — ASCII words
+/// are capitalized, so a sung fragment ("Meet me at
+/// …", "Dancing at …" aside from the studio check)
+/// does not qualify.
+private func isCreditPersonSide(_ name: String) -> Bool {
+    let name = name.trimmingCharacters(in: .whitespaces)
+    guard !name.isEmpty, name.count <= 40 else { return false }
+    guard !name.contains("。"), !name.contains("！"),
+          !name.contains("？"), !name.contains("!"),
+          !name.contains("?") else { return false }
+    let words = name.split(whereSeparator: {
+        $0 == " " || $0 == "　" || $0 == "\t"
+    }).map(String.init)
+    guard words.count <= 4 else { return false }
+    return words.allSatisfy { word in
+        guard let first = word.first else { return false }
+        return !first.isASCII || first.isUppercase
+            || first.isNumber
+    }
+}
+
+/// Credit lines that carry only a person and the
+/// studio they worked at, with no role label:
+/// "Name at Victor studio", "Name at LAB recorders",
+/// "Name (Victor studio)". Only the leading block
+/// uses this, like the generic labels above.
+private func isStudioCreditLine(_ trimmed: String) -> Bool {
+    let text = creditLineText(trimmed)
+    // "Name at Studio…" / "Name @ Studio…"
+    for separator in [" at ", " @ "] {
+        if let range = text.range(of: separator,
+                                  options: .caseInsensitive) {
+            let name = String(text[..<range.lowerBound])
+            let studio = String(text[range.upperBound...])
+            if isCreditPersonSide(name),
+               studio.count <= 60,
+               namesSpecificStudio(studio) {
+                return true
+            }
+        }
+    }
+    // "Name (Studio…)" / "Name（Studio…）": a trailing
+    // parenthetical naming the studio.
+    let closers: [Character: Character] = [
+        ")": "(", "）": "（", "]": "[", "】": "【",
+    ]
+    if let last = text.last, let opener = closers[last],
+       let open = text.lastIndex(of: opener) {
+        let name = String(text[..<open])
+        let studio = String(
+            text[text.index(after: open)..<text.index(before: text.endIndex)]
+        )
+        if isCreditPersonSide(name),
+           studio.count <= 60,
+           namesSpecificStudio(studio) {
+            return true
+        }
+    }
+    return false
+}
+
 private func isLeadingCreditLine(_ trimmed: String) -> Bool {
     if isCreditLine(trimmed) { return true }
     if isRoleListCreditLine(trimmed) { return true }
+    if isStudioCreditLine(trimmed) { return true }
     // Generic labels need the colon form ("Editing: X")
     // so a line that merely starts with the word stays.
     return leadingCreditPrefixes.contains { prefix in
