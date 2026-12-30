@@ -8170,7 +8170,7 @@ private struct LyricCardView: View {
                         .foregroundStyle(.white)
                         .lineLimit(1)
                     Text(artist)
-                        .font(.system(size: 17))
+                        .font(.system(size: 20))
                         .foregroundStyle(.white.opacity(0.85))
                         .lineLimit(1)
                 }

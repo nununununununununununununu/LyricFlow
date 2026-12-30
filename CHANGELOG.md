@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.100
+
+- 歌詞カードのアーティスト名が、曲名と同じ大きさで表示されるようになった。今まではジャケ写の横で曲名より少し小さく出ていた。太さと色は今までどおりで、歌詞の文字やカードの形も変わらない。
+
+- The artist name on the lyric card now shows at the same size as the track title. It used to sit beside the jacket a little smaller than the title. Its weight and colour are unchanged, as are the lyric text and the card's shape.
+
 ## v17.33.99
 
 - クレジット画面全体のサイズ感がApple Musicのクレジット画面に近づいた。ジャケ写と再生ボタンが大きくなって画面の上のほうに寄り、曲名やアーティスト名、セクション見出し、名前と役割の文字も少し大きくなった。「歌詞を表示」の行とクレジットの各行は低くなり、アバターも少し小さくなったので、1画面に入る行数が増える。表示される内容や、再生と歌詞表示の動きは今までどおり。
