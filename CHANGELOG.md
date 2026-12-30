@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.99
+
+- クレジット画面全体のサイズ感がApple Musicのクレジット画面に近づいた。ジャケ写と再生ボタンが大きくなって画面の上のほうに寄り、曲名やアーティスト名、セクション見出し、名前と役割の文字も少し大きくなった。「歌詞を表示」の行とクレジットの各行は低くなり、アバターも少し小さくなったので、1画面に入る行数が増える。表示される内容や、再生と歌詞表示の動きは今までどおり。
+
+- The credits screen's overall proportions now sit closer to Apple Music's credits screen. The jacket and play button are larger and higher on the screen, and the title, artist line, section headings, names, and roles are a little larger. The lyrics row and each credit row are shorter and the avatars a little smaller, so more rows fit on one screen. What is shown, and how play and the lyrics row behave, are unchanged.
+
 ## v17.33.98
 
 - クレジット画面の「歌詞を表示」が、白背景のシートで歌詞全文を出す形になった。今まではプレイヤーと同じ同期歌詞表示が開いていた。これからは左上の×ボタンと右上の共有ボタン、小さいジャケ写と曲名・アーティスト名の下に、太字の歌詞全文が段落ごとに空行を挟んで並ぶ。共有ボタンでは曲名・アーティスト名と歌詞全文を共有できる。手動で直した歌詞はプレイヤーと同じように反映される。
