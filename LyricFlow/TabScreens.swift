@@ -118,7 +118,21 @@ private enum SeasonalPlaylists {
         var color: Color
     }
 
+    /// The season resolved from the operator
+    /// config (seasonal.json in the repository),
+    /// once it has been fetched. Until then, and
+    /// whenever the config says nothing about
+    /// today, the date-based season below stands.
+    private(set) static var resolved: Season?
+    /// True only when the operator config turns
+    /// the seasonal section off entirely.
+    private(set) static var isHidden = false
+
     static func current(date: Date = Date()) -> Season {
+        resolved ?? automatic(date: date)
+    }
+
+    private static func automatic(date: Date = Date()) -> Season {
         let parts = Calendar.current.dateComponents([.month, .day], from: date)
         let month = parts.month ?? 1
         let day = parts.day ?? 1
@@ -151,7 +165,124 @@ private enum SeasonalPlaylists {
         }
     }
 
+    // MARK: Operator config
+
+    /// seasonal.json at the repository root,
+    /// read over raw.githubusercontent.com so
+    /// the seasonal section can be steered
+    /// without an app update: an immediate
+    /// override, dated entries (a Halloween or
+    /// Valentine stretch, say), or switching
+    /// the section off. Any failure — offline,
+    /// a missing or malformed file — leaves the
+    /// last good config in place, and with none
+    /// ever fetched the date-based season
+    /// stands, exactly as before this existed.
+    private struct RemoteConfig: Decodable {
+        struct Entry: Decodable {
+            var label: String
+            var queries: [String]
+            var tokens: [String]
+            var colorHex: String?
+            /// "MM-dd", both ends included. A
+            /// range may wrap the year end
+            /// ("12-20" to "01-03").
+            var start: String?
+            var end: String?
+        }
+        var enabled: Bool?
+        var override: Entry?
+        var entries: [Entry]?
+    }
+
+    private static let configURL = URL(string: "https://raw.githubusercontent.com/nununununununununununununu/LyricFlow/main/seasonal.json")!
+    private static let cachedConfigKey = "seasonalRemoteConfigJSON"
+
+    private static func refreshRemoteConfig() async {
+        var request = URLRequest(url: configURL)
+        request.timeoutInterval = 6
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        if let (data, response) = try? await URLSession.shared.data(for: request),
+           (response as? HTTPURLResponse)?.statusCode == 200,
+           (try? JSONDecoder().decode(RemoteConfig.self, from: data)) != nil {
+            UserDefaults.standard.set(data, forKey: cachedConfigKey)
+            apply(configData: data)
+        } else if let cached = UserDefaults.standard.data(forKey: cachedConfigKey) {
+            apply(configData: cached)
+        }
+    }
+
+    private static func apply(configData: Data) {
+        guard let config = try? JSONDecoder().decode(RemoteConfig.self, from: configData) else { return }
+        if config.enabled == false {
+            isHidden = true
+            resolved = nil
+            return
+        }
+        isHidden = false
+        if let override = config.override, let season = season(from: override) {
+            resolved = season
+            return
+        }
+        let parts = Calendar.current.dateComponents([.month, .day], from: Date())
+        let today = (parts.month ?? 1) * 100 + (parts.day ?? 1)
+        for entry in config.entries ?? [] {
+            guard let start = dayNumber(entry.start),
+                  let end = dayNumber(entry.end) else { continue }
+            let inside = start <= end
+                ? (today >= start && today <= end)
+                : (today >= start || today <= end)
+            if inside, let season = season(from: entry) {
+                resolved = season
+                return
+            }
+        }
+        resolved = nil
+    }
+
+    private static func dayNumber(_ text: String?) -> Int? {
+        guard let text else { return nil }
+        let pieces = text.split(separator: "-")
+        guard pieces.count == 2,
+              let month = Int(pieces[0]), (1...12).contains(month),
+              let day = Int(pieces[1]), (1...31).contains(day)
+        else { return nil }
+        return month * 100 + day
+    }
+
+    /// A config entry becomes a season only
+    /// when it is complete and sane; anything
+    /// else is ignored rather than shown.
+    private static func season(from entry: RemoteConfig.Entry) -> Season? {
+        let label = entry.label.trimmingCharacters(in: .whitespacesAndNewlines)
+        let queries = entry.queries
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty && $0.count <= 50 }
+        let tokens = entry.tokens
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty && $0.count <= 50 }
+        guard !label.isEmpty, label.count <= 30,
+              !queries.isEmpty, !tokens.isEmpty else { return nil }
+        return Season(label: label,
+                      queries: Array(queries.prefix(6)),
+                      tokens: Array(tokens.prefix(8)),
+                      color: color(fromHex: entry.colorHex)
+                          ?? Color(red: 0.35, green: 0.35, blue: 0.75))
+    }
+
+    private static func color(fromHex hex: String?) -> Color? {
+        guard var text = hex?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !text.isEmpty else { return nil }
+        if text.hasPrefix("#") { text.removeFirst() }
+        guard text.count == 6, let value = UInt64(text, radix: 16) else { return nil }
+        return Color(red: Double((value >> 16) & 0xFF) / 255,
+                     green: Double((value >> 8) & 0xFF) / 255,
+                     blue: Double(value & 0xFF) / 255)
+    }
+
     static func fetch() async -> [ReleaseItem] {
+        await refreshRemoteConfig()
+        if isHidden { return [] }
         let season = current()
         var byQuery: [Int: [ReleaseItem]] = [:]
         await withTaskGroup(of: (Int, [ReleaseItem]).self) { group in
@@ -4727,6 +4858,7 @@ struct SearchView: View {
                 // shape: season colour, name top
                 // left, the top seasonal playlist's
                 // cover tilted at the bottom right.
+                if !SeasonalPlaylists.isHidden {
                 NavigationLink {
                     SeasonalPlaylistsPageView(playlists: seasonalPlaylists)
                 } label: {
@@ -4752,6 +4884,7 @@ struct SearchView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 14))
                 }
                 .buttonStyle(.plain)
+                }
                 ForEach(categories) { category in
                     NavigationLink {
                         GenrePageView(category: category)

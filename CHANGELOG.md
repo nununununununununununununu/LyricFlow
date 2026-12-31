@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.105
+
+- ホームと検索ジャンルの季節系プレイリスト欄を、運営側から差し替えられるようになった。今まではクリスマス・冬・春・夏・秋が日付だけで決まっていた。これからは運営が用意した設定で、ハロウィンやバレンタインのような期間限定の季節を足したり、今すぐ別の季節に差し替えたり、欄ごと消したりできる。設定が読めないときは今までどおりの日付判定に戻るので、表示が壊れることはない。季節の挨拶カードとクリスマスアイコンの自動切替は今までどおり。
+
+- The seasonal playlist section on Home and in Search's genre grid can now be steered from the operator side. Christmas, winter, spring, summer, and autumn used to be decided by the date alone. An operator config can now add a limited-time season such as Halloween or Valentine's, swap the section to another season right away, or hide the section entirely. When the config cannot be read, the date-based season stands as before, so the display never breaks. The seasonal greeting card and the Christmas icon auto-switch are unchanged.
+
 ## v17.33.104
 
 - アーティストページで、モーションアートワークがあるアーティストはモーションアートワークが流れるようになった。今まではアーティストページの情報取得で、ロゴやアー写や紹介文は取れてもモーションアートワークだけ入っていない形のページを受け取ることがあり、そのまま保存されていたため、モーションアートワークの場所に普通のアー写が入っていた。これからはモーションアートワークまで入った形のページで取得し直し、保存済みの分も取り直す。モーションアートワークがないアーティストでは、アー写をモーションアートワークの枠に切り取って入れず、上下を切らずに本来の比率で全体が表示される。ロゴとボタンの位置や、ページの地色は今までどおり。
