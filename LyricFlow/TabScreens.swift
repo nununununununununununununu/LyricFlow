@@ -1581,7 +1581,9 @@ struct LibraryView: View {
 /// milestones, and the top-songs playlist card.
 /// Everything is aggregated from the on-device
 /// listening log; sections with no data behind
-/// them are left out rather than shown empty.
+/// them are left out rather than shown empty,
+/// and a period with too little listening shows
+/// only a centred line saying so.
 /// Recording starts with the version that
 /// introduced the log, so early periods are
 /// partial.
@@ -1652,16 +1654,38 @@ struct ReplayView: View {
         return years.sorted(by: >)
     }
 
+    /// A period needs at least ten plays (a play is
+    /// 30 seconds or more actually heard) and thirty
+    /// minutes of listening before its rankings are
+    /// shown; below either, the page carries only
+    /// the insufficient-listening line.
+    private var hasEnoughListening: Bool {
+        stats.totalPlays >= 10 && stats.totalSeconds >= 1800
+    }
+
+    private var insufficientText: String {
+        if selectedMonth != nil {
+            return "この月は十分な音楽を聴いていません。"
+        }
+        if selectedYear != nil {
+            return "この年は十分な音楽を聴いていません。"
+        }
+        return "十分な音楽を聴いていません。"
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 30) {
                 if selectedYear != nil {
                     periodTabs
                 }
-                if stats.totalPlays == 0 {
-                    Text("この期間の記録はまだありません。曲を30秒以上聴くと1回として記録されます。記録はリプレイ機能が入ったバージョンから始まっているため、それ以前の再生は含まれません。")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                if !hasEnoughListening {
+                    Text(insufficientText)
+                        .font(.system(size: 17, weight: .medium))
+                        .foregroundStyle(.primary)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity, minHeight: 480)
+                        .padding(.horizontal, 16)
                 } else {
                     highlightCard
                     if !stats.topArtists.isEmpty {
@@ -1777,13 +1801,15 @@ struct ReplayView: View {
             HStack(spacing: 26) {
                 tabButton(label: "\(selectedYear ?? 0)年",
                           selected: selectedMonth == nil,
-                          enabled: true) {
+                          enabled: true,
+                          dimmed: false) {
                     selectedMonth = nil
                 }
                 ForEach(1...12, id: \.self) { month in
                     tabButton(label: "\(month)月",
                               selected: selectedMonth == month,
-                              enabled: monthsWithData.contains(month)) {
+                              enabled: isMonthSelectable(month),
+                              dimmed: !monthsWithData.contains(month)) {
                         selectedMonth = month
                     }
                 }
@@ -1793,15 +1819,29 @@ struct ReplayView: View {
         .padding(.horizontal, -16)
     }
 
+    /// Months that have begun can be opened even
+    /// with little or no listening behind them, so
+    /// their page can carry the insufficient line;
+    /// months still ahead stay closed.
+    private func isMonthSelectable(_ month: Int) -> Bool {
+        guard let year = selectedYear else { return false }
+        let calendar = Calendar.current
+        let now = Date()
+        let currentYear = calendar.component(.year, from: now)
+        if year < currentYear { return true }
+        guard year == currentYear else { return false }
+        return month <= calendar.component(.month, from: now)
+    }
+
     private func tabButton(label: String, selected: Bool,
-                           enabled: Bool,
+                           enabled: Bool, dimmed: Bool,
                            action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(label)
                 .font(.title3.weight(selected ? .bold : .semibold))
                 .foregroundStyle(selected
                                  ? Color.primary
-                                 : Color.secondary.opacity(enabled ? 0.85 : 0.4))
+                                 : Color.secondary.opacity(dimmed ? 0.4 : 0.85))
         }
         .buttonStyle(.plain)
         .disabled(!enabled)

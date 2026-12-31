@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.108
+
+- リプレイで、聴いた音楽が少ない期間は中央に「この月は十分な音楽を聴いていません。」とだけ表示されるようになった。今までは記録がない期間に説明文が左上に出て、少しでも記録がある期間はハイライトリールや順位がそのまま並んでいた。これからは30秒以上聴いた再生が10回未満、または合計の再生時間が30分未満の月では、順位などを出さずにその一文だけが中央に出る。年を選んだときは「この年は十分な音楽を聴いていません。」、オールタイムでは「十分な音楽を聴いていません。」になる。記録が少ない月や記録のない月もタブから開けるようになり、まだ来ていない月だけは開けない。十分に聴いた期間の表示は今までどおり。
+
+- In Replay, a period with little listening now shows only a centred line: "この月は十分な音楽を聴いていません。" A period with no records used to carry an explanation at the top left, and a period with even a few records showed the highlight reel and rankings as they were. A month with fewer than ten plays of 30 seconds or more, or under thirty minutes of listening in total, now shows that one line in the centre instead of the rankings. A year reads "この年は十分な音楽を聴いていません。" and all time "十分な音楽を聴いていません。" Months with little or no listening can now be opened from the tabs; only months still ahead stay closed. Periods with enough listening are unchanged.
+
 ## v17.33.107
 
 - ホームに紅白の欄が追加された。ピックアップ欄の下に「紅白」欄ができ、先頭に公式プレイリスト「第77回NHK紅白歌合戦」、続いて紅白出場アーティストの公式「Presenting ○○」プレイリストが紅組・白組・特別企画の順に並ぶ。タイトルが完全一致した公式プレイリストだけを表示するので、Presentingがないアーティストは表示されず、別のアーティストのプレイリストが混ざることもない。欄は12月31日から1月3日まで表示され、運営設定（seasonal.json）でアーティスト一覧や表示期間を差し替えたり、欄ごと消したりできる。季節系プレイリスト欄やほかのホームの欄は今までどおり。
