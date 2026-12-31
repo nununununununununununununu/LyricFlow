@@ -118,6 +118,18 @@ private enum SeasonalPlaylists {
         var color: Color
     }
 
+    /// The year-end Kohaku section: the
+    /// official Kohaku playlist first, then
+    /// the official Presenting playlist of
+    /// each listed artist that has one.
+    struct Kohaku {
+        var label: String
+        var playlistTitle: String
+        var artists: [String]
+        var start: String
+        var end: String
+    }
+
     /// The season resolved from the operator
     /// config (seasonal.json in the repository),
     /// once it has been fetched. Until then, and
@@ -127,6 +139,14 @@ private enum SeasonalPlaylists {
     /// True only when the operator config turns
     /// the seasonal section off entirely.
     private(set) static var isHidden = false
+    /// The Kohaku section resolved from the
+    /// operator config, when it carries one.
+    /// With none, the built-in year-end
+    /// section below stands for its dates.
+    private(set) static var resolvedKohaku: Kohaku?
+    /// True only when the operator config
+    /// turns the Kohaku section off.
+    private(set) static var isKohakuHidden = false
 
     static func current(date: Date = Date()) -> Season {
         resolved ?? automatic(date: date)
@@ -165,6 +185,43 @@ private enum SeasonalPlaylists {
         }
     }
 
+    /// The built-in Kohaku section, shown
+    /// from New Year's Eve into the first
+    /// days of January when the operator
+    /// config says nothing about it. The
+    /// artist list is the 77th Kohaku line-up
+    /// (red and white teams, then the special
+    /// programme); an artist with no official
+    /// Presenting playlist simply does not
+    /// appear, because only an exact title
+    /// match is kept.
+    private static let defaultKohaku = Kohaku(
+        label: "紅白",
+        playlistTitle: "第77回NHK紅白歌合戦",
+        artists: [
+            "ILLIT", "Ado", "杏里", "=LOVE", "石川さゆり",
+            "AKB48", "きゃりーぱみゅぱみゅ", "CUTIE STREET",
+            "坂本冬美", "高田みづえ", "ちゃんみな", "天童よしみ",
+            "乃木坂46", "HANA", "ピンク・レディー",
+            "FRUITS ZIPPER", "MISIA", "水森かおり", "森山良子",
+            "YOASOBI", "渡辺美里",
+            "Ayumu Imazu", "Aぇ! group", "EBiDAN", "&TEAM",
+            "King & Prince", "King Gnu", "サカナクション",
+            "純烈", "鈴木雅之", "SixTONES", "TM NETWORK",
+            "T.M.Revolution", "新浜レオン", "Vaundy",
+            "BE:FIRST", "福山雅治", "マカロニえんぴつ",
+            "Mrs. GREEN APPLE", "M!LK", "モナキ", "ゆず",
+            "L'Arc～en～Ciel",
+            "稲葉浩志", "小林旭", "さだまさし", "中島みゆき"
+        ],
+        start: "12-31",
+        end: "01-03"
+    )
+
+    static func kohakuLabel() -> String {
+        (resolvedKohaku ?? defaultKohaku).label
+    }
+
     // MARK: Operator config
 
     /// seasonal.json at the repository root,
@@ -190,9 +247,18 @@ private enum SeasonalPlaylists {
             var start: String?
             var end: String?
         }
+        struct KohakuEntry: Decodable {
+            var enabled: Bool?
+            var label: String?
+            var playlistTitle: String?
+            var artists: [String]?
+            var start: String?
+            var end: String?
+        }
         var enabled: Bool?
         var override: Entry?
         var entries: [Entry]?
+        var kohaku: KohakuEntry?
     }
 
     private static let configURL = URL(string: "https://raw.githubusercontent.com/nununununununununununununu/LyricFlow/main/seasonal.json")!
@@ -216,10 +282,24 @@ private enum SeasonalPlaylists {
         guard let config = try? JSONDecoder().decode(RemoteConfig.self, from: configData) else { return }
         if config.enabled == false {
             isHidden = true
+            isKohakuHidden = true
             resolved = nil
+            resolvedKohaku = nil
             return
         }
         isHidden = false
+        if let kohaku = config.kohaku {
+            if kohaku.enabled == false {
+                isKohakuHidden = true
+                resolvedKohaku = nil
+            } else {
+                isKohakuHidden = false
+                resolvedKohaku = self.kohaku(from: kohaku)
+            }
+        } else {
+            isKohakuHidden = false
+            resolvedKohaku = nil
+        }
         if let override = config.override, let season = season(from: override) {
             resolved = season
             return
@@ -238,6 +318,32 @@ private enum SeasonalPlaylists {
             }
         }
         resolved = nil
+    }
+
+    /// A Kohaku config entry becomes the
+    /// section only when it is complete and
+    /// sane; anything else is ignored and
+    /// the built-in section stands.
+    private static func kohaku(from entry: RemoteConfig.KohakuEntry) -> Kohaku? {
+        let label = (entry.label ?? defaultKohaku.label)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let playlistTitle = (entry.playlistTitle ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        var seen = Set<String>()
+        let artists = (entry.artists ?? [])
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty && $0.count <= 50 && seen.insert($0).inserted }
+        let start = entry.start ?? defaultKohaku.start
+        let end = entry.end ?? defaultKohaku.end
+        guard !label.isEmpty, label.count <= 30,
+              !playlistTitle.isEmpty, playlistTitle.count <= 80,
+              dayNumber(start) != nil, dayNumber(end) != nil
+        else { return nil }
+        return Kohaku(label: label,
+                      playlistTitle: playlistTitle,
+                      artists: Array(artists.prefix(80)),
+                      start: start,
+                      end: end)
     }
 
     private static func dayNumber(_ text: String?) -> Int? {
@@ -280,8 +386,8 @@ private enum SeasonalPlaylists {
                      blue: Double(value & 0xFF) / 255)
     }
 
-    static func fetch() async -> [ReleaseItem] {
-        await refreshRemoteConfig()
+    static func fetch(refreshConfig: Bool = true) async -> [ReleaseItem] {
+        if refreshConfig { await refreshRemoteConfig() }
         if isHidden { return [] }
         let season = current()
         var byQuery: [Int: [ReleaseItem]] = [:]
@@ -318,6 +424,140 @@ private enum SeasonalPlaylists {
         }
         return Array(playlists.prefix(12))
     }
+
+    // MARK: Kohaku section
+
+    private struct KohakuCache: Codable {
+        var fingerprint: String
+        var fetchedAt: TimeInterval
+        var playlists: [ReleaseItem]
+    }
+
+    private static let kohakuCacheKey = "kohakuPlaylistsCacheJSON"
+
+    /// Title comparison for the Kohaku
+    /// section: case, spacing, and
+    /// punctuation do not matter, so
+    /// "TM NETWORK" matches the official
+    /// "Presenting TMNETWORK" and the wave
+    /// dashes in L'Arc～en～Ciel match
+    /// either form.
+    private static func normalizedTitle(_ text: String) -> String {
+        String(text.lowercased().unicodeScalars.filter {
+            CharacterSet.alphanumerics.contains($0)
+        })
+    }
+
+    private static func exactPlaylist(query: String, title: String,
+                       allowSuffix: Bool) async -> ReleaseItem? {
+        let items = (try? await InnertubeClient.shared
+            .searchPlaylists(query: query)) ?? []
+        let wanted = normalizedTitle(title)
+        return items.first { item in
+            guard item.subtitle.contains("YouTube Music") else {
+                return false
+            }
+            let found = normalizedTitle(item.title)
+            if found == wanted { return true }
+            return allowSuffix && found.hasPrefix(wanted)
+                && (item.title.contains("(")
+                    || item.title.contains("（"))
+        }
+    }
+
+
+    /// The Kohaku playlists for Home: the
+    /// official Kohaku playlist first, then
+    /// each listed artist's official
+    /// Presenting playlist. A playlist is
+    /// kept only when its title matches
+    /// exactly (a parenthesised suffix such
+    /// as EBiDAN's full name is allowed), so
+    /// an artist with no Presenting playlist
+    /// never brings in somebody else's.
+    /// Outside the section's dates, or when
+    /// the operator config turns it off,
+    /// nothing is fetched and Home shows no
+    /// section. A successful fetch is cached
+    /// for twelve hours, because resolving
+    /// every artist takes one search each.
+    static func fetchKohaku(refreshConfig: Bool = true) async -> [ReleaseItem] {
+        if refreshConfig { await refreshRemoteConfig() }
+        if isKohakuHidden { return [] }
+        let kohaku = resolvedKohaku ?? defaultKohaku
+        guard let start = dayNumber(kohaku.start),
+              let end = dayNumber(kohaku.end) else { return [] }
+        let parts = Calendar.current.dateComponents([.month, .day], from: Date())
+        let today = (parts.month ?? 1) * 100 + (parts.day ?? 1)
+        let inside = start <= end
+            ? (today >= start && today <= end)
+            : (today >= start || today <= end)
+        guard inside else { return [] }
+
+        let fingerprint = ([kohaku.label, kohaku.playlistTitle]
+            + kohaku.artists).joined(separator: "\u{1f}")
+        if let data = UserDefaults.standard.data(forKey: kohakuCacheKey),
+           let cache = try? JSONDecoder().decode(KohakuCache.self, from: data),
+           cache.fingerprint == fingerprint,
+           Date().timeIntervalSince1970 - cache.fetchedAt < 12 * 3600,
+           !cache.playlists.isEmpty {
+            return cache.playlists
+        }
+
+        var playlists: [ReleaseItem] = []
+        var seen = Set<String>()
+        if let main = await exactPlaylist(
+            query: kohaku.playlistTitle,
+            title: kohaku.playlistTitle,
+            allowSuffix: false),
+           seen.insert(main.browseId).inserted {
+            playlists.append(main)
+        }
+        // Eight searches at a time: the whole
+        // line-up in a few rounds, without
+        // firing every search at once.
+        var byIndex: [Int: ReleaseItem] = [:]
+        var index = 0
+        while index < kohaku.artists.count {
+            let batch = Array(kohaku.artists[index..<min(index + 8, kohaku.artists.count)])
+            let base = index
+            await withTaskGroup(of: (Int, ReleaseItem?).self) { group in
+                for (offset, artist) in batch.enumerated() {
+                    group.addTask {
+                        let title = "Presenting \(artist)"
+                        let item = await exactPlaylist(
+                            query: title, title: title,
+                            allowSuffix: true)
+                        return (base + offset, item)
+                    }
+                }
+                for await (position, item) in group {
+                    if let item { byIndex[position] = item }
+                }
+            }
+            index += batch.count
+        }
+        for position in kohaku.artists.indices {
+            if let item = byIndex[position],
+               seen.insert(item.browseId).inserted {
+                playlists.append(item)
+            }
+        }
+        // Cache only a fetch that found the
+        // Kohaku playlist itself, so a
+        // transient failure retries on the
+        // next Home refresh instead of
+        // standing for twelve hours.
+        if let first = playlists.first,
+           normalizedTitle(first.title) == normalizedTitle(kohaku.playlistTitle),
+           let data = try? JSONEncoder().encode(KohakuCache(
+               fingerprint: fingerprint,
+               fetchedAt: Date().timeIntervalSince1970,
+               playlists: playlists)) {
+            UserDefaults.standard.set(data, forKey: kohakuCacheKey)
+        }
+        return playlists
+    }
 }
 
 /// The seasonal section on Home: the season's
@@ -329,12 +569,13 @@ private enum SeasonalPlaylists {
 /// Home gains no blank gap. Search keeps only
 /// the single seasonal genre card.
 private struct SeasonalPlaylistsSection: View {
+    var label: String
     var playlists: [ReleaseItem]
 
     var body: some View {
         if !playlists.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
-                Text(SeasonalPlaylists.current().label)
+                Text(label)
                     .font(.title3.weight(.bold))
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(alignment: .top, spacing: 16) {
@@ -451,6 +692,7 @@ struct HomeView: View {
     @State private var showSettings: Bool = false
     @State private var replayArtistNames: [String] = []
     @State private var seasonalPlaylists: [ReleaseItem] = []
+    @State private var kohakuPlaylists: [ReleaseItem] = []
 
     private var recentTracks: [Track] {
         Array(library.history.prefix(10))
@@ -506,7 +748,12 @@ struct HomeView: View {
                 }
 
                 pickupSection
-                SeasonalPlaylistsSection(playlists: seasonalPlaylists)
+                SeasonalPlaylistsSection(
+                    label: SeasonalPlaylists.kohakuLabel(),
+                    playlists: kohakuPlaylists)
+                SeasonalPlaylistsSection(
+                    label: SeasonalPlaylists.current().label,
+                    playlists: seasonalPlaylists)
                 if !recentTracks.isEmpty {
                     recentSection
                 }
@@ -531,10 +778,16 @@ struct HomeView: View {
                 to: Date().addingTimeInterval(1))
                 .topArtists.prefix(5).map { $0.title }
         }
-        .task { seasonalPlaylists = await SeasonalPlaylists.fetch() }
+        .task {
+            seasonalPlaylists = await SeasonalPlaylists.fetch()
+            kohakuPlaylists = await SeasonalPlaylists
+                .fetchKohaku(refreshConfig: false)
+        }
         .refreshable {
             load()
             seasonalPlaylists = await SeasonalPlaylists.fetch()
+            kohakuPlaylists = await SeasonalPlaylists
+                .fetchKohaku(refreshConfig: false)
         }
     }
 

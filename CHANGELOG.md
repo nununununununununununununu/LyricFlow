@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.107
+
+- ホームに紅白の欄が追加された。ピックアップ欄の下に「紅白」欄ができ、先頭に公式プレイリスト「第77回NHK紅白歌合戦」、続いて紅白出場アーティストの公式「Presenting ○○」プレイリストが紅組・白組・特別企画の順に並ぶ。タイトルが完全一致した公式プレイリストだけを表示するので、Presentingがないアーティストは表示されず、別のアーティストのプレイリストが混ざることもない。欄は12月31日から1月3日まで表示され、運営設定（seasonal.json）でアーティスト一覧や表示期間を差し替えたり、欄ごと消したりできる。季節系プレイリスト欄やほかのホームの欄は今までどおり。
+
+- A Kohaku section was added to Home. Below the pickup section, a "紅白" section now holds the official playlist "第77回NHK紅白歌合戦" first, followed by the official "Presenting" playlists of the Kohaku performing artists in red-team, white-team, and special-programme order. Only an official playlist whose title matches exactly is shown, so an artist with no Presenting playlist does not appear and nobody else's playlist is mixed in. The section shows from 31 December to 3 January, and the operator config (seasonal.json) can replace the artist list or the dates, or hide the section entirely. The seasonal playlist section and the rest of Home are unchanged.
+
 ## v17.33.106
 
 - リプレイがホームの一番下に移動し、Apple Musicのリプレイ画面の形に寄った。今まではホームのピックアップ欄の先頭に小さめのカードがあり、12月は全画面のストーリー、それ以外の月は今月のトップソングのプレイリストが直接開いていた。これからはホームの一番下に「リプレイ：あなたのトップミュージック」欄ができ、今年の大きなカードとオールタイムのカードが並ぶ。開くと年と月のタブで期間を選べて、ハイライトリール、トップアーティストの大きな順位カード、トップソング、トップアルバム、月別のトップアーティスト・ソング・アルバム、マイルストーン、トップソングをリプレイのカードと再生リストが並ぶ。集計は今までどおり端末内の再生記録からで、記録がない期間や項目は表示されない。ジャンルの集計は再生記録にジャンルが入っていないため表示されない。
