@@ -53,6 +53,7 @@ struct LyricsView: View {
     @ObservedObject private var translationStore = TranslationStore.shared
     @ObservedObject private var manualTranslations = ManualTranslationStore.shared
     @ObservedObject private var customLyrics = CustomLyricsStore.shared
+    @ObservedObject private var adminLyrics = AdminLyricsStore.shared
     @State private var translationConfig: Any?
     @State private var translationRestartTask: Task<Void, Never>? = nil
 
@@ -69,7 +70,17 @@ struct LyricsView: View {
         }
         .onChange(of: track?.videoId) { _, _ in
             translationStore.map = [:]
+            adminLyrics.ensure(track: track)
             if showTranslation { startTranslation() }
+        }
+        .onChange(of: adminEntryStamp) { _, _ in
+            guard showTranslation else { return }
+            translationRestartTask?.cancel()
+            translationRestartTask = Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 800_000_000)
+                guard !Task.isCancelled else { return }
+                startTranslation()
+            }
         }
         .onChange(of: customLyrics.entries[track?.videoId ?? ""]) { _, _ in
             // A custom edit renumbers the lines and
@@ -89,6 +100,7 @@ struct LyricsView: View {
             }
         }
         .onAppear {
+            adminLyrics.ensure(track: track)
             if showTranslation { startTranslation() }
         }
         .modifier(translationModifier)
@@ -111,8 +123,7 @@ struct LyricsView: View {
         // edits applied, positions renumbered -- so
         // the position-keyed map lands on the right
         // rows and corrected text is what gets read.
-        let lines = customLyrics.applied(lines: synced,
-                                         videoId: track?.videoId ?? "").lines
+        let lines = appliedLyrics(synced: synced).lines
         let kana = lines.prefix(20).flatMap { $0.text.unicodeScalars }
             .filter { (0x3040...0x30FF).contains($0.value) }.count
         let total = lines.prefix(20).reduce(0) { $0 + $1.text.count }
@@ -203,40 +214,109 @@ struct LyricsView: View {
         }
     }
 
+    /// The operator-published synced lyrics
+    /// matching this track, when the admin API
+    /// has one. The device's own hand edits
+    /// outrank it; it outranks fetched lyrics.
+    private var adminEntry: AdminLyricsStore.Entry? {
+        adminLyrics.entry(for: track)
+    }
+
+    private var adminEntryStamp: String {
+        adminEntry.map { ($0.id ?? "") + "|" + ($0.updatedAt ?? "") } ?? ""
+    }
+
+    private func effectiveEdits() -> [String: CustomLyricEdit] {
+        let local = customLyrics.entries[track?.videoId ?? ""] ?? [:]
+        if local.values.contains(where: { $0.handmadeSet == true }) {
+            return local
+        }
+        guard let adminEntry else { return local }
+        var merged = adminEntry.edits
+        for (key, edit) in local { merged[key] = edit }
+        return merged
+    }
+
+    private func appliedLyrics(synced: [LyricLine]) -> AppliedCustomLyrics {
+        let edits = effectiveEdits()
+        let hasHandmadeSet = edits.values.contains {
+            $0.handmadeSet == true
+        }
+        return CustomLyricsStore.apply(
+            lines: hasHandmadeSet ? [] : synced, edits: edits)
+    }
+
+    /// Lines that stand on their own without
+    /// fetched lyrics behind them: a hand-timed
+    /// set, or hand-added lines.
+    private var hasStandaloneLines: Bool {
+        effectiveEdits().values.contains { edit in
+            edit.added == true
+                && (edit.interlude == true
+                    || !(edit.text ?? "")
+                        .trimmingCharacters(in: .whitespacesAndNewlines)
+                        .isEmpty)
+        }
+    }
+
+    private func displayedComposer(fetched: String?) -> String? {
+        let adminName = adminEntry?.creatorName?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let base = (adminName?.isEmpty == false) ? adminName : fetched
+        return customLyrics.displayedCreatorName(
+            videoId: track?.videoId ?? "", fetched: base)
+    }
+
+    private func effectiveProvider(fallback: String) -> String {
+        let local = customLyrics.entries[track?.videoId ?? ""] ?? [:]
+        if local.values.contains(where: { $0.handmadeSet == true }) {
+            return fallback
+        }
+        return adminEntry != nil ? "管理側で設定" : fallback
+    }
+
     @ViewBuilder
     private var content: some View {
         switch state {
         case .loading:
-            VStack(spacing: 12) {
-                ProgressView()
-                    .tint(.white)
-                Text("Loading lyrics...")
-                    .foregroundStyle(.white.opacity(0.7))
+            if hasStandaloneLines {
+                syncedView(applied: appliedLyrics(synced: []),
+                           provider: effectiveProvider(fallback: "手動で設定"),
+                           composer: displayedComposer(fetched: nil))
+            } else {
+                VStack(spacing: 12) {
+                    ProgressView()
+                        .tint(.white)
+                    Text("Loading lyrics...")
+                        .foregroundStyle(.white.opacity(0.7))
+                }
             }
         case .failed(let reason):
-            ScrollView {
-                VStack(spacing: 12) {
-                    Text("No lyrics")
-                        .font(.title3.bold())
-                        .foregroundStyle(lyricsTextColor)
-                    Text(reason)
-                        .font(.subheadline)
-                        .foregroundStyle(.white.opacity(0.7))
-                        .multilineTextAlignment(.center)
+            if hasStandaloneLines {
+                syncedView(applied: appliedLyrics(synced: []),
+                           provider: effectiveProvider(fallback: "手動で設定"),
+                           composer: displayedComposer(fetched: nil))
+            } else {
+                ScrollView {
+                    VStack(spacing: 12) {
+                        Text("No lyrics")
+                            .font(.title3.bold())
+                            .foregroundStyle(lyricsTextColor)
+                        Text(reason)
+                            .font(.subheadline)
+                            .foregroundStyle(.white.opacity(0.7))
+                            .multilineTextAlignment(.center)
+                    }
+                    .padding(24)
                 }
-                .padding(24)
             }
         case .loaded(let result):
-            let composer = track?.isLocal == true
-                ? customLyrics.displayedCreatorName(
-                    videoId: track?.videoId ?? "",
-                    fetched: result.composer)
-                : result.composer
+            let composer = displayedComposer(fetched: result.composer)
             if let synced = result.syncedLines {
-                let applied = customLyrics.applied(
-                    lines: synced, videoId: track?.videoId ?? "")
+                let applied = appliedLyrics(synced: synced)
                 if !applied.lines.isEmpty {
-                    syncedView(applied: applied, provider: result.provider,
+                    syncedView(applied: applied,
+                               provider: effectiveProvider(fallback: result.provider),
                                composer: composer,
                                hasLrcRedParts: result.hasLrcRedParts)
                 } else if let plain = result.plainLines {
@@ -245,6 +325,10 @@ struct LyricsView: View {
                     Text("No lyrics")
                         .foregroundStyle(lyricsTextColor)
                 }
+            } else if hasStandaloneLines {
+                syncedView(applied: appliedLyrics(synced: []),
+                           provider: effectiveProvider(fallback: result.provider),
+                           composer: composer)
             } else if let plain = result.plainLines {
                 plainView(lines: plain, provider: result.provider, composer: composer)
             } else {
@@ -6818,6 +6902,100 @@ struct AppliedCustomLyrics {
     /// the last line, when the set ends with an
     /// interlude row.
     var outroDotsStart: Double? = nil
+}
+
+/// Synced lyrics published from the operator
+/// admin page, fetched per track from the
+/// public admin API. A match is by videoId
+/// first, then by normalised title and artist
+/// with a close duration; the server decides.
+/// Answers, including no match, are kept for
+/// ten minutes so reopening the player does
+/// not ask again for the same song.
+final class AdminLyricsStore: ObservableObject {
+    static let shared = AdminLyricsStore()
+
+    struct Entry: Codable {
+        var id: String?
+        var videoId: String?
+        var title: String?
+        var artist: String?
+        var album: String?
+        var duration: Double?
+        var creatorName: String?
+        var enabled: Bool?
+        var edits: [String: CustomLyricEdit]
+        var updatedAt: String?
+    }
+
+    private struct ResponseBody: Decodable {
+        var entry: Entry
+    }
+
+    @Published private(set) var entries: [String: Entry] = [:]
+    private var askedAt: [String: Date] = [:]
+    private var inFlight: Set<String> = []
+
+    private init() {}
+
+    static func key(for track: Track) -> String {
+        [track.videoId, track.displayTitle, track.shownArtist,
+         String(track.durationSeconds)].joined(separator: "\u{1}")
+    }
+
+    func entry(for track: Track?) -> Entry? {
+        guard let track else { return nil }
+        return entries[Self.key(for: track)]
+    }
+
+    func ensure(track: Track?) {
+        guard let track, !track.videoId.isEmpty,
+              !track.isAppleCatalogPlaceholder else { return }
+        let key = Self.key(for: track)
+        if let asked = askedAt[key],
+           Date().timeIntervalSince(asked) < 600 {
+            return
+        }
+        guard !inFlight.contains(key) else { return }
+        inFlight.insert(key)
+        var components = URLComponents(
+            string: "https://tools.sitese.workers.dev/lyricflow-admin/api/public/lyrics")
+        components?.queryItems = [
+            URLQueryItem(name: "videoId", value: track.videoId),
+            URLQueryItem(name: "title", value: track.displayTitle),
+            URLQueryItem(name: "artist", value: track.shownArtist),
+            URLQueryItem(name: "duration",
+                         value: String(track.durationSeconds)),
+        ]
+        guard let url = components?.url else {
+            inFlight.remove(key)
+            return
+        }
+        Task { @MainActor in
+            defer { inFlight.remove(key) }
+            var request = URLRequest(url: url)
+            request.timeoutInterval = 6
+            request.cachePolicy = .reloadIgnoringLocalCacheData
+            guard let (data, response) = try? await URLSession.shared
+                .data(for: request),
+                  (response as? HTTPURLResponse)?.statusCode == 200,
+                  let body = try? JSONDecoder().decode(
+                    ResponseBody.self, from: data),
+                  body.entry.enabled != false,
+                  !body.entry.edits.isEmpty
+            else {
+                // No match, or the admin API could
+                // not be reached: fetched lyrics
+                // stand, and the question is not
+                // repeated for a while.
+                askedAt[key] = Date()
+                entries.removeValue(forKey: key)
+                return
+            }
+            askedAt[key] = Date()
+            entries[key] = body.entry
+        }
+    }
 }
 
 /// Hand-made corrections to synced lyrics, stored

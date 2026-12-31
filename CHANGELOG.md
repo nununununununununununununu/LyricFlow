@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.114
+
+- 運営側で設定した同期歌詞と季節系・紅白の出し分けが、管理画面から反映されるようになった。今までは季節系と紅白はリポジトリのseasonal.jsonを書き換える形で、同期歌詞の手動設定は端末の中だけにあった。これからは管理画面で公開した同期歌詞が、曲の表示時に優先して適用される。端末内で自分が手動編集した分は管理側より優先され、管理側にも取得歌詞にも無い曲は今までどおりになる。取得歌詞が無くても、管理側に手動同期歌詞一式があればそれが表示され、作成者名も反映される。季節系と紅白は管理画面の設定を第一に読み、読めなければ従来のseasonal.json、さらに読めなければ端末に残った最後の設定で動く。
+
+- Synced lyrics set on the operator side, and the seasonal and Kohaku sections, are now steered from an admin page. The seasonal and Kohaku sections used to be steered by editing seasonal.json in the repository, and hand-set synced lyrics lived only on the device. Synced lyrics published from the admin page are now applied first when a song is shown. Hand edits made on the device still outrank the operator side, and a song with neither keeps the fetched lyrics as before. When no fetched lyrics exist but the operator side holds a full hand-timed set, that set is shown, with its creator name. The seasonal and Kohaku sections read the admin page's config first, then the former seasonal.json, then the last config kept on the device.
+
 ## v17.33.113
 
 - ホームの「あなたへのピックアップ」欄が、大きな縦長カードを横にスクロールする形になった。今まではおすすめ曲の小さい正方形カードが並んでいた。これからは、よく聴く曲のHeavy Rotation、ニューリリース、アカウント名のステーション、表示期間中の紅白カード、よく聴くアーティストのステーション、エネルギー、ディスカバリーステーションといったカードが並び、カード下部に小さい見出しと太字のタイトルが入る。Heavy Rotationは最近よく聴いた曲のプレイリストを開き、ステーションのカードはそのまま再生を始め、ニューリリースと紅白とエネルギーはそれぞれのページを開く。材料が取れないカードは表示されず、紅白カードは運営設定（seasonal.json）の表示期間とプレイリストに従う。ほかのホームの欄は今までどおり。

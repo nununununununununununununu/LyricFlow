@@ -224,9 +224,10 @@ private enum SeasonalPlaylists {
 
     // MARK: Operator config
 
-    /// seasonal.json at the repository root,
-    /// read over raw.githubusercontent.com so
-    /// the seasonal section can be steered
+    /// The operator config, read from the
+    /// admin API (the repository seasonal.json
+    /// behind it) so the seasonal section can
+    /// be steered
     /// without an app update: an immediate
     /// override, dated entries (a Halloween or
     /// Valentine stretch, say), or switching
@@ -261,19 +262,30 @@ private enum SeasonalPlaylists {
         var kohaku: KohakuEntry?
     }
 
-    private static let configURL = URL(string: "https://raw.githubusercontent.com/nununununununununununununu/LyricFlow/main/seasonal.json")!
+    /// The operator admin API is the first
+    /// source; the repository file stands
+    /// behind it, and the last good config on
+    /// the device behind that.
+    private static let configURLs = [
+        URL(string: "https://tools.sitese.workers.dev/lyricflow-admin/api/public/config")!,
+        URL(string: "https://raw.githubusercontent.com/nununununununununununununu/LyricFlow/main/seasonal.json")!,
+    ]
     private static let cachedConfigKey = "seasonalRemoteConfigJSON"
 
     private static func refreshRemoteConfig() async {
-        var request = URLRequest(url: configURL)
-        request.timeoutInterval = 6
-        request.cachePolicy = .reloadIgnoringLocalCacheData
-        if let (data, response) = try? await URLSession.shared.data(for: request),
-           (response as? HTTPURLResponse)?.statusCode == 200,
-           (try? JSONDecoder().decode(RemoteConfig.self, from: data)) != nil {
-            UserDefaults.standard.set(data, forKey: cachedConfigKey)
-            apply(configData: data)
-        } else if let cached = UserDefaults.standard.data(forKey: cachedConfigKey) {
+        for url in configURLs {
+            var request = URLRequest(url: url)
+            request.timeoutInterval = 6
+            request.cachePolicy = .reloadIgnoringLocalCacheData
+            if let (data, response) = try? await URLSession.shared.data(for: request),
+               (response as? HTTPURLResponse)?.statusCode == 200,
+               (try? JSONDecoder().decode(RemoteConfig.self, from: data)) != nil {
+                UserDefaults.standard.set(data, forKey: cachedConfigKey)
+                apply(configData: data)
+                return
+            }
+        }
+        if let cached = UserDefaults.standard.data(forKey: cachedConfigKey) {
             apply(configData: cached)
         }
     }
