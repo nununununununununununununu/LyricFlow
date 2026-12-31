@@ -88,7 +88,7 @@
 {
   "kohaku": {
     "enabled": true,
-    "label": "紅白",
+    "label": "第77回NHK紅白歌合戦",
     "playlistTitle": "第77回NHK紅白歌合戦",
     "artists": ["ILLIT", "Ado", "Mrs. GREEN APPLE"],
     "start": "12-31",
@@ -100,7 +100,7 @@
 - `playlistTitle`: 先頭に置く公式プレイリストの正確なタイトル
 - `artists`: Presentingを探すアーティスト名（最大80組、書いた順に並ぶ）
 - `start` / `end`: 表示期間。"MM-dd" 形式、両端含む、年末年始またぎ可
-- `label`: 欄の見出し（30文字まで、省略時は「紅白」）
+- `label`: 欄の見出し（30文字まで、省略時は「第77回NHK紅白歌合戦」）
 
 紅白欄だけ消す場合は `"kohaku": {"enabled": false}` と書きます。
 全体の `"enabled": false` は季節系欄と紅白欄の両方を消します。

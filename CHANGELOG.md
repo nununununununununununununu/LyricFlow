@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.115
+
+- ホームの紅白欄の見出しが正式名称「第77回NHK紅白歌合戦」になった。今までは「紅白」とだけ出ていた。管理画面に保存済みの設定や端末に残った古い設定で見出しが「紅白」のままでも、プレイリストが第77回NHK紅白歌合戦のものなら正式名称で表示される。並ぶプレイリストや表示期間は今までどおり。
+
+- The Kohaku section on Home now carries its full name, "第77回NHK紅白歌合戦", as its heading. It used to read simply "紅白". Even when a config saved on the admin page or kept on the device still says "紅白", the full name is shown as long as the playlist is the 77th NHK Kohaku one. The playlists shown and the dates are unchanged.
+
 ## v17.33.114
 
 - 運営側で設定した同期歌詞と季節系・紅白の出し分けが、管理画面から反映されるようになった。今までは季節系と紅白はリポジトリのseasonal.jsonを書き換える形で、同期歌詞の手動設定は端末の中だけにあった。これからは管理画面で公開した同期歌詞が、曲の表示時に優先して適用される。端末内で自分が手動編集した分は管理側より優先され、管理側にも取得歌詞にも無い曲は今までどおりになる。取得歌詞が無くても、管理側に手動同期歌詞一式があればそれが表示され、作成者名も反映される。季節系と紅白は管理画面の設定を第一に読み、読めなければ従来のseasonal.json、さらに読めなければ端末に残った最後の設定で動く。

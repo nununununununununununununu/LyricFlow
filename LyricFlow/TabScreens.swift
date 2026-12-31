@@ -196,7 +196,7 @@ private enum SeasonalPlaylists {
     /// appear, because only an exact title
     /// match is kept.
     private static let defaultKohaku = Kohaku(
-        label: "紅白",
+        label: "第77回NHK紅白歌合戦",
         playlistTitle: "第77回NHK紅白歌合戦",
         artists: [
             "ILLIT", "Ado", "杏里", "=LOVE", "石川さゆり",
@@ -337,10 +337,13 @@ private enum SeasonalPlaylists {
     /// sane; anything else is ignored and
     /// the built-in section stands.
     private static func kohaku(from entry: RemoteConfig.KohakuEntry) -> Kohaku? {
-        let label = (entry.label ?? defaultKohaku.label)
-            .trimmingCharacters(in: .whitespacesAndNewlines)
         let playlistTitle = (entry.playlistTitle ?? "")
             .trimmingCharacters(in: .whitespacesAndNewlines)
+        var label = (entry.label ?? defaultKohaku.label)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        if label == "紅白", playlistTitle == defaultKohaku.playlistTitle {
+            label = defaultKohaku.label
+        }
         var seen = Set<String>()
         let artists = (entry.artists ?? [])
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
