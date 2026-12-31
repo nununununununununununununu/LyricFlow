@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.110
+
+- ホーム一番下のリプレイ欄に、All Timeカードの隣へその年のリプレイプレイリストカードが追加された。今年の大きなカードとAll Timeカードの次に、オレンジの「'26」カードが並ぶ。押すと「リプレイ：2026年」の再生リストが開き、大きな年の数字の下に再生ボタンと今年のトップソング一覧が並ぶ。シャッフルや再生、曲ごとの再生はプレイリスト画面と同じようにできる。今年のカードとAll Timeカードの見た目や開く画面は今までどおり。
+
+- The Replay section at the very bottom of Home now holds this year's Replay playlist card beside the All Time card. After this year's large card and the All Time card comes an orange "'26" card. Tapping it opens the "リプレイ：2026年" playlist, with the large year mark above the play button and this year's top songs. Shuffle, play, and playing a single track work as they do on a playlist page. This year's card and the All Time card look and open as before.
+
 ## v17.33.109
 
 - ホーム一番下のリプレイ欄で、All Timeカードを押すとオールタイムのトップソングがプレイリストとして開くようになった。今までは今年のカードと同じリプレイ画面が開いていた。これからは「リプレイ：オールタイム」の再生リストが開き、シャッフルや再生、曲ごとの再生がそのままできる。今年のカードは今までどおりリプレイ画面を開き、カードの見た目も変わらない。

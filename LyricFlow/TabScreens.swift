@@ -692,6 +692,7 @@ struct HomeView: View {
     @State private var showSettings: Bool = false
     @State private var replayArtistNames: [String] = []
     @State private var allTimeReplaySongs: [ReplayEntry] = []
+    @State private var yearReplaySongs: [ReplayEntry] = []
     @State private var seasonalPlaylists: [ReleaseItem] = []
     @State private var kohakuPlaylists: [ReleaseItem] = []
 
@@ -780,6 +781,15 @@ struct HomeView: View {
             replayArtistNames = allTimeStats
                 .topArtists.prefix(5).map { $0.title }
             allTimeReplaySongs = allTimeStats.topSongs
+            let calendar = Calendar.current
+            let year = calendar.component(.year, from: Date())
+            let yearStart = calendar.date(
+                from: DateComponents(year: year, month: 1, day: 1))
+                ?? Date()
+            let yearEnd = calendar.date(
+                byAdding: .year, value: 1, to: yearStart) ?? Date()
+            yearReplaySongs = library.replayStats(
+                from: yearStart, to: yearEnd).topSongs
         }
         .task {
             seasonalPlaylists = await SeasonalPlaylists.fetch()
@@ -828,8 +838,9 @@ struct HomeView: View {
 
     /// Replay at the very bottom of Home: the
     /// year's large card opening the Replay page,
-    /// and the all-time card beside it opening the
-    /// all-time top songs as a playlist.
+    /// the all-time card beside it opening the
+    /// all-time top songs as a playlist, and the
+    /// year's top songs as a playlist beside that.
     private var replaySection: some View {
         let year = Calendar.current.component(.year, from: Date())
         return VStack(alignment: .leading, spacing: 12) {
@@ -850,6 +861,15 @@ struct HomeView: View {
                             entries: allTimeReplaySongs)
                     } label: {
                         allTimeReplayCard
+                    }
+                    .buttonStyle(.plain)
+                    NavigationLink {
+                        ReplayPlaylistView(
+                            periodTitle: "\(String(year))年",
+                            year: year,
+                            entries: yearReplaySongs)
+                    } label: {
+                        yearPlaylistReplayCard(year)
                     }
                     .buttonStyle(.plain)
                 }
@@ -932,6 +952,52 @@ struct HomeView: View {
                         .font(.subheadline)
                         .foregroundStyle(Color.white.opacity(0.92))
                         .lineLimit(3)
+                }
+            }
+            .padding(20)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(width: 252, height: 378)
+        .clipShape(RoundedRectangle(cornerRadius: 20))
+        .contentShape(Rectangle())
+    }
+
+    private func yearPlaylistReplayCard(_ year: Int) -> some View {
+        ZStack(alignment: .bottomLeading) {
+            LinearGradient(
+                colors: [Color(red: 1.0, green: 0.74, blue: 0.05),
+                         Color(red: 1.0, green: 0.50, blue: 0.08),
+                         Color(red: 0.94, green: 0.42, blue: 0.10)],
+                startPoint: .top, endPoint: .bottom)
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Replay")
+                    .font(.system(size: 36, weight: .heavy))
+                    .foregroundStyle(.white)
+                    .padding(.top, 44)
+                Text("'\(String(format: "%02d", year % 100))")
+                    .font(.system(size: 96, weight: .heavy))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                Spacer()
+                Text("リプレイ：\(String(year))年")
+                    .font(.headline)
+                    .foregroundStyle(.white)
+                if !yearReplaySongs.isEmpty {
+                    Text(yearReplaySongs.prefix(3)
+                        .map { $0.title }
+                        .joined(separator: "、")
+                         + (yearReplaySongs.count > 3 ? "など" : ""))
+                        .font(.subheadline)
+                        .foregroundStyle(Color.white.opacity(0.92))
+                        .lineLimit(3)
+                        .padding(.top, 4)
+                } else {
+                    Text("今年一番よく聴いた楽曲をまとめます。")
+                        .font(.subheadline)
+                        .foregroundStyle(Color.white.opacity(0.92))
+                        .lineLimit(3)
+                        .padding(.top, 4)
                 }
             }
             .padding(20)
