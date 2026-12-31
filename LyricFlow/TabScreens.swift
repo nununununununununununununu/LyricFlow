@@ -736,6 +736,33 @@ private struct ReplayYearHeadline: View {
     }
 }
 
+extension LibraryStore {
+    /// Frequently played songs for the Heavy
+    /// Rotation card and page: the last thirty
+    /// days first, widening to all time when the
+    /// recent log is still thin.
+    var heavyRotationTracks: [Track] {
+        let now = Date()
+        let recentStart = Calendar.current.date(
+            byAdding: .day, value: -30, to: now) ?? now
+        let recent = replayStats(
+            from: recentStart, to: now.addingTimeInterval(1)).topSongs
+        if recent.count >= 5 {
+            return Array(recent.prefix(25).map { $0.track })
+        }
+        let allTime = replayStats(
+            from: Date.distantPast,
+            to: now.addingTimeInterval(1)).topSongs
+        return Array(allTime.prefix(25).map { $0.track })
+    }
+}
+
+private struct PickupArtistStation {
+    var artist: String
+    var seed: Track
+    var artworkTracks: [Track]
+}
+
 struct HomeView: View {
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var player: PlayerController
@@ -749,13 +776,14 @@ struct HomeView: View {
     @State private var yearReplayArtistNames: [String] = []
     @State private var seasonalPlaylists: [ReleaseItem] = []
     @State private var kohakuPlaylists: [ReleaseItem] = []
+    @State private var heavyRotationTracks: [Track] = []
+    @State private var pickupReleases: [ReleaseItem] = []
+    @State private var pickupEnergyItem: ReleaseItem?
+    @State private var pickupDiscoveryItem: ReleaseItem?
+    @ObservedObject private var youTubeAuth = YouTubeAuth.shared
 
     private var recentTracks: [Track] {
         Array(library.history.prefix(10))
-    }
-
-    private var pickupTracks: [Track] {
-        Array(songs.prefix(8))
     }
 
     var body: some View {
@@ -847,17 +875,21 @@ struct HomeView: View {
             yearReplaySongs = yearStats.topSongs
             yearReplayArtistNames = yearStats
                 .topArtists.prefix(5).map { $0.title }
+            heavyRotationTracks = library.heavyRotationTracks
         }
         .task {
             seasonalPlaylists = await SeasonalPlaylists.fetch()
             kohakuPlaylists = await SeasonalPlaylists
                 .fetchKohaku(refreshConfig: false)
+            await loadPickupExtras()
         }
         .refreshable {
             load()
+            heavyRotationTracks = library.heavyRotationTracks
             seasonalPlaylists = await SeasonalPlaylists.fetch()
             kohakuPlaylists = await SeasonalPlaylists
                 .fetchKohaku(refreshConfig: false)
+            await loadPickupExtras()
         }
     }
 
@@ -875,23 +907,547 @@ struct HomeView: View {
         }
     }
 
+    // MARK: Pickup cards
+
+    private var personalStationSeed: Track? {
+        library.favorites.first
+            ?? library.history.first
+            ?? allTimeReplaySongs.first?.track
+            ?? songs.first
+    }
+
+    private var personalStationTitle: String {
+        let name = (youTubeAuth.accountName ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        if name.isEmpty { return "あなたのステーション" }
+        return name.hasSuffix("さん")
+            ? "\(name)のステーション"
+            : "\(name)さんのステーション"
+    }
+
+    private var discoveryStationSeed: Track? {
+        let knownArtists = Set(
+            (replayArtistNames
+             + library.favoriteArtists.map { $0.name }
+             + library.history.map { $0.displayArtist })
+                .map { LyricsClient.normalizedForMatch($0) }
+                .filter { !$0.isEmpty })
+        return songs.first {
+            !knownArtists.contains(
+                LyricsClient.normalizedForMatch($0.displayArtist))
+        } ?? songs.dropFirst().first ?? songs.first
+    }
+
+    private var artistStations: [PickupArtistStation] {
+        let pool = library.favorites + library.history
+            + library.pinnedTracks + library.libraryTracks
+            + allTimeReplaySongs.map { $0.track }
+        var names: [String] = []
+        var seenNames = Set<String>()
+        for name in replayArtistNames
+            + library.favoriteArtists.map({ $0.name })
+            + library.history.map({ $0.displayArtist }) {
+            let trimmed = name.trimmingCharacters(
+                in: .whitespacesAndNewlines)
+            let key = LyricsClient.normalizedForMatch(trimmed)
+            guard !trimmed.isEmpty, !key.isEmpty,
+                  seenNames.insert(key).inserted else { continue }
+            names.append(trimmed)
+        }
+        var stations: [PickupArtistStation] = []
+        for name in names {
+            let key = LyricsClient.normalizedForMatch(name)
+            guard let seed = pool.first(where: {
+                LyricsClient.normalizedForMatch($0.displayArtist) == key
+                    || LyricsClient.normalizedForMatch($0.artist) == key
+            }) else { continue }
+            var artwork: [Track] = []
+            var seenArtwork = Set<String>()
+            // The featured artist first, then other
+            // artists' jackets for the smaller
+            // circles, as on a station card.
+            let artworkPool = [seed]
+                + pool.filter {
+                    LyricsClient.normalizedForMatch($0.displayArtist) != key
+                }
+                + pool
+            for track in artworkPool {
+                let artworkKey = track.thumbnailURLString
+                guard !artworkKey.isEmpty,
+                      seenArtwork.insert(artworkKey).inserted
+                else { continue }
+                artwork.append(track)
+                if artwork.count >= 3 { break }
+            }
+            stations.append(PickupArtistStation(
+                artist: name, seed: seed,
+                artworkTracks: artwork))
+            if stations.count >= 2 { break }
+        }
+        return stations
+    }
+
     private var pickupSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        let stations = artistStations
+        return VStack(alignment: .leading, spacing: 12) {
             Text("あなたへのピックアップ")
-                .font(.title3.weight(.bold))
-            if !songs.isEmpty {
+                .font(.system(size: 22, weight: .bold))
+                .padding(.leading, 4)
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: 16) {
-                    ForEach(pickupTracks) { track in
-                        songCard(track, queue: songs)
+                HStack(alignment: .top, spacing: 12) {
+                    if heavyRotationTracks.count >= 3 {
+                        NavigationLink {
+                            LocalPlaylistPageView(source: .heavyRotation)
+                        } label: {
+                            heavyRotationCard
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    if let release = pickupReleases.first {
+                        NavigationLink {
+                            ReleaseTracksView(item: release)
+                        } label: {
+                            newReleaseCard(release)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    if let seed = personalStationSeed {
+                        Button {
+                            player.createStation(seed, library: library)
+                        } label: {
+                            personalStationCard
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    if let kohaku = kohakuPlaylists.first {
+                        NavigationLink {
+                            PlaylistPageView(item: kohaku)
+                        } label: {
+                            kohakuCard(kohaku)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    if let station = stations.first {
+                        Button {
+                            player.createStation(
+                                station.seed, library: library)
+                        } label: {
+                            artistStationCard(station, blue: true)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    if let energy = pickupEnergyItem {
+                        NavigationLink {
+                            PlaylistPageView(item: energy)
+                        } label: {
+                            energyCard
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    if pickupReleases.count > 1 {
+                        let release = pickupReleases[1]
+                        NavigationLink {
+                            ReleaseTracksView(item: release)
+                        } label: {
+                            newReleaseCard(release)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    if let discovery = pickupDiscoveryItem {
+                        NavigationLink {
+                            PlaylistPageView(item: discovery)
+                        } label: {
+                            discoveryCard
+                        }
+                        .buttonStyle(.plain)
+                    } else if let seed = discoveryStationSeed {
+                        Button {
+                            player.createStation(seed, library: library)
+                        } label: {
+                            discoveryCard
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    if stations.count > 1 {
+                        let station = stations[1]
+                        Button {
+                            player.createStation(
+                                station.seed, library: library)
+                        } label: {
+                            artistStationCard(station, blue: false)
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 4)
             }
             .padding(.horizontal, -16)
+        }
+    }
+
+    /// One large portrait pickup card: artwork or
+    /// a generated ground filling the card, with
+    /// a small heading, a bold title, and an
+    /// optional detail line along the foot.
+    private func pickupCard<Background: View>(
+        eyebrow: String,
+        eyebrowColor: Color = Color.white.opacity(0.78),
+        title: String,
+        detail: String? = nil,
+        shade: Bool = false,
+        @ViewBuilder background: () -> Background
+    ) -> some View {
+        ZStack(alignment: .bottomLeading) {
+            background()
+                .frame(width: 225, height: 302)
+                .clipped()
+            if shade {
+                LinearGradient(
+                    colors: [Color.clear,
+                             Color.black.opacity(0.18),
+                             Color.black.opacity(0.72)],
+                    startPoint: .center, endPoint: .bottom)
+                    .frame(width: 225, height: 302)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(eyebrow)
+                    .font(.system(size: 15))
+                    .foregroundStyle(eyebrowColor)
+                    .lineLimit(1)
+                Text(title)
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                if let detail, !detail.isEmpty {
+                    Text(detail)
+                        .font(.system(size: 15))
+                        .foregroundStyle(Color.white.opacity(0.92))
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                }
+            }
+            .frame(width: 191, alignment: .leading)
+            .padding(.leading, 17)
+            .padding(.bottom, 17)
+        }
+        .frame(width: 225, height: 302)
+        .clipShape(RoundedRectangle(cornerRadius: 20))
+        .contentShape(RoundedRectangle(cornerRadius: 20))
+        .shadow(color: Color.black.opacity(0.14),
+                radius: 12, x: 0, y: 6)
+    }
+
+    private var heavyRotationCard: some View {
+        var artists: [String] = []
+        var seen = Set<String>()
+        for track in heavyRotationTracks {
+            let artist = track.displayArtist
+            let key = LyricsClient.normalizedForMatch(artist)
+            guard !artist.isEmpty, !key.isEmpty,
+                  seen.insert(key).inserted else { continue }
+            artists.append(artist)
+            if artists.count >= 3 { break }
+        }
+        return pickupCard(
+            eyebrow: "あなたにおすすめ",
+            eyebrowColor: Color(red: 1.0, green: 0.92, blue: 0.55),
+            title: artists.joined(separator: "、"),
+            detail: nil
+        ) {
+            ZStack {
+                LinearGradient(
+                    colors: [Color(red: 0.98, green: 0.48, blue: 0.02),
+                             Color(red: 0.94, green: 0.30, blue: 0.02)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing)
+                Circle()
+                    .fill(LinearGradient(
+                        colors: [Color(red: 1.0, green: 0.86, blue: 0.05),
+                                 Color(red: 1.0, green: 0.55, blue: 0.02)],
+                        startPoint: .top, endPoint: .bottom))
+                    .frame(width: 230, height: 230)
+                    .offset(x: -18, y: 18)
+                Text("Heavy\nRotation")
+                    .font(.system(size: 44, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .multilineTextAlignment(.center)
+                    .lineSpacing(0)
+                    .offset(y: -34)
             }
         }
     }
+
+    private func newReleaseCard(_ item: ReleaseItem) -> some View {
+        let parts = item.subtitle
+            .components(separatedBy: CharacterSet(charactersIn: "•・"))
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+        let typeWords = ["シングル", "アルバム", "EP",
+                         "Single", "Album", "YouTube Music"]
+        let artist = parts.first {
+            !typeWords.contains($0)
+                && $0.range(of: #"^\d{4}$"#,
+                            options: .regularExpression) == nil
+        } ?? ""
+        var title = item.title
+        if item.subtitle.contains("シングル"),
+           !title.localizedCaseInsensitiveContains("Single") {
+            title += " - Single"
+        } else if item.subtitle.contains("アルバム"),
+                  !title.localizedCaseInsensitiveContains("Album") {
+            title += " - Album"
+        }
+        return pickupCard(
+            eyebrow: "ニューリリース",
+            title: title,
+            detail: artist,
+            shade: true
+        ) {
+            ArtworkImage(url: item.thumbnailURL) {
+                Color(red: 0.18, green: 0.16, blue: 0.22)
+            }
+        }
+    }
+
+    private var personalStationCard: some View {
+        pickupCard(
+            eyebrow: "あなたにおすすめ",
+            title: personalStationTitle
+        ) {
+            ZStack {
+                LinearGradient(
+                    colors: [Color(red: 1.0, green: 0.42, blue: 0.55),
+                             Color(red: 0.96, green: 0.08, blue: 0.30)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing)
+                Path { path in
+                    path.move(to: CGPoint(x: 0, y: 0))
+                    path.addLine(to: CGPoint(x: 92, y: 128))
+                    path.addLine(to: CGPoint(x: 0, y: 302))
+                    path.closeSubpath()
+                }
+                .fill(Color(red: 1.0, green: 0.48, blue: 0.10)
+                    .opacity(0.88))
+                Path { path in
+                    path.move(to: CGPoint(x: 0, y: 0))
+                    path.addLine(to: CGPoint(x: 225, y: 126))
+                    path.addLine(to: CGPoint(x: 92, y: 128))
+                    path.addLine(to: CGPoint(x: 0, y: 302))
+                    path.closeSubpath()
+                }
+                .fill(Color(red: 1.0, green: 0.20, blue: 0.28)
+                    .opacity(0.72))
+                Path { path in
+                    path.move(to: CGPoint(x: 38, y: 0))
+                    path.addLine(to: CGPoint(x: 225, y: 126))
+                    path.addLine(to: CGPoint(x: 92, y: 128))
+                    path.closeSubpath()
+                }
+                .fill(Color(red: 1.0, green: 0.36, blue: 0.58)
+                    .opacity(0.78))
+            }
+        }
+    }
+
+    private func kohakuCard(_ item: ReleaseItem) -> some View {
+        let detail = item.title.contains("紅白")
+            ? "一年の締めくくりに、国民的歌番組を家族や友達と一緒に。"
+            : "公式プレイリストです。"
+        return pickupCard(
+            eyebrow: "あなたにおすすめ",
+            title: item.title,
+            detail: detail
+        ) {
+            ZStack(alignment: .top) {
+                Color(red: 0.58, green: 0.58, blue: 0.58)
+                ArtworkImage(url: item.thumbnailURL) {
+                    Color.white
+                }
+                .frame(width: 193, height: 193)
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .padding(.top, 17)
+            }
+        }
+    }
+
+    private func artistStationCard(
+        _ station: PickupArtistStation, blue: Bool
+    ) -> some View {
+        pickupCard(
+            eyebrow: "\(station.artist)をフィーチャー",
+            eyebrowColor: blue
+                ? Color(red: 0.72, green: 0.90, blue: 1.0)
+                : Color(red: 1.0, green: 0.82, blue: 0.84),
+            title: "\(station.artist)などのステーション"
+        ) {
+            ZStack {
+                LinearGradient(
+                    colors: blue
+                        ? [Color(red: 0.08, green: 0.16, blue: 0.28),
+                           Color(red: 0.25, green: 0.45, blue: 0.68)]
+                        : [Color(red: 0.20, green: 0.10, blue: 0.10),
+                           Color(red: 0.58, green: 0.34, blue: 0.34)],
+                    startPoint: .top, endPoint: .bottom)
+                pickupCircle(
+                    station.artworkTracks.first, size: 136)
+                    .offset(x: -24, y: -72)
+                pickupCircle(
+                    station.artworkTracks.count > 1
+                        ? station.artworkTracks[1] : nil,
+                    size: 76)
+                    .offset(x: 66, y: -18)
+                pickupCircle(
+                    station.artworkTracks.count > 2
+                        ? station.artworkTracks[2] : nil,
+                    size: 66)
+                    .offset(x: -42, y: 18)
+            }
+        }
+    }
+
+    private func pickupCircle(
+        _ track: Track?, size: CGFloat
+    ) -> some View {
+        Group {
+            if let track {
+                TrackArtworkImage(track: track) {
+                    Color.white.opacity(0.22)
+                }
+            } else {
+                Color.white.opacity(0.18)
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(Circle())
+    }
+
+    private var energyCard: some View {
+        pickupCard(
+            eyebrow: "ムードに合った曲",
+            eyebrowColor: Color(red: 0.68, green: 1.0, blue: 0.74),
+            title: "エネルギー",
+            detail: "ノンストップのパワーあふれるトラックと共に動き続けよう。"
+        ) {
+            ZStack {
+                Color(red: 0.02, green: 0.78, blue: 0.18)
+                Image(systemName: "bolt")
+                    .font(.system(size: 176, weight: .thin))
+                    .foregroundStyle(
+                        Color(red: 0.94, green: 1.0, blue: 0.62))
+                    .offset(y: -48)
+            }
+        }
+    }
+
+    private var discoveryCard: some View {
+        pickupCard(
+            eyebrow: "あなたにおすすめ",
+            eyebrowColor: Color(red: 0.84, green: 0.76, blue: 1.0),
+            title: "ディスカバリーステーション"
+        ) {
+            ZStack {
+                LinearGradient(
+                    colors: [Color(red: 0.28, green: 0.08, blue: 0.72),
+                             Color(red: 0.10, green: 0.32, blue: 0.86),
+                             Color(red: 0.05, green: 0.72, blue: 0.58)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing)
+                Path { path in
+                    path.move(to: CGPoint(x: 225, y: 126))
+                    path.addLine(to: CGPoint(x: 92, y: 0))
+                    path.addLine(to: CGPoint(x: 225, y: 0))
+                    path.closeSubpath()
+                }
+                .fill(Color(red: 0.05, green: 0.78, blue: 0.62)
+                    .opacity(0.82))
+                Path { path in
+                    path.move(to: CGPoint(x: 225, y: 126))
+                    path.addLine(to: CGPoint(x: 0, y: 0))
+                    path.addLine(to: CGPoint(x: 92, y: 0))
+                    path.closeSubpath()
+                }
+                .fill(Color(red: 0.16, green: 0.28, blue: 0.92)
+                    .opacity(0.72))
+                Path { path in
+                    path.move(to: CGPoint(x: 225, y: 126))
+                    path.addLine(to: CGPoint(x: 0, y: 302))
+                    path.addLine(to: CGPoint(x: 118, y: 302))
+                    path.closeSubpath()
+                }
+                .fill(Color(red: 0.36, green: 0.10, blue: 0.82)
+                    .opacity(0.78))
+            }
+        }
+    }
+
+    /// The pickup cards that need the network:
+    /// new releases (favourite and most-played
+    /// artists first), the energy mix, and a
+    /// discovery mix when the account has one.
+    /// Each card simply stays out when its
+    /// source comes back empty.
+    private func loadPickupExtras() async {
+        async let releasesRequest =
+            InnertubeClient.shared.newReleases()
+        async let radioRequest =
+            InnertubeClient.shared.radioMixSections()
+        let fetchedReleases =
+            (try? await releasesRequest) ?? []
+        let radioSections =
+            (try? await radioRequest) ?? []
+        if Task.isCancelled { return }
+
+        let favouriteNames = library.favoriteArtists.map { $0.name }
+        let topNames = library.replayStats(
+            from: Date.distantPast,
+            to: Date().addingTimeInterval(1))
+            .topArtists.prefix(8).map { $0.title }
+        let preferred = (favouriteNames + topNames)
+            .map { LyricsClient.normalizedForMatch($0) }
+            .filter { !$0.isEmpty }
+        var seenReleases = Set<String>()
+        let usableReleases = fetchedReleases.filter { item in
+            guard item.thumbnailURL != nil,
+                  !item.title.isEmpty else { return false }
+            let key = LyricsClient.normalizedForMatch(
+                item.title + item.subtitle)
+            return seenReleases.insert(key).inserted
+        }
+        let preferredReleases = usableReleases.filter { item in
+            let haystack = LyricsClient.normalizedForMatch(
+                item.title + " " + item.subtitle)
+            return preferred.contains { haystack.contains($0) }
+        }
+        let otherReleases = usableReleases.filter { item in
+            !preferredReleases.contains { $0.id == item.id }
+        }
+        pickupReleases = Array(
+            (preferredReleases + otherReleases).prefix(2))
+
+        let radioItems = radioSections.flatMap { $0.1 }
+        pickupDiscoveryItem = radioItems.first {
+            $0.title.localizedCaseInsensitiveContains("ディスカバー")
+                || $0.title.localizedCaseInsensitiveContains("discover")
+        }
+        var energy = radioItems.first {
+            $0.title.localizedCaseInsensitiveContains("エネルギー")
+                || $0.title.localizedCaseInsensitiveContains("energy")
+        }
+        if energy == nil {
+            let searched = (try? await InnertubeClient.shared
+                .genrePlaylists(query: "エネルギー", tokens: [])) ?? []
+            energy = searched.first {
+                $0.subtitle.contains("YouTube Music")
+                    && ($0.title.contains("エネルギー")
+                        || $0.title.localizedCaseInsensitiveContains("energy"))
+            }
+        }
+        if Task.isCancelled { return }
+        pickupEnergyItem = energy
+    }
+
 
     /// Replay at the very bottom of Home: the
     /// year's large card opening the Replay page,
@@ -4860,6 +5416,9 @@ struct LocalPlaylistPageView: View {
         /// This month's Replay, as a playlist of the
         /// month's top songs.
         case monthlyReplay
+        /// Frequently played songs, behind the
+        /// Heavy Rotation pickup card.
+        case heavyRotation
     }
 
     var source: Source
@@ -4883,6 +5442,8 @@ struct LocalPlaylistPageView: View {
             let start = calendar.date(from: calendar.dateComponents([.year, .month], from: now)) ?? now
             return library.replayStats(from: start, to: now.addingTimeInterval(1))
                 .topSongs.map { $0.track }
+        case .heavyRotation:
+            return library.heavyRotationTracks
         }
     }
 
@@ -4892,6 +5453,8 @@ struct LocalPlaylistPageView: View {
         case .user: return userPlaylist?.name ?? "プレイリスト"
         case .monthlyReplay:
             return "\(Calendar.current.component(.month, from: Date()))月のリプレイ"
+        case .heavyRotation:
+            return "Heavy Rotation"
         }
     }
 
@@ -4899,6 +5462,7 @@ struct LocalPlaylistPageView: View {
         switch source {
         case .favorites: return "お気に入りの曲はまだありません"
         case .monthlyReplay: return "今月の記録はまだありません。曲を30秒以上聴くと記録されます"
+        case .heavyRotation: return "よく聴く曲の記録はまだありません。曲を30秒以上聴くと記録されます"
         case .user: return "曲はまだありません。プレイヤーのメニューから追加できます"
         }
     }
@@ -4950,6 +5514,22 @@ struct LocalPlaylistPageView: View {
                 Image(systemName: "star.fill")
                     .font(.system(size: 110))
                     .foregroundStyle(.red)
+            }
+        case .heavyRotation:
+            ZStack {
+                LinearGradient(
+                    colors: [Color(red: 0.98, green: 0.48, blue: 0.02),
+                             Color(red: 0.94, green: 0.30, blue: 0.02)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing)
+                Circle()
+                    .fill(Color(red: 1.0, green: 0.72, blue: 0.04))
+                    .frame(width: 230, height: 230)
+                    .offset(x: -24, y: 28)
+                Text("Heavy\nRotation")
+                    .font(.system(size: 42, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .multilineTextAlignment(.center)
             }
         case .user, .monthlyReplay:
             ZStack {

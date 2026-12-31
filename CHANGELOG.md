@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.113
+
+- ホームの「あなたへのピックアップ」欄が、大きな縦長カードを横にスクロールする形になった。今まではおすすめ曲の小さい正方形カードが並んでいた。これからは、よく聴く曲のHeavy Rotation、ニューリリース、アカウント名のステーション、表示期間中の紅白カード、よく聴くアーティストのステーション、エネルギー、ディスカバリーステーションといったカードが並び、カード下部に小さい見出しと太字のタイトルが入る。Heavy Rotationは最近よく聴いた曲のプレイリストを開き、ステーションのカードはそのまま再生を始め、ニューリリースと紅白とエネルギーはそれぞれのページを開く。材料が取れないカードは表示されず、紅白カードは運営設定（seasonal.json）の表示期間とプレイリストに従う。ほかのホームの欄は今までどおり。
+
+- Home's pickup section now takes the form of large portrait cards scrolling sideways. It used to hold small square cards for recommended songs. It now holds cards such as Heavy Rotation from frequently played songs, new releases, a station named for the account, the Kohaku card during its season, stations for frequently played artists, Energy, and a Discovery Station, each with a small heading and a bold title along its foot. Heavy Rotation opens a playlist of frequently played songs, station cards start playing at once, and new releases, Kohaku, and Energy open their pages. A card whose material cannot be fetched does not appear, and the Kohaku card follows the operator config's (seasonal.json) dates and playlist. The rest of Home is unchanged.
+
 ## v17.33.112
 
 - ホームのリプレイ欄の今年のカードで、「Replay'26」の下の文言がフェードで切り替わるようになった。今までは「一番聴いたアーティストを振り返ろう」で固定だった。これからは「一番聴いた楽曲を振り返ろう」「あなたの1年を音楽で振り返ろう」「一番聴いたアーティストを振り返ろう」「一番聴いたアルバムを振り返ろう」の順に、数秒ごとにフェードしながら切り替わる。カードの見た目や押して開く画面は今までどおり。
