@@ -683,6 +683,59 @@ private struct SeasonalPlaylistsPageView: View {
     }
 }
 
+/// The headline on the year's Replay card on
+/// Home: the three lines under the year mark
+/// cross-fade through four phrases in turn.
+private struct ReplayYearHeadline: View {
+    let year: Int
+    @Environment(\.accessibilityReduceMotion)
+    private var reduceMotion
+    @State private var phraseIndex = 0
+
+    private static let phrases: [(String, String, String)] = [
+        ("一番聴いた", "楽曲を", "振り返ろう"),
+        ("あなたの1年を", "音楽で", "振り返ろう"),
+        ("一番聴いた", "アーティストを", "振り返ろう"),
+        ("一番聴いた", "アルバムを", "振り返ろう"),
+    ]
+
+    var body: some View {
+        VStack(spacing: 6) {
+            Text("Replay'\(String(format: "%02d", year % 100))")
+                .font(.system(size: 32, weight: .heavy))
+            ZStack {
+                ForEach(Array(Self.phrases.enumerated()),
+                        id: \.offset) { index, phrase in
+                    VStack(spacing: 6) {
+                        Text(phrase.0)
+                            .foregroundStyle(
+                                Color.white.opacity(0.65))
+                        Text(phrase.1)
+                        Text(phrase.2)
+                            .foregroundStyle(
+                                Color.white.opacity(0.65))
+                    }
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+                    .opacity(index == phraseIndex ? 1 : 0)
+                    .accessibilityHidden(index != phraseIndex)
+                }
+            }
+            .animation(.easeInOut(duration: 0.6),
+                       value: phraseIndex)
+        }
+        .task {
+            guard !reduceMotion else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(2.6))
+                if Task.isCancelled { break }
+                phraseIndex =
+                    (phraseIndex + 1) % Self.phrases.count
+            }
+        }
+    }
+}
+
 struct HomeView: View {
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var player: PlayerController
@@ -891,19 +944,11 @@ struct HomeView: View {
                          Color(red: 0.97, green: 0.60, blue: 0.14)],
                 startPoint: .topLeading, endPoint: .bottomTrailing)
             VStack(alignment: .leading, spacing: 0) {
-                VStack(spacing: 6) {
-                    Text("Replay'\(String(format: "%02d", year % 100))")
-                        .font(.system(size: 32, weight: .heavy))
-                    Text("一番聴いた")
-                        .foregroundStyle(Color.white.opacity(0.65))
-                    Text("アーティストを")
-                    Text("振り返ろう")
-                        .foregroundStyle(Color.white.opacity(0.65))
-                }
-                .font(.system(size: 26, weight: .heavy))
-                .foregroundStyle(.white)
-                .frame(maxWidth: .infinity)
-                .padding(.top, 34)
+                ReplayYearHeadline(year: year)
+                    .font(.system(size: 26, weight: .heavy))
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 34)
                 Spacer()
                 Text("リプレイ \(String(year))")
                     .font(.headline)
