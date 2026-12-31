@@ -141,7 +141,8 @@ final class InnertubeClient {
 
     // MARK: - Search
 
-    func searchSongs(query: String) async throws -> [Track] {
+    func searchSongs(query: String,
+                     includeUnavailable: Bool = false) async throws -> [Track] {
         _ = await visitorData()
         var body = webRemixContext()
         body["query"] = query
@@ -152,7 +153,9 @@ final class InnertubeClient {
         var tracks: [Track] = []
         var seen = Set<String>()
         for renderer in renderers {
-            if let track = parseSongRenderer(renderer), !seen.contains(track.videoId) {
+            if let track = parseSongRenderer(
+                renderer, includeUnavailable: includeUnavailable),
+               !seen.contains(track.videoId) {
                 seen.insert(track.videoId)
                 tracks.append(track)
             }
@@ -1229,7 +1232,16 @@ final class InnertubeClient {
         var order = 0
         var checked = 0
         for (queryIndex, query) in queries.enumerated() {
-            guard let candidates = try? await searchSongs(query: query) else { continue }
+            // A greyed-out album-audio row is still
+            // the album version: dropping it here
+            // left only the music video to play,
+            // even though the row itself carries
+            // the album track's id and length.
+            // The candidate still has to agree on
+            // title and artist and confirm as
+            // album audio below.
+            guard let candidates = try? await searchSongs(
+                query: query, includeUnavailable: true) else { continue }
             // Album-art rows first: they are the album
             // versions, while video-still rows are MVs.
             // This comparator used to run backwards --
@@ -1385,8 +1397,9 @@ final class InnertubeClient {
         // tail), then the length closest to the
         // track's, then search order.
         func rank(_ entry: (candidate: Track, order: Int))
-            -> (Int, Int, Int, Int) {
+            -> (Int, Int, Int, Int, Int) {
             let candidate = entry.candidate
+            let playableRank = candidate.unavailable ? 1 : 0
             let candidateAlbum = LyricsClient.normalizedForMatch(
                 Self.releaseBaseTitle(candidate.displayAlbum))
             let albumRank = !album.isEmpty && candidateAlbum == album ? 0 : 1
@@ -1397,10 +1410,11 @@ final class InnertubeClient {
                 && candidate.durationSeconds > 0
                 ? abs(candidate.durationSeconds - track.durationSeconds)
                 : Int.max
-            return (albumRank, titleRank, lengthRank, entry.order)
+            return (playableRank, albumRank, titleRank,
+                    lengthRank, entry.order)
         }
         let bestConfirmed = confirmed.min { rank($0) < rank($1) }
-        if let bestConfirmed, rank(bestConfirmed).0 == 0 || album.isEmpty {
+        if let bestConfirmed, rank(bestConfirmed).1 == 0 || album.isEmpty {
             return bestConfirmed.candidate.videoId
         }
         // The song search does not index every album

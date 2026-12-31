@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.117
+
+- アルバムページの曲行がミュージックビデオのIDを指している曲でも、アルバム音源で再生される場合が増えた。今までは、MVからアルバム音源への差し替え候補を探す曲検索で、グレーアウトした行が候補から外れていたため、アルバム音源の行がグレーアウトしている曲では差し替え先が見つからず、MVの音源のまま再生されることがあった。これからは差し替え候補の探索に限ってグレーアウトした行も候補に入れ、曲名とアーティストが一致し、アルバム音源と確認できたものだけを採用する。再生できるアルバム音源がある場合はそちらを優先する。検索画面の並び、ライブ・テレビ映像をそのまま再生する形、同期歌詞の動きは今までどおり。
+
+- Tracks whose album-page row points at the music video now reach the album audio in more cases. The song search behind the MV-to-album-audio substitution dropped greyed-out rows, so when the album-audio row itself was greyed out, no substitute was found and the MV edit kept playing. That search now keeps greyed-out rows as candidates, still adopting only a row whose title and artist agree and which confirms as album audio, and a playable album version still outranks a greyed-out one. Search results, live and television performances playing their own audio, and synced-lyric motion are unchanged.
+
 ## v17.33.116
 
 - 設定の「見た目」にニックネームの入力欄が追加された。今まではホームのステーションカードなどにYouTubeのアカウント名がそのまま表示されていた。これからはニックネームを設定すると、アカウント名の代わりにその名前が表示される。空欄にするとアカウント名の表示に戻る。ニックネームは端末に保存され、データの書き出し・読み込みにも含まれる。
