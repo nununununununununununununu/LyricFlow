@@ -796,7 +796,7 @@ struct HomeView: View {
     @State private var pickupEnergyItem: ReleaseItem?
     @State private var pickupDiscoveryItem: ReleaseItem?
     @ObservedObject private var youTubeAuth = YouTubeAuth.shared
-
+    @AppStorage(AppSettings.nicknameKey) private var nickname: String = ""
     private var recentTracks: [Track] {
         Array(library.history.prefix(10))
     }
@@ -932,8 +932,12 @@ struct HomeView: View {
     }
 
     private var personalStationTitle: String {
-        let name = (youTubeAuth.accountName ?? "")
+        let trimmedNickname = nickname
             .trimmingCharacters(in: .whitespacesAndNewlines)
+        let name = trimmedNickname.isEmpty
+            ? (AppSettings.displayName(
+                accountName: youTubeAuth.accountName) ?? "")
+            : trimmedNickname
         if name.isEmpty { return "あなたのステーション" }
         return name.hasSuffix("さん")
             ? "\(name)のステーション"

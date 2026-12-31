@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.116
+
+- 設定の「見た目」にニックネームの入力欄が追加された。今まではホームのステーションカードなどにYouTubeのアカウント名がそのまま表示されていた。これからはニックネームを設定すると、アカウント名の代わりにその名前が表示される。空欄にするとアカウント名の表示に戻る。ニックネームは端末に保存され、データの書き出し・読み込みにも含まれる。
+
+- A nickname field was added under Settings > Appearance. The YouTube account name used to appear as-is, for example on the station card on Home. Setting a nickname now shows that name instead of the account name, and clearing the field brings the account name back. The nickname is kept on the device and travels with data export and import.
+
 ## v17.33.115
 
 - ホームの紅白欄の見出しが正式名称「第77回NHK紅白歌合戦」になった。今までは「紅白」とだけ出ていた。管理画面に保存済みの設定や端末に残った古い設定で見出しが「紅白」のままでも、プレイリストが第77回NHK紅白歌合戦のものなら正式名称で表示される。並ぶプレイリストや表示期間は今までどおり。

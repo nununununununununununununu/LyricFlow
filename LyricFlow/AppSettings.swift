@@ -28,6 +28,19 @@ enum AppSettings {
     static let lastfmApiKeyKey = "lastfmApiKey"
     static let geminiModelKey = "geminiModel"
     static let geminiDefaultModel = "gemini-3.5-flash-lite"
+    static let nicknameKey = "nickname"
+
+    /// The name shown for the listener: the
+    /// nickname from Settings when one is set,
+    /// otherwise the account name.
+    static func displayName(accountName: String?) -> String? {
+        let nickname = (UserDefaults.standard.string(forKey: nicknameKey) ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        if !nickname.isEmpty { return nickname }
+        let account = (accountName ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return account.isEmpty ? nil : account
+    }
 
     private static var pathMonitor: NWPathMonitor?
     private static var isCellular = false
@@ -609,6 +622,7 @@ struct SettingsBackup: Codable {
     var crossfadeSeconds: Double?
     var showInterludeDots: Bool?
     var airpodsIconChoice: String?
+    var nickname: String?
 }
 
 /// One JSON file carrying everything needed to
@@ -687,7 +701,8 @@ enum BackupManager {
                 routeNameVisible: bool(AppSettings.routeNameVisibleKey),
                 crossfadeSeconds: double(AppSettings.crossfadeSecondsKey),
                 showInterludeDots: bool(AppSettings.showDotsKey),
-                airpodsIconChoice: defaults.string(forKey: AppSettings.airpodsIconKey)
+                airpodsIconChoice: defaults.string(forKey: AppSettings.airpodsIconKey),
+                nickname: defaults.string(forKey: AppSettings.nicknameKey)
             ),
             lyricsPrefs: LyricsPrefsStore.shared.entries,
             manualTranslations: ManualTranslationStore.shared.entries,
@@ -768,6 +783,7 @@ enum BackupManager {
         if let v = s.crossfadeSeconds { defaults.set(v, forKey: AppSettings.crossfadeSecondsKey) }
         if let v = s.showInterludeDots { defaults.set(v, forKey: AppSettings.showDotsKey) }
         if let v = s.airpodsIconChoice { defaults.set(v, forKey: AppSettings.airpodsIconKey) }
+        if let v = s.nickname { defaults.set(v, forKey: AppSettings.nicknameKey) }
         if let prefs = backup.lyricsPrefs {
             LyricsPrefsStore.shared.applyBackup(prefs)
         }
