@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.109
+
+- ホーム一番下のリプレイ欄で、All Timeカードを押すとオールタイムのトップソングがプレイリストとして開くようになった。今までは今年のカードと同じリプレイ画面が開いていた。これからは「リプレイ：オールタイム」の再生リストが開き、シャッフルや再生、曲ごとの再生がそのままできる。今年のカードは今までどおりリプレイ画面を開き、カードの見た目も変わらない。
+
+- In the Replay section at the very bottom of Home, the All Time card now opens the all-time top songs as a playlist. It used to open the same Replay page as this year's card. It now opens the "リプレイ：オールタイム" playlist, where shuffle, play, and playing a single track work as they do on a playlist page. This year's card still opens the Replay page, and the cards themselves look the same.
+
 ## v17.33.108
 
 - リプレイで、聴いた音楽が少ない期間は中央に「この月は十分な音楽を聴いていません。」とだけ表示されるようになった。今までは記録がない期間に説明文が左上に出て、少しでも記録がある期間はハイライトリールや順位がそのまま並んでいた。これからは30秒以上聴いた再生が10回未満、または合計の再生時間が30分未満の月では、順位などを出さずにその一文だけが中央に出る。年を選んだときは「この年は十分な音楽を聴いていません。」、オールタイムでは「十分な音楽を聴いていません。」になる。記録が少ない月や記録のない月もタブから開けるようになり、まだ来ていない月だけは開けない。十分に聴いた期間の表示は今までどおり。

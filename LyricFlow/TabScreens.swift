@@ -691,6 +691,7 @@ struct HomeView: View {
     @State private var errorMessage: String?
     @State private var showSettings: Bool = false
     @State private var replayArtistNames: [String] = []
+    @State private var allTimeReplaySongs: [ReplayEntry] = []
     @State private var seasonalPlaylists: [ReleaseItem] = []
     @State private var kohakuPlaylists: [ReleaseItem] = []
 
@@ -773,10 +774,12 @@ struct HomeView: View {
         .floatingChromeInset(player: player)
         .task { load() }
         .onAppear {
-            replayArtistNames = library.replayStats(
+            let allTimeStats = library.replayStats(
                 from: Date.distantPast,
                 to: Date().addingTimeInterval(1))
+            replayArtistNames = allTimeStats
                 .topArtists.prefix(5).map { $0.title }
+            allTimeReplaySongs = allTimeStats.topSongs
         }
         .task {
             seasonalPlaylists = await SeasonalPlaylists.fetch()
@@ -824,9 +827,9 @@ struct HomeView: View {
     }
 
     /// Replay at the very bottom of Home: the
-    /// year's large card and the all-time card
-    /// side by side, each opening the Replay page
-    /// for that span.
+    /// year's large card opening the Replay page,
+    /// and the all-time card beside it opening the
+    /// all-time top songs as a playlist.
     private var replaySection: some View {
         let year = Calendar.current.component(.year, from: Date())
         return VStack(alignment: .leading, spacing: 12) {
@@ -841,7 +844,10 @@ struct HomeView: View {
                     }
                     .buttonStyle(.plain)
                     NavigationLink {
-                        ReplayView(initialYear: nil)
+                        ReplayPlaylistView(
+                            periodTitle: "オールタイム",
+                            year: nil,
+                            entries: allTimeReplaySongs)
                     } label: {
                         allTimeReplayCard
                     }
