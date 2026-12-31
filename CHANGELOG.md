@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.111
+
+- ホームのリプレイ欄のカードの並びと見た目が、本家の形に寄った。今まではカードが大きく、All Timeカードは青からピンクへのグラデーションで、年のプレイリストカードの下には曲名が並んでいた。これからはカードが少し小さくなって間隔も詰まり、All Timeカードはピンクからオレンジへのグラデーションに、年のカードは上部の黄色から下部のオレンジへのグラデーションになり、どちらのカードの下にもトップアーティスト名が「、およびその他」の形で並ぶ。カードを押して開く画面は今までどおり。
+
+- The cards in Home's Replay section now follow the original's arrangement and look. The cards used to be larger, the All Time card ran from blue to pink, and the year playlist card listed song titles along its foot. The cards are now a little smaller with tighter spacing, the All Time card runs from pink to orange, the year card from yellow at the top to orange below, and both cards carry the top artist names along the foot, ending with "、およびその他". What each card opens is unchanged.
+
 ## v17.33.110
 
 - ホーム一番下のリプレイ欄に、All Timeカードの隣へその年のリプレイプレイリストカードが追加された。今年の大きなカードとAll Timeカードの次に、オレンジの「'26」カードが並ぶ。押すと「リプレイ：2026年」の再生リストが開き、大きな年の数字の下に再生ボタンと今年のトップソング一覧が並ぶ。シャッフルや再生、曲ごとの再生はプレイリスト画面と同じようにできる。今年のカードとAll Timeカードの見た目や開く画面は今までどおり。

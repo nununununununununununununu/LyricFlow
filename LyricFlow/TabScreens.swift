@@ -693,6 +693,7 @@ struct HomeView: View {
     @State private var replayArtistNames: [String] = []
     @State private var allTimeReplaySongs: [ReplayEntry] = []
     @State private var yearReplaySongs: [ReplayEntry] = []
+    @State private var yearReplayArtistNames: [String] = []
     @State private var seasonalPlaylists: [ReleaseItem] = []
     @State private var kohakuPlaylists: [ReleaseItem] = []
 
@@ -788,8 +789,11 @@ struct HomeView: View {
                 ?? Date()
             let yearEnd = calendar.date(
                 byAdding: .year, value: 1, to: yearStart) ?? Date()
-            yearReplaySongs = library.replayStats(
-                from: yearStart, to: yearEnd).topSongs
+            let yearStats = library.replayStats(
+                from: yearStart, to: yearEnd)
+            yearReplaySongs = yearStats.topSongs
+            yearReplayArtistNames = yearStats
+                .topArtists.prefix(5).map { $0.title }
         }
         .task {
             seasonalPlaylists = await SeasonalPlaylists.fetch()
@@ -847,7 +851,7 @@ struct HomeView: View {
             Text("リプレイ：あなたのトップミュージック")
                 .font(.title3.weight(.bold))
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: 16) {
+                HStack(alignment: .top, spacing: 12) {
                     NavigationLink {
                         ReplayView(initialYear: year)
                     } label: {
@@ -889,17 +893,17 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: 0) {
                 VStack(spacing: 6) {
                     Text("Replay'\(String(format: "%02d", year % 100))")
-                        .font(.system(size: 36, weight: .heavy))
+                        .font(.system(size: 32, weight: .heavy))
                     Text("一番聴いた")
                         .foregroundStyle(Color.white.opacity(0.65))
                     Text("アーティストを")
                     Text("振り返ろう")
                         .foregroundStyle(Color.white.opacity(0.65))
                 }
-                .font(.system(size: 30, weight: .heavy))
+                .font(.system(size: 26, weight: .heavy))
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
-                .padding(.top, 44)
+                .padding(.top, 34)
                 Spacer()
                 Text("リプレイ \(String(year))")
                     .font(.headline)
@@ -910,40 +914,55 @@ struct HomeView: View {
                     .lineLimit(3)
                     .padding(.top, 4)
             }
-            .padding(20)
+            .padding(.horizontal, 14)
+            .padding(.bottom, 16)
         }
-        .frame(width: 252, height: 378)
-        .clipShape(RoundedRectangle(cornerRadius: 20))
+        .frame(width: 225, height: 301)
+        .clipShape(RoundedRectangle(cornerRadius: 16))
         .contentShape(Rectangle())
     }
 
     private var allTimeReplayCard: some View {
-        ZStack(alignment: .bottomLeading) {
+        ZStack {
             LinearGradient(
                 stops: [
-                    .init(color: Color(red: 0.30, green: 0.30, blue: 0.95),
+                    .init(color: Color(red: 1.0, green: 0.02, blue: 0.42),
                           location: 0),
-                    .init(color: Color(red: 0.05, green: 0.80, blue: 0.85),
-                          location: 0.38),
-                    .init(color: Color(red: 0.98, green: 0.15, blue: 0.45),
-                          location: 0.52),
-                    .init(color: Color(red: 0.95, green: 0.10, blue: 0.35),
+                    .init(color: Color(red: 1.0, green: 0.05, blue: 0.40),
+                          location: 0.45),
+                    .init(color: Color(red: 0.99, green: 0.30, blue: 0.18),
+                          location: 0.78),
+                    .init(color: Color(red: 0.98, green: 0.48, blue: 0.02),
                           location: 1),
                 ],
                 startPoint: .topLeading, endPoint: .bottomTrailing)
+            Ellipse()
+                .fill(Color(red: 0.55, green: 0.52, blue: 0.58)
+                    .opacity(0.75))
+                .frame(width: 190, height: 150)
+                .blur(radius: 42)
+                .offset(x: 96, y: -108)
+            Ellipse()
+                .stroke(Color.white.opacity(0.35), lineWidth: 10)
+                .frame(width: 330, height: 190)
+                .blur(radius: 16)
+                .rotationEffect(.degrees(-14))
+                .offset(x: 76, y: -52)
             VStack(alignment: .leading, spacing: 0) {
                 Text("Replay")
-                    .font(.system(size: 36, weight: .heavy))
+                    .font(.system(size: 30, weight: .heavy))
                     .foregroundStyle(.white)
-                    .padding(.top, 44)
+                    .padding(.top, 56)
                 Text("All\nTime")
-                    .font(.system(size: 68, weight: .heavy))
+                    .font(.system(size: 58, weight: .heavy))
                     .foregroundStyle(.white)
-                    .lineSpacing(-6)
+                    .lineSpacing(-18)
+                    .padding(.top, 12)
                 Spacer()
                 if !replayArtistNames.isEmpty {
                     Text(replayArtistNames.joined(separator: "、")
-                         + (replayArtistNames.count >= 5 ? "など" : ""))
+                         + (replayArtistNames.count >= 5
+                            ? "、およびその他" : ""))
                         .font(.subheadline)
                         .foregroundStyle(Color.white.opacity(0.92))
                         .lineLimit(3)
@@ -954,57 +973,62 @@ struct HomeView: View {
                         .lineLimit(3)
                 }
             }
-            .padding(20)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 14)
+            .padding(.bottom, 14)
+            .frame(maxWidth: .infinity, maxHeight: .infinity,
+                   alignment: .leading)
         }
-        .frame(width: 252, height: 378)
-        .clipShape(RoundedRectangle(cornerRadius: 20))
+        .frame(width: 225, height: 301)
+        .clipShape(RoundedRectangle(cornerRadius: 16))
         .contentShape(Rectangle())
     }
 
     private func yearPlaylistReplayCard(_ year: Int) -> some View {
         ZStack(alignment: .bottomLeading) {
             LinearGradient(
-                colors: [Color(red: 1.0, green: 0.74, blue: 0.05),
-                         Color(red: 1.0, green: 0.50, blue: 0.08),
-                         Color(red: 0.94, green: 0.42, blue: 0.10)],
-                startPoint: .top, endPoint: .bottom)
+                stops: [
+                    .init(color: Color(red: 1.0, green: 0.66, blue: 0.04),
+                          location: 0),
+                    .init(color: Color(red: 1.0, green: 0.70, blue: 0.03),
+                          location: 0.34),
+                    .init(color: Color(red: 0.99, green: 0.42, blue: 0.13),
+                          location: 0.42),
+                    .init(color: Color(red: 0.98, green: 0.40, blue: 0.12),
+                          location: 1),
+                ],
+                startPoint: .topLeading, endPoint: .bottomTrailing)
             VStack(alignment: .leading, spacing: 0) {
                 Text("Replay")
-                    .font(.system(size: 36, weight: .heavy))
+                    .font(.system(size: 30, weight: .heavy))
                     .foregroundStyle(.white)
-                    .padding(.top, 44)
+                    .padding(.top, 56)
                 Text("'\(String(format: "%02d", year % 100))")
-                    .font(.system(size: 96, weight: .heavy))
+                    .font(.system(size: 116, weight: .heavy))
                     .foregroundStyle(.white)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
+                    .padding(.top, 8)
                 Spacer()
-                Text("リプレイ：\(String(year))年")
-                    .font(.headline)
-                    .foregroundStyle(.white)
-                if !yearReplaySongs.isEmpty {
-                    Text(yearReplaySongs.prefix(3)
-                        .map { $0.title }
-                        .joined(separator: "、")
-                         + (yearReplaySongs.count > 3 ? "など" : ""))
+                if !yearReplayArtistNames.isEmpty {
+                    Text(yearReplayArtistNames.joined(separator: "、")
+                         + (yearReplayArtistNames.count >= 5
+                            ? "、およびその他" : ""))
                         .font(.subheadline)
                         .foregroundStyle(Color.white.opacity(0.92))
                         .lineLimit(3)
-                        .padding(.top, 4)
                 } else {
-                    Text("今年一番よく聴いた楽曲をまとめます。")
+                    Text("今年一番よく聴いたアーティストをまとめます。")
                         .font(.subheadline)
                         .foregroundStyle(Color.white.opacity(0.92))
                         .lineLimit(3)
-                        .padding(.top, 4)
                 }
             }
-            .padding(20)
+            .padding(.horizontal, 14)
+            .padding(.bottom, 14)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .frame(width: 252, height: 378)
-        .clipShape(RoundedRectangle(cornerRadius: 20))
+        .frame(width: 225, height: 301)
+        .clipShape(RoundedRectangle(cornerRadius: 16))
         .contentShape(Rectangle())
     }
 
