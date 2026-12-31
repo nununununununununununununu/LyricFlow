@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.106
+
+- リプレイがホームの一番下に移動し、Apple Musicのリプレイ画面の形に寄った。今まではホームのピックアップ欄の先頭に小さめのカードがあり、12月は全画面のストーリー、それ以外の月は今月のトップソングのプレイリストが直接開いていた。これからはホームの一番下に「リプレイ：あなたのトップミュージック」欄ができ、今年の大きなカードとオールタイムのカードが並ぶ。開くと年と月のタブで期間を選べて、ハイライトリール、トップアーティストの大きな順位カード、トップソング、トップアルバム、月別のトップアーティスト・ソング・アルバム、マイルストーン、トップソングをリプレイのカードと再生リストが並ぶ。集計は今までどおり端末内の再生記録からで、記録がない期間や項目は表示されない。ジャンルの集計は再生記録にジャンルが入っていないため表示されない。
+
+- Replay moved to the very bottom of Home and now follows the form of Apple Music's Replay page. It used to sit as a smaller card at the head of Home's pickup section, opening the full-screen story in December and this month's top-songs playlist directly in other months. Home now ends with a "Replay: your top music" section holding this year's large card and an all-time card. Opening one gives year and month tabs, a highlight reel, large ranked top-artist cards, top songs, top albums, the monthly top artists, songs and albums, milestones, and the top-songs Replay card with its playlist. Aggregation still comes from the on-device listening log, and periods or sections with no records behind them are not shown. Genres are not shown, because the listening log carries no genre.
+
 ## v17.33.105
 
 - ホームと検索ジャンルの季節系プレイリスト欄を、運営側から差し替えられるようになった。今まではクリスマス・冬・春・夏・秋が日付だけで決まっていた。これからは運営が用意した設定で、ハロウィンやバレンタインのような期間限定の季節を足したり、今すぐ別の季節に差し替えたり、欄ごと消したりできる。設定が読めないときは今までどおりの日付判定に戻るので、表示が壊れることはない。季節の挨拶カードとクリスマスアイコンの自動切替は今までどおり。

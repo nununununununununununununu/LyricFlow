@@ -449,8 +449,7 @@ struct HomeView: View {
     @State private var isLoading: Bool = false
     @State private var errorMessage: String?
     @State private var showSettings: Bool = false
-    @State private var showReplayStory: Bool = false
-    @State private var showMonthlyReplay: Bool = false
+    @State private var replayArtistNames: [String] = []
     @State private var seasonalPlaylists: [ReleaseItem] = []
 
     private var recentTracks: [Track] {
@@ -514,6 +513,7 @@ struct HomeView: View {
                 if !songs.isEmpty {
                     recommendSection
                 }
+                replaySection
             }
             .padding(.horizontal, 16)
             .padding(.top, 2)
@@ -523,14 +523,14 @@ struct HomeView: View {
         .navigationDestination(isPresented: $showSettings) {
             SettingsView()
         }
-        .fullScreenCover(isPresented: $showReplayStory) {
-            ReplayStoryView()
-        }
-        .navigationDestination(isPresented: $showMonthlyReplay) {
-            LocalPlaylistPageView(source: .monthlyReplay)
-        }
         .floatingChromeInset(player: player)
         .task { load() }
+        .onAppear {
+            replayArtistNames = library.replayStats(
+                from: Date.distantPast,
+                to: Date().addingTimeInterval(1))
+                .topArtists.prefix(5).map { $0.title }
+        }
         .task { seasonalPlaylists = await SeasonalPlaylists.fetch() }
         .refreshable {
             load()
@@ -556,7 +556,6 @@ struct HomeView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("あなたへのピックアップ")
                 .font(.title3.weight(.bold))
-            replayCard
             if !songs.isEmpty {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 16) {
@@ -571,92 +570,117 @@ struct HomeView: View {
         }
     }
 
-    /// The Replay entry: a large card at the top of
-    /// the pickup section. In December it is the
-    /// yearly Replay opening the full-screen story;
-    /// in every other month it is that month's
-    /// Replay as a playlist of its top songs.
-    /// LyricFlow's own look — deep indigo to teal
-    /// with lyric-line bars — not another app's
-    /// red pill.
-    private var replayCard: some View {
-        let calendar = Calendar.current
-        let now = Date()
-        let year = calendar.component(.year, from: now)
-        let month = calendar.component(.month, from: now)
-        let isYearEnd = month == 12
-        let periodStart = isYearEnd
-            ? calendar.date(from: DateComponents(year: year, month: 1, day: 1)) ?? now
-            : calendar.date(from: calendar.dateComponents([.year, .month], from: now)) ?? now
-        let stats = library.replayStats(
-            from: periodStart,
-            to: now.addingTimeInterval(1))
-        return Button {
-            ReplayHaptics.impact(.medium, intensity: 0.9)
-            if isYearEnd {
-                showReplayStory = true
-            } else {
-                showMonthlyReplay = true
-            }
-        } label: {
-            ZStack(alignment: .leading) {
-                LinearGradient(
-                    colors: [Color(red: 0.13, green: 0.10, blue: 0.38),
-                             Color(red: 0.30, green: 0.16, blue: 0.55),
-                             Color(red: 0.05, green: 0.42, blue: 0.48)],
-                    startPoint: .topLeading, endPoint: .bottomTrailing)
-                // Lyric-line bars, the LyricFlow motif.
-                VStack(alignment: .leading, spacing: 7) {
-                    ForEach([150, 104, 128, 72], id: \.self) { width in
-                        Capsule()
-                            .fill(Color.white.opacity(0.14))
-                            .frame(width: CGFloat(width), height: 9)
+    /// Replay at the very bottom of Home: the
+    /// year's large card and the all-time card
+    /// side by side, each opening the Replay page
+    /// for that span.
+    private var replaySection: some View {
+        let year = Calendar.current.component(.year, from: Date())
+        return VStack(alignment: .leading, spacing: 12) {
+            Text("リプレイ：あなたのトップミュージック")
+                .font(.title3.weight(.bold))
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: 16) {
+                    NavigationLink {
+                        ReplayView(initialYear: year)
+                    } label: {
+                        yearReplayCard(year)
                     }
+                    .buttonStyle(.plain)
+                    NavigationLink {
+                        ReplayView(initialYear: nil)
+                    } label: {
+                        allTimeReplayCard
+                    }
+                    .buttonStyle(.plain)
                 }
-                .offset(x: 132, y: 34)
-                HStack(alignment: .center, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text("LyricFlow Replay")
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(Color.white.opacity(0.75))
-                        Text(isYearEnd
-                             ? "Replay'\(String(format: "%02d", year % 100))"
-                             : "\(month)月のリプレイ")
-                            .font(.system(size: 33, weight: .heavy, design: .rounded))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.85)
-                            .foregroundStyle(.white)
-                        Text(stats.totalPlays > 0
-                             ? "\(isYearEnd ? "今年" : "今月")は\(ReplayView.formatDuration(stats.totalSeconds))聴きました"
-                             : "\(isYearEnd ? "今年" : "今月")のあなたの音楽を振り返ります")
-                            .font(.system(size: 14, weight: .medium))
-                            .foregroundStyle(Color.white.opacity(0.85))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.85)
-                    }
-                    .layoutPriority(1)
-                    Spacer(minLength: 8)
-                    if let top = stats.topArtists.first ?? stats.topSongs.first,
-                       !top.thumbnailURLString.isEmpty {
-                        TrackArtworkImage(track: top.track) {
-                            Color.white.opacity(0.15)
-                        }
-                        .frame(width: 84, height: 84)
-                        .clipShape(RoundedRectangle(cornerRadius: 14))
-                        .rotationEffect(.degrees(5))
-                        .shadow(color: .black.opacity(0.35), radius: 10, x: 0, y: 5)
-                    }
-                    Image(systemName: "play.circle.fill")
-                        .font(.system(size: 34))
-                        .foregroundStyle(.white)
-                }
-                .padding(18)
+                .padding(.horizontal, 16)
             }
-            .frame(height: 168)
-            .clipShape(RoundedRectangle(cornerRadius: 20))
-            .contentShape(Rectangle())
+            .padding(.horizontal, -16)
         }
-        .buttonStyle(.plain)
+    }
+
+    private func yearReplayCard(_ year: Int) -> some View {
+        ZStack(alignment: .bottomLeading) {
+            LinearGradient(
+                colors: [Color(red: 1.0, green: 0.74, blue: 0.05),
+                         Color(red: 1.0, green: 0.52, blue: 0.10),
+                         Color(red: 0.97, green: 0.60, blue: 0.14)],
+                startPoint: .topLeading, endPoint: .bottomTrailing)
+            VStack(alignment: .leading, spacing: 0) {
+                VStack(spacing: 6) {
+                    Text("Replay'\(String(format: "%02d", year % 100))")
+                        .font(.system(size: 36, weight: .heavy))
+                    Text("一番聴いた")
+                        .foregroundStyle(Color.white.opacity(0.65))
+                    Text("アーティストを")
+                    Text("振り返ろう")
+                        .foregroundStyle(Color.white.opacity(0.65))
+                }
+                .font(.system(size: 30, weight: .heavy))
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .padding(.top, 44)
+                Spacer()
+                Text("リプレイ \(String(year))")
+                    .font(.headline)
+                    .foregroundStyle(.white)
+                Text("あなたの\(String(year))年を振り返り、『オールタイム』で音楽の軌跡をたどります。")
+                    .font(.subheadline)
+                    .foregroundStyle(Color.white.opacity(0.9))
+                    .lineLimit(3)
+                    .padding(.top, 4)
+            }
+            .padding(20)
+        }
+        .frame(width: 252, height: 378)
+        .clipShape(RoundedRectangle(cornerRadius: 20))
+        .contentShape(Rectangle())
+    }
+
+    private var allTimeReplayCard: some View {
+        ZStack(alignment: .bottomLeading) {
+            LinearGradient(
+                stops: [
+                    .init(color: Color(red: 0.30, green: 0.30, blue: 0.95),
+                          location: 0),
+                    .init(color: Color(red: 0.05, green: 0.80, blue: 0.85),
+                          location: 0.38),
+                    .init(color: Color(red: 0.98, green: 0.15, blue: 0.45),
+                          location: 0.52),
+                    .init(color: Color(red: 0.95, green: 0.10, blue: 0.35),
+                          location: 1),
+                ],
+                startPoint: .topLeading, endPoint: .bottomTrailing)
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Replay")
+                    .font(.system(size: 36, weight: .heavy))
+                    .foregroundStyle(.white)
+                    .padding(.top, 44)
+                Text("All\nTime")
+                    .font(.system(size: 68, weight: .heavy))
+                    .foregroundStyle(.white)
+                    .lineSpacing(-6)
+                Spacer()
+                if !replayArtistNames.isEmpty {
+                    Text(replayArtistNames.joined(separator: "、")
+                         + (replayArtistNames.count >= 5 ? "など" : ""))
+                        .font(.subheadline)
+                        .foregroundStyle(Color.white.opacity(0.92))
+                        .lineLimit(3)
+                } else {
+                    Text("これまでのあなたの音楽を振り返ります。")
+                        .font(.subheadline)
+                        .foregroundStyle(Color.white.opacity(0.92))
+                        .lineLimit(3)
+                }
+            }
+            .padding(20)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(width: 252, height: 378)
+        .clipShape(RoundedRectangle(cornerRadius: 20))
+        .contentShape(Rectangle())
     }
 
     private var recentSection: some View {
@@ -1297,177 +1321,1230 @@ struct LibraryView: View {
     }
 }
 
-/// Monthly / yearly listening Replay, like Apple
-/// Music's:
-/// total listening time and the top songs,
-/// artists and albums of the period, aggregated
-/// from the on-device listening log. Recording
-/// starts with the version that introduced the
-/// log, so early periods are partial.
+/// Listening Replay, in the form of a year (or
+/// all-time) page with month tabs: a highlight
+/// reel card, the top artists, songs and albums
+/// as ranked cards and rows, the monthly tops,
+/// milestones, and the top-songs playlist card.
+/// Everything is aggregated from the on-device
+/// listening log; sections with no data behind
+/// them are left out rather than shown empty.
+/// Recording starts with the version that
+/// introduced the log, so early periods are
+/// partial.
 struct ReplayView: View {
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var player: PlayerController
-    @State private var yearly = false
-    @State private var offset = 0
+    @EnvironmentObject private var router: AppRouter
 
-    private var period: (start: Date, end: Date, label: String) {
+    /// The selected year, or nil for all time.
+    @State private var selectedYear: Int?
+    @State private var selectedMonth: Int? = nil
+    @State private var showStory = false
+    @State private var stats = ReplayStats()
+    @State private var monthlyTops: [MonthlyTop] = []
+    @State private var milestones: [Milestone] = []
+    @State private var monthsWithData: Set<Int> = []
+
+    init(initialYear: Int?) {
+        _selectedYear = State(initialValue: initialYear)
+    }
+
+    private struct MonthlyTop: Identifiable {
+        var id: Int { month }
+        let month: Int
+        var artist: ReplayEntry?
+        var song: ReplayEntry?
+        var album: ReplayEntry?
+    }
+
+    private struct Milestone: Identifiable {
+        var id: String { label }
+        let value: Int
+        let label: String
+        let date: Date
+        let colors: [Color]
+    }
+
+    private var period: (start: Date, end: Date) {
         let calendar = Calendar.current
         let now = Date()
-        if yearly {
-            let year = calendar.component(.year, from: now) + offset
-            let start = calendar.date(from: DateComponents(year: year, month: 1, day: 1)) ?? now
-            let end = calendar.date(byAdding: .year, value: 1, to: start) ?? now
-            return (start, end, "\(year)年")
+        guard let year = selectedYear else {
+            return (Date.distantPast, now.addingTimeInterval(1))
         }
-        let base = calendar.date(from: calendar.dateComponents([.year, .month], from: now)) ?? now
-        let start = calendar.date(byAdding: .month, value: offset, to: base) ?? base
-        let end = calendar.date(byAdding: .month, value: 1, to: start) ?? start
-        let year = calendar.component(.year, from: start)
-        let month = calendar.component(.month, from: start)
-        return (start, end, "\(year)年\(month)月")
+        if let month = selectedMonth {
+            let start = calendar.date(
+                from: DateComponents(year: year, month: month, day: 1)) ?? now
+            let end = calendar.date(byAdding: .month, value: 1, to: start) ?? now
+            return (start, end)
+        }
+        let start = calendar.date(
+            from: DateComponents(year: year, month: 1, day: 1)) ?? now
+        let end = calendar.date(byAdding: .year, value: 1, to: start) ?? now
+        return (start, end)
+    }
+
+    private var periodTitle: String {
+        guard let year = selectedYear else { return "オールタイム" }
+        if let month = selectedMonth { return "\(year)年\(month)月" }
+        return "\(year)年"
+    }
+
+    private var availableYears: [Int] {
+        let calendar = Calendar.current
+        var years = Set(library.playLog.map {
+            calendar.component(.year, from: $0.date)
+        })
+        years.insert(calendar.component(.year, from: Date()))
+        return years.sorted(by: >)
     }
 
     var body: some View {
-        let stats = library.replayStats(from: period.start, to: period.end)
         ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                Picker("期間", selection: $yearly) {
-                    Text("月間").tag(false)
-                    Text("年間").tag(true)
+            VStack(alignment: .leading, spacing: 30) {
+                if selectedYear != nil {
+                    periodTabs
                 }
-                .pickerStyle(.segmented)
-                .onChange(of: yearly) { offset = 0 }
-
-                HStack {
-                    Button { offset -= 1 } label: {
-                        Image(systemName: "chevron.left")
-                            .font(.body.weight(.semibold))
-                            .frame(width: 36, height: 36)
-                            .contentShape(Rectangle())
-                    }
-                    Spacer()
-                    Text(period.label)
-                        .font(.title3.weight(.bold))
-                    Spacer()
-                    Button { offset += 1 } label: {
-                        Image(systemName: "chevron.right")
-                            .font(.body.weight(.semibold))
-                            .frame(width: 36, height: 36)
-                            .contentShape(Rectangle())
-                    }
-                    .disabled(offset >= 0)
-                    .opacity(offset >= 0 ? 0.3 : 1)
-                }
-                .buttonStyle(.plain)
-
                 if stats.totalPlays == 0 {
                     Text("この期間の記録はまだありません。曲を30秒以上聴くと1回として記録されます。記録はリプレイ機能が入ったバージョンから始まっているため、それ以前の再生は含まれません。")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 } else {
-                    summary(stats)
-                    entrySection(title: "トップソング", entries: stats.topSongs, playable: true)
-                    entrySection(title: "トップアーティスト", entries: stats.topArtists, playable: false)
-                    entrySection(title: "トップアルバム", entries: stats.topAlbums, playable: false)
+                    highlightCard
+                    if !stats.topArtists.isEmpty {
+                        topArtistsSection
+                    }
+                    if !stats.topSongs.isEmpty {
+                        topSongsSection
+                    }
+                    if !stats.topAlbums.isEmpty {
+                        topAlbumsSection
+                    }
+                    if selectedMonth == nil, selectedYear != nil,
+                       !monthlyTops.isEmpty {
+                        monthlyArtistsSection
+                        monthlySongsSection
+                        monthlyAlbumsSection
+                    }
+                    if !milestones.isEmpty {
+                        milestonesSection
+                    }
+                    if !stats.topSongs.isEmpty {
+                        replayPlaylistSection
+                    }
                 }
             }
-            .padding(16)
+            .padding(.horizontal, 16)
+            .padding(.bottom, 24)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .background(alignment: .top) {
+            LinearGradient(
+                colors: [Color(red: 1.0, green: 0.45, blue: 0.10).opacity(0.55),
+                         Color(red: 1.0, green: 0.72, blue: 0.10).opacity(0.30),
+                         Color.clear],
+                startPoint: .top, endPoint: .bottom)
+            .frame(height: 340)
+            .ignoresSafeArea()
         }
         .navigationTitle("リプレイ")
-        .navigationBarTitleDisplayMode(.inline)
-    }
-
-    private func summary(_ stats: ReplayStats) -> some View {
-        HStack(spacing: 12) {
-            statBlock(value: Self.formatDuration(stats.totalSeconds), label: "合計時間")
-            statBlock(value: "\(stats.totalPlays)回", label: "再生回数")
-            statBlock(value: "\(stats.songCount)曲", label: "曲数")
-            statBlock(value: "\(stats.artistCount)組", label: "アーティスト")
-        }
-    }
-
-    private func statBlock(value: String, label: String) -> some View {
-        VStack(spacing: 2) {
-            Text(value)
-                .font(.headline)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-            Text(label)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 12)
-        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
-    }
-
-    private func entrySection(title: String, entries: [ReplayEntry], playable: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(title)
-                .font(.title3.weight(.bold))
-            ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
-                entryRow(rank: index + 1, entry: entry, playable: playable, entries: entries)
-                if index < entries.count - 1 {
-                    Divider().padding(.leading, 84)
+        .navigationBarTitleDisplayMode(.large)
+        .toolbar {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                yearMenu
+                ShareLink(item: shareText) {
+                    Image(systemName: "square.and.arrow.up")
                 }
             }
         }
+        .fullScreenCover(isPresented: $showStory) {
+            if let year = selectedYear {
+                ReplayStoryView(year: year, month: selectedMonth)
+            }
+        }
+        .floatingChromeInset(player: player)
+        .onAppear { recompute() }
+        .onChange(of: selectedYear) { _, _ in recompute() }
+        .onChange(of: selectedMonth) { _, _ in recompute() }
     }
 
-    @ViewBuilder
-    private func entryRow(rank: Int, entry: ReplayEntry, playable: Bool, entries: [ReplayEntry]) -> some View {
-        let row = HStack(spacing: 12) {
-            Text("\(rank)")
-                .font(.headline)
-                .foregroundStyle(.secondary)
-                .frame(width: 28, alignment: .trailing)
+    private var shareText: String {
+        var lines = ["リプレイ：\(periodTitle)"]
+        if let artist = stats.topArtists.first {
+            lines.append("トップアーティスト：\(artist.title)")
+        }
+        if let song = stats.topSongs.first {
+            lines.append("トップソング：\(song.title) — \(song.subtitle)")
+        }
+        lines.append("合計\(Self.formatDuration(stats.totalSeconds))、\(stats.totalPlays)回再生")
+        return lines.joined(separator: "\n")
+    }
+
+    private var yearMenu: some View {
+        Menu {
+            ForEach(availableYears, id: \.self) { year in
+                Button {
+                    selectedMonth = nil
+                    selectedYear = year
+                } label: {
+                    if selectedYear == year {
+                        Label("\(year)年", systemImage: "checkmark")
+                    } else {
+                        Text("\(year)年")
+                    }
+                }
+            }
+            Button {
+                selectedMonth = nil
+                selectedYear = nil
+            } label: {
+                if selectedYear == nil {
+                    Label("オールタイム", systemImage: "checkmark")
+                } else {
+                    Text("オールタイム")
+                }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Text(selectedYear.map { String($0) } ?? "オールタイム")
+                    .font(.subheadline.weight(.semibold))
+                Image(systemName: "chevron.down")
+                    .font(.caption.weight(.bold))
+            }
+            .foregroundStyle(.black)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 7)
+            .background(Color(red: 1.0, green: 0.80, blue: 0.10),
+                        in: Capsule())
+        }
+    }
+
+    private var periodTabs: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 26) {
+                tabButton(label: "\(selectedYear ?? 0)年",
+                          selected: selectedMonth == nil,
+                          enabled: true) {
+                    selectedMonth = nil
+                }
+                ForEach(1...12, id: \.self) { month in
+                    tabButton(label: "\(month)月",
+                              selected: selectedMonth == month,
+                              enabled: monthsWithData.contains(month)) {
+                        selectedMonth = month
+                    }
+                }
+            }
+            .padding(.horizontal, 16)
+        }
+        .padding(.horizontal, -16)
+    }
+
+    private func tabButton(label: String, selected: Bool,
+                           enabled: Bool,
+                           action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(label)
+                .font(.title3.weight(selected ? .bold : .semibold))
+                .foregroundStyle(selected
+                                 ? Color.primary
+                                 : Color.secondary.opacity(enabled ? 0.85 : 0.4))
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+    }
+
+    // MARK: Sections
+
+    private var highlightCard: some View {
+        ZStack {
+            LinearGradient(
+                colors: [Color(red: 1.0, green: 0.72, blue: 0.05),
+                         Color(red: 1.0, green: 0.48, blue: 0.08),
+                         Color(red: 0.98, green: 0.62, blue: 0.05)],
+                startPoint: .topLeading, endPoint: .bottomTrailing)
+            VStack(spacing: 18) {
+                Text(highlightText)
+                    .font(.system(size: 32, weight: .heavy))
+                    .foregroundStyle(.white)
+                    .multilineTextAlignment(.center)
+                if selectedYear != nil {
+                    Button {
+                        ReplayHaptics.impact(.medium, intensity: 0.9)
+                        showStory = true
+                    } label: {
+                        HStack(spacing: 7) {
+                            Image(systemName: "play.fill")
+                                .font(.system(size: 14, weight: .bold))
+                            Text("ハイライトリール")
+                                .font(.system(size: 16, weight: .semibold))
+                        }
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 11)
+                        .background(Color.black.opacity(0.16), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+                Text("合計\(Self.formatDuration(stats.totalSeconds))・\(stats.totalPlays)回再生")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(Color.white.opacity(0.85))
+            }
+            .padding(24)
+        }
+        .frame(height: 360)
+        .clipShape(RoundedRectangle(cornerRadius: 20))
+    }
+
+    private var highlightText: String {
+        if let month = selectedMonth {
+            return "あなたの\(month)月を\n音楽でリプレイ。"
+        }
+        if selectedYear != nil {
+            return "あなたの1年を\n音楽でリプレイ。"
+        }
+        return "あなたの音楽を\nリプレイ。"
+    }
+
+    private func sectionHeading(_ title: String) -> some View {
+        Text(title)
+            .font(.title3.weight(.bold))
+            .foregroundStyle(.primary)
+    }
+
+    private func linkedHeading<Destination: View>(
+        _ title: String,
+        @ViewBuilder destination: () -> Destination
+    ) -> some View {
+        NavigationLink {
+            destination()
+        } label: {
+            HStack(spacing: 5) {
+                sectionHeading(title)
+                Image(systemName: "chevron.right")
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(.secondary)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var topArtistsSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            linkedHeading("あなたの\(periodTitle)のトップアーティスト") {
+                ReplayEntryListView(
+                    title: "トップアーティスト",
+                    entries: stats.topArtists,
+                    detail: { "\(Self.minutesText($0.seconds))分" },
+                    artistLinks: true)
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: 14) {
+                    ForEach(Array(stats.topArtists.enumerated()),
+                            id: \.element.id) { index, entry in
+                        NavigationLink {
+                            ArtistNamePageView(name: entry.title)
+                        } label: {
+                            artistCard(rank: index + 1, entry: entry)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, 16)
+            }
+            .padding(.horizontal, -16)
+        }
+    }
+
+    private func artistCard(rank: Int, entry: ReplayEntry) -> some View {
+        ZStack(alignment: .bottom) {
             TrackArtworkImage(track: entry.track) {
                 Color(.secondarySystemBackground)
             }
-            .frame(width: 44, height: 44)
-            .clipShape(RoundedRectangle(cornerRadius: 6))
-            VStack(alignment: .leading, spacing: 2) {
+            .frame(width: 232, height: 322)
+            .clipped()
+            LinearGradient(
+                colors: [Color.black.opacity(0.35), Color.clear,
+                         Color.black.opacity(0.72)],
+                startPoint: .top, endPoint: .bottom)
+            VStack(spacing: 3) {
                 Text(entry.title)
-                    .font(.subheadline.weight(.semibold))
+                    .font(.headline)
+                    .foregroundStyle(.white)
                     .lineLimit(1)
-                if !entry.subtitle.isEmpty {
-                    Text(entry.subtitle)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                Text("\(Self.minutesText(entry.seconds))分")
+                    .font(.subheadline)
+                    .foregroundStyle(Color.white.opacity(0.85))
+            }
+            .padding(.bottom, 18)
+            .padding(.horizontal, 12)
+        }
+        .frame(width: 232, height: 322)
+        .overlay(alignment: .topLeading) {
+            Text("\(rank)")
+                .font(.system(size: 44, weight: .heavy))
+                .foregroundStyle(.white)
+                .shadow(color: .black.opacity(0.35), radius: 6, x: 0, y: 2)
+                .padding(.leading, 16)
+                .padding(.top, 10)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 16))
+        .contentShape(Rectangle())
+    }
+
+    private var topSongsSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            linkedHeading("あなたの\(periodTitle)のトップソング") {
+                ReplayPlaylistView(periodTitle: periodTitle,
+                                   year: selectedYear,
+                                   entries: stats.topSongs)
+            }
+            VStack(spacing: 0) {
+                ForEach(Array(stats.topSongs.prefix(4).enumerated()),
+                        id: \.element.id) { index, entry in
+                    songRow(rank: index + 1, entry: entry)
+                    if index < min(4, stats.topSongs.count) - 1 {
+                        Divider().padding(.leading, 104)
+                    }
                 }
             }
-            Spacer()
-            VStack(alignment: .trailing, spacing: 2) {
-                Text("\(entry.plays)回")
+        }
+    }
+
+    private func songRow(rank: Int, entry: ReplayEntry) -> some View {
+        HStack(spacing: 12) {
+            Button {
+                let tracks = stats.topSongs.map { $0.track }
+                player.select(entry.track, library: library,
+                              queue: tracks, autoplay: true)
+            } label: {
+                HStack(spacing: 12) {
+                    TrackArtworkImage(track: entry.track) {
+                        Color(.secondarySystemBackground)
+                    }
+                    .frame(width: 52, height: 52)
+                    .clipShape(RoundedRectangle(cornerRadius: 7))
+                    .overlay(alignment: .leading) {
+                        if library.isFavorite(entry.track) {
+                            Image(systemName: "star.fill")
+                                .font(.system(size: 9))
+                                .foregroundStyle(.red)
+                                .offset(x: -13)
+                        }
+                    }
+                    Text("\(rank)")
+                        .font(.headline)
+                        .frame(width: 24, alignment: .leading)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(entry.title)
+                            .font(.body)
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                        Text("\(entry.subtitle)・\(entry.plays)回再生")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                    Spacer()
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            trackMenu(entry.track)
+        }
+        .padding(.vertical, 7)
+    }
+
+    private func trackMenu(_ track: Track) -> some View {
+        Menu {
+            ControlGroup {
+                DownloadTileButton(track: track)
+                FavoriteTileButton(track: track)
+                ShareLink(item: "\(track.displayTitle) — \(track.shownArtist)") {
+                    Label("共有", systemImage: "square.and.arrow.up")
+                }
+            }
+            Button {
+                player.playNextAfterCurrent(track, library: library)
+            } label: {
+                Label("次に再生",
+                      systemImage: "text.line.first.and.arrowtriangle.forward")
+            }
+            Button {
+                player.addToQueue(track, library: library)
+            } label: {
+                Label("キューに追加",
+                      systemImage: "text.line.last.and.arrowtriangle.forward")
+            }
+            GoToAlbumMenuButton(track: track)
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .frame(width: 30, height: 52)
+                .contentShape(Rectangle())
+        }
+    }
+
+    private var topAlbumsSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            linkedHeading("あなたの\(periodTitle)のトップアルバム") {
+                ReplayEntryListView(
+                    title: "トップアルバム",
+                    entries: stats.topAlbums,
+                    detail: { "\($0.subtitle)・\(Self.minutesText($0.seconds))分" },
+                    artistLinks: false)
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: 14) {
+                    ForEach(Array(stats.topAlbums.enumerated()),
+                            id: \.element.id) { index, entry in
+                        Button {
+                            openAlbum(entry)
+                        } label: {
+                            albumCard(rank: index + 1, entry: entry,
+                                      month: nil)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, 16)
+            }
+            .padding(.horizontal, -16)
+        }
+    }
+
+    private func albumCard(rank: Int?, entry: ReplayEntry,
+                           month: Int?) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            TrackArtworkImage(track: entry.track) {
+                Color(.secondarySystemBackground)
+            }
+            .frame(width: 168, height: 168)
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+            if let month {
+                Text("\(month)月")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            if let rank {
+                Text("\(rank)")
                     .font(.subheadline.weight(.semibold))
-                Text(Self.formatDuration(entry.seconds))
+            }
+            Text(entry.title)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.primary)
+                .lineLimit(1)
+            Text(entry.subtitle)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            if rank != nil {
+                Text("\(Self.minutesText(entry.seconds))分")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
         }
-        .padding(.vertical, 4)
+        .frame(width: 168, alignment: .leading)
         .contentShape(Rectangle())
+    }
 
-        if playable {
-            Button {
-                let tracks = entries.map { $0.track }
-                if let track = tracks.first(where: { $0.videoId == entry.id }) {
-                    player.select(track, library: library, queue: tracks)
+    private func openAlbum(_ entry: ReplayEntry) {
+        let track = entry.track
+        Task {
+            if let item = await InnertubeClient.shared.albumPageItem(for: track) {
+                router.openAlbum(item)
+            }
+        }
+    }
+
+    // MARK: Monthly tops
+
+    private var monthlyArtistsSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            sectionHeading("あなたの月別のトップアーティスト")
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: 16) {
+                    ForEach(monthlyTops) { top in
+                        if let entry = top.artist {
+                            NavigationLink {
+                                ArtistNamePageView(name: entry.title)
+                            } label: {
+                                VStack(spacing: 7) {
+                                    TrackArtworkImage(track: entry.track) {
+                                        Color(.secondarySystemBackground)
+                                    }
+                                    .frame(width: 112, height: 112)
+                                    .clipShape(Circle())
+                                    Text("\(top.month)月")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                    Text(entry.title)
+                                        .font(.subheadline.weight(.semibold))
+                                        .foregroundStyle(.primary)
+                                        .multilineTextAlignment(.center)
+                                        .lineLimit(2)
+                                }
+                                .frame(width: 112)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
                 }
+                .padding(.horizontal, 16)
+            }
+            .padding(.horizontal, -16)
+        }
+    }
+
+    private var monthlySongsSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            sectionHeading("あなたの月別のトップソング")
+            VStack(spacing: 0) {
+                let rows = monthlyTops.compactMap { top in
+                    top.song.map { (month: top.month, entry: $0) }
+                }
+                ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
+                    HStack(spacing: 12) {
+                        Button {
+                            let tracks = rows.map { $0.entry.track }
+                            player.select(row.entry.track, library: library,
+                                          queue: tracks, autoplay: true)
+                        } label: {
+                            HStack(spacing: 12) {
+                                TrackArtworkImage(track: row.entry.track) {
+                                    Color(.secondarySystemBackground)
+                                }
+                                .frame(width: 52, height: 52)
+                                .clipShape(RoundedRectangle(cornerRadius: 7))
+                                .overlay(alignment: .leading) {
+                                    if library.isFavorite(row.entry.track) {
+                                        Image(systemName: "star.fill")
+                                            .font(.system(size: 9))
+                                            .foregroundStyle(.red)
+                                            .offset(x: -13)
+                                    }
+                                }
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text("\(row.month)月")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                    Text(row.entry.title)
+                                        .font(.body)
+                                        .foregroundStyle(.primary)
+                                        .lineLimit(1)
+                                    Text(row.entry.subtitle)
+                                        .font(.subheadline)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+                                }
+                                Spacer()
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        trackMenu(row.entry.track)
+                    }
+                    .padding(.vertical, 7)
+                    if index < rows.count - 1 {
+                        Divider().padding(.leading, 64)
+                    }
+                }
+            }
+        }
+    }
+
+    private var monthlyAlbumsSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            sectionHeading("あなたの月別のトップアルバム")
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: 14) {
+                    ForEach(monthlyTops) { top in
+                        if let entry = top.album {
+                            Button {
+                                openAlbum(entry)
+                            } label: {
+                                albumCard(rank: nil, entry: entry,
+                                          month: top.month)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+                .padding(.horizontal, 16)
+            }
+            .padding(.horizontal, -16)
+        }
+    }
+
+    // MARK: Milestones and playlist card
+
+    private var milestonesSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            sectionHeading("あなたのマイルストーン")
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: 14) {
+                    ForEach(milestones) { milestone in
+                        VStack(spacing: 16) {
+                            ZStack {
+                                Circle()
+                                    .stroke(
+                                        LinearGradient(
+                                            colors: milestone.colors,
+                                            startPoint: .topLeading,
+                                            endPoint: .bottomTrailing),
+                                        lineWidth: 13)
+                                Text(Self.minutesText(Double(milestone.value) * 60))
+                                    .font(.system(size: 34, weight: .bold))
+                                    .foregroundStyle(milestone.colors.last ?? .blue)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.6)
+                                    .padding(.horizontal, 18)
+                            }
+                            .frame(width: 168, height: 168)
+                            VStack(spacing: 3) {
+                                Text(milestone.label)
+                                    .font(.subheadline.weight(.semibold))
+                                Text("\(Self.monthDayText(milestone.date))に達成")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        .frame(width: 232)
+                        .padding(.vertical, 26)
+                        .background(Color(.secondarySystemBackground),
+                                    in: RoundedRectangle(cornerRadius: 16))
+                    }
+                }
+                .padding(.horizontal, 16)
+            }
+            .padding(.horizontal, -16)
+        }
+    }
+
+    private var replayPlaylistSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            sectionHeading("あなたの\(periodTitle)のトップソングをリプレイ")
+            NavigationLink {
+                ReplayPlaylistView(periodTitle: periodTitle,
+                                   year: selectedYear,
+                                   entries: stats.topSongs)
             } label: {
-                row
+                ZStack(alignment: .bottomLeading) {
+                    LinearGradient(
+                        colors: [Color(red: 1.0, green: 0.74, blue: 0.05),
+                                 Color(red: 1.0, green: 0.50, blue: 0.08),
+                                 Color(red: 0.94, green: 0.42, blue: 0.10)],
+                        startPoint: .top, endPoint: .bottom)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("Replay")
+                            .font(.system(size: 44, weight: .heavy))
+                            .foregroundStyle(.white)
+                        Text(yearMark)
+                            .font(.system(size: 132, weight: .heavy))
+                            .foregroundStyle(.white)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                        Spacer()
+                        if !topArtistNames.isEmpty {
+                            Text(topArtistNames)
+                                .font(.subheadline)
+                                .foregroundStyle(Color.white.opacity(0.92))
+                                .multilineTextAlignment(.leading)
+                                .lineLimit(3)
+                        }
+                    }
+                    .padding(22)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .frame(height: 460)
+                .clipShape(RoundedRectangle(cornerRadius: 20))
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-        } else {
-            row
         }
+    }
+
+    private var yearMark: String {
+        guard let year = selectedYear else { return "All Time" }
+        return "'\(String(format: "%02d", year % 100))"
+    }
+
+    private var topArtistNames: String {
+        let names = stats.topArtists.prefix(8).map { $0.title }
+        guard !names.isEmpty else { return "" }
+        return names.joined(separator: "、")
+            + (stats.topArtists.count > names.count ? "など" : "")
+    }
+
+    // MARK: Aggregation
+
+    private func recompute() {
+        let range = period
+        stats = library.replayStats(from: range.start, to: range.end)
+        milestones = Self.milestones(
+            records: library.playLog.filter {
+                $0.date >= range.start && $0.date < range.end
+            })
+        if let year = selectedYear {
+            let calendar = Calendar.current
+            monthsWithData = Set(library.playLog.compactMap { record in
+                guard record.seconds >= 30,
+                      calendar.component(.year, from: record.date) == year
+                else { return nil }
+                return calendar.component(.month, from: record.date)
+            })
+            monthlyTops = Self.monthlyTops(year: year, log: library.playLog)
+        } else {
+            monthsWithData = []
+            monthlyTops = []
+        }
+    }
+
+    private static func monthlyTops(year: Int,
+                                    log: [PlayRecord]) -> [MonthlyTop] {
+        let calendar = Calendar.current
+        var byMonth: [Int: [PlayRecord]] = [:]
+        for record in log where record.seconds >= 30
+            && calendar.component(.year, from: record.date) == year {
+            byMonth[calendar.component(.month, from: record.date),
+                    default: []].append(record)
+        }
+        func top(_ records: [PlayRecord],
+                 key: (PlayRecord) -> String,
+                 title: (PlayRecord) -> String,
+                 subtitle: (PlayRecord) -> String) -> ReplayEntry? {
+            var groups: [String: (record: PlayRecord, plays: Int,
+                                  seconds: Double)] = [:]
+            for record in records {
+                let k = key(record)
+                guard !k.isEmpty else { continue }
+                if var group = groups[k] {
+                    group.plays += 1
+                    group.seconds += record.seconds
+                    group.record = record
+                    groups[k] = group
+                } else {
+                    groups[k] = (record, 1, record.seconds)
+                }
+            }
+            return groups.map { k, group in
+                ReplayEntry(id: k, title: title(group.record),
+                            subtitle: subtitle(group.record),
+                            thumbnailURLString: group.record.thumbnailURLString,
+                            plays: group.plays, seconds: group.seconds,
+                            record: group.record)
+            }
+            .sorted { ($0.plays, $0.seconds) > ($1.plays, $1.seconds) }
+            .first
+        }
+        return byMonth.keys.sorted().map { month in
+            let records = byMonth[month] ?? []
+            return MonthlyTop(
+                month: month,
+                artist: top(records, key: { $0.artist },
+                            title: { $0.artist }, subtitle: { _ in "" }),
+                song: top(records, key: { $0.videoId },
+                          title: { $0.title }, subtitle: { $0.artist }),
+                album: top(records, key: { $0.album },
+                           title: { $0.album }, subtitle: { $0.artist }))
+        }
+    }
+
+    private static func milestones(records: [PlayRecord]) -> [Milestone] {
+        let sorted = records.sorted { $0.date < $1.date }
+        guard !sorted.isEmpty else { return [] }
+        var result: [Milestone] = []
+        // Listening minutes.
+        var minutes = 0.0
+        var minuteHits: [(Int, Date)] = []
+        let minuteLadder = [60, 100, 250, 500, 1000, 2500, 5000, 10000,
+                            25000, 50000]
+        for record in sorted {
+            minutes += record.seconds / 60
+            for step in minuteLadder where Double(step) <= minutes
+                && !minuteHits.contains(where: { $0.0 == step }) {
+                minuteHits.append((step, record.date))
+            }
+        }
+        if let hit = minuteHits.last {
+            result.append(Milestone(
+                value: hit.0, label: "再生時間（分）", date: hit.1,
+                colors: [Color(red: 0.10, green: 0.75, blue: 0.85),
+                         Color(red: 0.15, green: 0.30, blue: 0.95)]))
+        }
+        // Distinct songs heard.
+        var songs = Set<String>()
+        var songHits: [(Int, Date)] = []
+        let songLadder = [10, 25, 50, 100, 250, 500, 1000]
+        for record in sorted where record.seconds >= 30 {
+            songs.insert(record.videoId)
+            for step in songLadder where step <= songs.count
+                && !songHits.contains(where: { $0.0 == step }) {
+                songHits.append((step, record.date))
+            }
+        }
+        if let hit = songHits.last {
+            result.append(Milestone(
+                value: hit.0, label: "再生した曲", date: hit.1,
+                colors: [Color(red: 0.45, green: 0.35, blue: 0.98),
+                         Color(red: 0.85, green: 0.25, blue: 0.85)]))
+        }
+        // Plays.
+        var plays = 0
+        var playHits: [(Int, Date)] = []
+        let playLadder = [100, 250, 500, 1000, 2500, 5000, 10000]
+        for record in sorted where record.seconds >= 30 {
+            plays += 1
+            for step in playLadder where step <= plays
+                && !playHits.contains(where: { $0.0 == step }) {
+                playHits.append((step, record.date))
+            }
+        }
+        if let hit = playHits.last {
+            result.append(Milestone(
+                value: hit.0, label: "再生回数", date: hit.1,
+                colors: [Color(red: 0.98, green: 0.55, blue: 0.15),
+                         Color(red: 0.95, green: 0.25, blue: 0.35)]))
+        }
+        // Distinct artists heard.
+        var artists = Set<String>()
+        var artistHits: [(Int, Date)] = []
+        let artistLadder = [10, 25, 50, 100, 250]
+        for record in sorted where record.seconds >= 30
+            && !record.artist.isEmpty {
+            artists.insert(record.artist)
+            for step in artistLadder where step <= artists.count
+                && !artistHits.contains(where: { $0.0 == step }) {
+                artistHits.append((step, record.date))
+            }
+        }
+        if let hit = artistHits.last {
+            result.append(Milestone(
+                value: hit.0, label: "再生したアーティスト", date: hit.1,
+                colors: [Color(red: 0.15, green: 0.80, blue: 0.45),
+                         Color(red: 0.10, green: 0.55, blue: 0.85)]))
+        }
+        return result
     }
 
     static func formatDuration(_ seconds: Double) -> String {
         let totalMinutes = Int(seconds) / 60
         if totalMinutes < 60 { return "\(totalMinutes)分" }
         return "\(totalMinutes / 60)時間\(totalMinutes % 60)分"
+    }
+
+    static func minutesText(_ seconds: Double) -> String {
+        let minutes = Int(seconds) / 60
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .decimal
+        return formatter.string(from: NSNumber(value: minutes))
+            ?? "\(minutes)"
+    }
+
+    private static func monthDayText(_ date: Date) -> String {
+        let calendar = Calendar.current
+        return "\(calendar.component(.month, from: date))月\(calendar.component(.day, from: date))日"
+    }
+}
+
+/// The full ranked list behind a Replay section
+/// heading.
+private struct ReplayEntryListView: View {
+    var title: String
+    var entries: [ReplayEntry]
+    var detail: (ReplayEntry) -> String
+    var artistLinks: Bool
+
+    @EnvironmentObject private var player: PlayerController
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 0) {
+                ForEach(Array(entries.enumerated()),
+                        id: \.element.id) { index, entry in
+                    row(rank: index + 1, entry: entry)
+                    if index < entries.count - 1 {
+                        Divider().padding(.leading, 104)
+                    }
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 24)
+        }
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+        .floatingChromeInset(player: player)
+    }
+
+    @ViewBuilder
+    private func row(rank: Int, entry: ReplayEntry) -> some View {
+        let content = HStack(spacing: 12) {
+            TrackArtworkImage(track: entry.track) {
+                Color(.secondarySystemBackground)
+            }
+            .frame(width: 52, height: 52)
+            .clipShape(artistLinks
+                       ? AnyShape(Circle())
+                       : AnyShape(RoundedRectangle(cornerRadius: 7)))
+            Text("\(rank)")
+                .font(.headline)
+                .frame(width: 28, alignment: .leading)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(entry.title)
+                    .font(.body)
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                Text(detail(entry))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            Spacer()
+            Text("\(entry.plays)回")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 7)
+        .contentShape(Rectangle())
+
+        if artistLinks {
+            NavigationLink {
+                ArtistNamePageView(name: entry.title)
+            } label: {
+                content
+            }
+            .buttonStyle(.plain)
+        } else {
+            content
+        }
+    }
+}
+
+/// The top-songs Replay playlist page: the big
+/// year mark on the orange ground, shuffle /
+/// play / download, and the ranked rows with
+/// their jackets.
+private struct ReplayPlaylistView: View {
+    var periodTitle: String
+    var year: Int?
+    var entries: [ReplayEntry]
+
+    @EnvironmentObject private var library: LibraryStore
+    @EnvironmentObject private var player: PlayerController
+
+    private var tracks: [Track] { entries.map { $0.track } }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 20) {
+                Text(yearMark)
+                    .font(.system(size: 150, weight: .heavy))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .frame(maxWidth: .infinity)
+                VStack(spacing: 5) {
+                    Text("リプレイ：\(periodTitle)")
+                        .font(.title3.weight(.bold))
+                        .foregroundStyle(.white)
+                    Text("LyricFlowのリプレイ")
+                        .font(.body)
+                        .foregroundStyle(Color.white.opacity(0.9))
+                    Text("\(tracks.count)曲")
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(Color.white.opacity(0.75))
+                }
+                actionRow
+                Text("\(periodTitle)を振り返ります。この期間に一番よく聴いた楽曲をまとめました。")
+                    .font(.subheadline)
+                    .foregroundStyle(Color.white.opacity(0.85))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                trackList
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 10)
+            .padding(.bottom, 24)
+        }
+        .background {
+            LinearGradient(
+                colors: [Color(red: 1.0, green: 0.72, blue: 0.05),
+                         Color(red: 0.96, green: 0.52, blue: 0.08),
+                         Color(red: 0.82, green: 0.42, blue: 0.08)],
+                startPoint: .top, endPoint: .bottom)
+            .ignoresSafeArea()
+        }
+        .preferredColorScheme(.dark)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(.hidden, for: .navigationBar)
+        .toolbar {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                ShareLink(item: "リプレイ：\(periodTitle)") {
+                    Image(systemName: "square.and.arrow.up")
+                        .foregroundStyle(.white)
+                }
+                Menu {
+                    ControlGroup {
+                        DownloadAllTileButton(tracks: tracks)
+                        ShareLink(item: "リプレイ：\(periodTitle)") {
+                            Label("共有", systemImage: "square.and.arrow.up")
+                        }
+                    }
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .foregroundStyle(.white)
+                }
+            }
+        }
+        .floatingChromeInset(player: player)
+    }
+
+    private var yearMark: String {
+        guard let year else { return "All Time" }
+        return "'\(String(format: "%02d", year % 100))"
+    }
+
+    private func play(shuffle: Bool) {
+        let queue = shuffle ? tracks.shuffled() : tracks
+        if let first = queue.first {
+            player.select(first, library: library,
+                          queue: queue, autoplay: true)
+        }
+    }
+
+    private var actionRow: some View {
+        HStack(spacing: 16) {
+            Button {
+                play(shuffle: true)
+            } label: {
+                circle {
+                    Image(systemName: "shuffle")
+                        .font(.system(size: 16, weight: .semibold))
+                }
+                .frame(width: 48, height: 48)
+            }
+            .buttonStyle(.plain)
+            Button {
+                play(shuffle: false)
+            } label: {
+                HStack(spacing: 7) {
+                    Image(systemName: "play.fill")
+                        .font(.system(size: 15, weight: .semibold))
+                    Text("再生")
+                        .font(.system(size: 16, weight: .semibold))
+                }
+                .foregroundStyle(Color(red: 0.72, green: 0.42, blue: 0.05))
+                .frame(width: 168, height: 48)
+                .background(Color.white, in: Capsule())
+            }
+            .buttonStyle(.plain)
+            PlaylistDownloadCircle(tracks: tracks) { content in
+                circle { content }
+            }
+            .frame(width: 48, height: 48)
+        }
+    }
+
+    private func circle<Content: View>(
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        ZStack {
+            Circle().fill(Color.white.opacity(0.24))
+            content().foregroundStyle(.white)
+        }
+        .overlay {
+            Circle().stroke(Color.white.opacity(0.12), lineWidth: 1)
+        }
+        .contentShape(Circle())
+    }
+
+    private var trackList: some View {
+        VStack(spacing: 0) {
+            Rectangle()
+                .fill(Color.white.opacity(0.25))
+                .frame(height: 0.5)
+            ForEach(Array(entries.enumerated()),
+                    id: \.element.id) { index, entry in
+                HStack(spacing: 12) {
+                    Button {
+                        player.select(entry.track, library: library,
+                                      queue: tracks, autoplay: true)
+                    } label: {
+                        HStack(spacing: 12) {
+                            TrackArtworkImage(track: entry.track) {
+                                Color.white.opacity(0.15)
+                            }
+                            .frame(width: 52, height: 52)
+                            .clipShape(RoundedRectangle(cornerRadius: 7))
+                            .overlay(alignment: .leading) {
+                                if library.isFavorite(entry.track) {
+                                    Image(systemName: "star.fill")
+                                        .font(.system(size: 9))
+                                        .foregroundStyle(.white)
+                                        .offset(x: -13)
+                                }
+                            }
+                            Text("\(index + 1)")
+                                .font(.headline)
+                                .foregroundStyle(.white)
+                                .frame(width: 24, alignment: .leading)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(entry.title)
+                                    .font(.body)
+                                    .foregroundStyle(.white)
+                                    .lineLimit(1)
+                                Text(entry.subtitle)
+                                    .font(.subheadline)
+                                    .foregroundStyle(Color.white.opacity(0.75))
+                                    .lineLimit(1)
+                            }
+                            Spacer()
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    Menu {
+                        ControlGroup {
+                            DownloadTileButton(track: entry.track)
+                            FavoriteTileButton(track: entry.track)
+                            ShareLink(item: "\(entry.title) — \(entry.subtitle)") {
+                                Label("共有",
+                                      systemImage: "square.and.arrow.up")
+                            }
+                        }
+                        Button {
+                            player.playNextAfterCurrent(entry.track,
+                                                        library: library)
+                        } label: {
+                            Label("次に再生",
+                                  systemImage: "text.line.first.and.arrowtriangle.forward")
+                        }
+                        Button {
+                            player.addToQueue(entry.track, library: library)
+                        } label: {
+                            Label("キューに追加",
+                                  systemImage: "text.line.last.and.arrowtriangle.forward")
+                        }
+                        GoToAlbumMenuButton(track: entry.track)
+                    } label: {
+                        Image(systemName: "ellipsis")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(Color.white.opacity(0.75))
+                            .frame(width: 30, height: 52)
+                            .contentShape(Rectangle())
+                    }
+                }
+                .padding(.vertical, 7)
+                if index < entries.count - 1 {
+                    Rectangle()
+                        .fill(Color.white.opacity(0.25))
+                        .frame(height: 0.5)
+                        .padding(.leading, 104)
+                }
+            }
+        }
     }
 }
 
@@ -1544,15 +2621,28 @@ struct ReplayStoryView: View {
 
     private let pageDuration: Double = 8.5
 
-    private var year: Int { Calendar.current.component(.year, from: Date()) }
+    var year: Int = Calendar.current.component(.year, from: Date())
+    var month: Int? = nil
+
+    private var periodLabel: String {
+        month.map { "\(year)年\($0)月" } ?? "\(year)年"
+    }
 
     private var stats: ReplayStats {
         // Frozen on open: aggregating the play log on
         // every render (and the progress timer renders
         // often) made page animations choppy.
         if let frozenStats { return frozenStats }
-        let start = Calendar.current.date(from: DateComponents(year: year, month: 1, day: 1)) ?? Date()
-        return library.replayStats(from: start, to: Date().addingTimeInterval(1))
+        let calendar = Calendar.current
+        let start = calendar.date(
+            from: DateComponents(year: year, month: month ?? 1, day: 1))
+            ?? Date()
+        let end = month == nil
+            ? calendar.date(byAdding: .year, value: 1, to: start)
+            : calendar.date(byAdding: .month, value: 1, to: start)
+        return library.replayStats(
+            from: start,
+            to: min(end ?? Date(), Date().addingTimeInterval(1)))
     }
 
     /// Page list is frozen when the story opens so
@@ -2291,7 +3381,7 @@ struct ReplayStoryView: View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Replay'\(String(year % 100))").font(.system(size: 64, weight: .black)).foregroundStyle(.black)
                 .lineLimit(1).minimumScaleFactor(0.6).modifier(reveal(0.06))
-            Text("\(String(year))年、あなたの音楽は\nこんな感じでした").font(.system(size: 30, weight: .heavy)).foregroundStyle(.black).lineLimit(2).minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true)
+            Text("\(periodLabel)、あなたの音楽は\nこんな感じでした").font(.system(size: 30, weight: .heavy)).foregroundStyle(.black).lineLimit(2).minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true)
                 .modifier(reveal(0.14))
             ZStack {
                 ForEach(Array(stats.topSongs.prefix(3).enumerated()), id: \.element.id) { index, entry in
@@ -2480,7 +3570,7 @@ struct ReplayStoryView: View {
 
     private var summaryPage: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("\(String(year))年のまとめです").font(.system(size: 34, weight: .black)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.7).modifier(reveal())
+            Text("\(periodLabel)のまとめです").font(.system(size: 34, weight: .black)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.7).modifier(reveal())
             VStack(alignment: .leading, spacing: 0) {
                 if let top = stats.topArtists.first {
                     HStack(spacing: 14) {

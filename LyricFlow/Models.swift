@@ -1181,11 +1181,11 @@ final class LibraryStore: ObservableObject {
         }
 
         stats.topSongs = Array(entries(key: { $0.videoId }, title: { $0.title },
-                                       subtitle: { $0.artist }).prefix(10))
+                                       subtitle: { $0.artist }).prefix(100))
         stats.topArtists = Array(entries(key: { $0.artist }, title: { $0.artist },
-                                         subtitle: { _ in "" }).prefix(10))
+                                         subtitle: { _ in "" }).prefix(25))
         stats.topAlbums = Array(entries(key: { $0.album }, title: { $0.album },
-                                        subtitle: { $0.artist }).prefix(10))
+                                        subtitle: { $0.artist }).prefix(25))
         let cal = Calendar.current
         let days = Set(plays.map { cal.startOfDay(for: $0.date) }).sorted()
         stats.listeningDays = days.count
