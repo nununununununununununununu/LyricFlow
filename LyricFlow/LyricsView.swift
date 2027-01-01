@@ -1969,11 +1969,10 @@ struct SyncedLyricsScroller: View, Equatable {
     /// one rigid block, exactly like a plain animated
     /// scroll (the distinction: スクロールは無効
     /// ではなくアニメーションだけ適用しない). Only the
-    /// items below the focus are delayed on a
-    /// widening curve (see cascadeRowDelay): each
-    /// further row adds more delay than the one
-    /// before it, so the gap between neighbouring
-    /// rows grows the further down they sit.
+    /// items below the focus are delayed by a
+    /// uniform per-row step (see cascadeRowDelay):
+    /// every row starts the same interval after the
+    /// row above it.
     /// The travel is a GeometryEffect driven by one
     /// animated progress value: the render layer applies
     /// the transforms per frame and the rows' content is
@@ -4769,17 +4768,11 @@ private struct CascadeTravelEffect: GeometryEffect {
         // speed left the lower rows still travelling
         // when the next line change cut them off, so
         // they read as not moving a full line at all.
-        // The delay follows a widening curve (see
+        // The delay is a uniform 0.035s per row (see
         // cascadeRowDelay), travel is 0.66s shrinking
         // by 0.024s per row (floor 0.36s), both capped
         // at ten rows down; the focus and everything
         // above it travel the plain 0.66s at once.
-        // The curve's per-row step widens with
-        // distance -- about 0.047s between the focus
-        // and the row below it, about 0.067s between
-        // the fifth and sixth rows down, about 0.083s
-        // between the ninth and tenth -- so the lower
-        // rows never bunch up and start together.
         let steps = Double(min(max(distance, 0), 10))
         let delay = distance > 0 ? cascadeRowDelay(steps) : 0
         let localDuration = distance > 0 ? cascadeRowTravel(steps) : 0.66
@@ -4793,18 +4786,11 @@ private struct CascadeTravelEffect: GeometryEffect {
 }
 
 /// How long a row below the focus waits before it
-/// starts travelling, by its distance in rows. The
-/// delay grows on a widening curve -- 0.045 * n +
-/// 0.002 * n * n -- so each further row adds more
-/// delay than the one before it: about 0.047s one
-/// row down, 0.098s two rows down, 0.275s five rows
-/// down and 0.65s ten rows down, with the step
-/// between neighbouring rows growing from about
-/// 0.047s near the focus to about 0.083s at the
-/// bottom instead of shrinking until the lowest
-/// rows start together.
+/// starts travelling, by its distance in rows: a
+/// uniform 0.035s per row, so every row starts the
+/// same interval after the row above it.
 private func cascadeRowDelay(_ steps: Double) -> Double {
-    0.045 * steps + 0.002 * steps * steps
+    0.035 * steps
 }
 
 /// How long a row below the focus takes to travel:
@@ -4819,8 +4805,8 @@ private func cascadeRowTravel(_ steps: Double) -> Double {
 /// among the focus row and the rows below it, so
 /// no row is cut off mid-travel when the cascade
 /// settles. It is taken over every row in range,
-/// so the widening delay's late finish at the
-/// bottom rows is covered.
+/// so the delayed finish at the bottom rows is
+/// covered.
 private func cascadeTotalDuration(belowCount: Int) -> Double {
     guard belowCount > 0 else { return 0.66 }
     return (1...belowCount)

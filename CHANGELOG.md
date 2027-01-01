@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.121
+
+- 同期歌詞のカスケードで、ハイライト行より下の行が動き始めるまでの間隔が詰まった。今までは下の行ほど動き始めが大きく遅れ、10段下では0.65秒待ってから動いていた。これからは遅れが全体で3〜4割短くなり、10段下でも0.40秒で動き始めるので、カスケード全体がきびきびした動きになる。下の行ほど少しずつ遅れる段差自体は残っていて、一斉に動く形にはなっていない。折り返しを含めた実際の行数で数える形、ハイライトの移り方、行間や行の大きさは今までどおり。
+
+- In the synced-lyrics cascade, the rows below the highlighted line now start travelling sooner. Each lower row used to wait noticeably longer than the one above it, a full 0.65 seconds ten rows down. The delay is now roughly a third shorter throughout, 0.40 seconds at ten rows down, so the whole cascade feels brisker. The stagger itself remains — lower rows still start a little after the ones above them rather than all at once. Counting drawn rows including wraps, the highlight transfer, the line spacing, and the line sizes are unchanged.
+
 ## v17.33.120
 
 - プレイヤーの白い文字とボタンに、背景色がうっすらかかるようになった。今までは曲名やアーティスト名、再生ボタン、シークバー、星や三点リーダーなどが純白で描かれていて、ジャケットから作った背景の上に白だけが浮いて見えていた。これからは背景のもとになっている色を白に少し混ぜた色で描かれるので、文字やボタンが背景の色の中に収まって見える。曲が変われば色もその曲の背景に合わせて変わり、色みの薄いジャケットでは今までどおり白に近い色になる。文字の濃淡の段階、配置や大きさ、歌詞モードの歌詞の色は今までどおり。
