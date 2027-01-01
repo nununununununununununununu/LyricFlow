@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.120
+
+- プレイヤーの白い文字とボタンに、背景色がうっすらかかるようになった。今までは曲名やアーティスト名、再生ボタン、シークバー、星や三点リーダーなどが純白で描かれていて、ジャケットから作った背景の上に白だけが浮いて見えていた。これからは背景のもとになっている色を白に少し混ぜた色で描かれるので、文字やボタンが背景の色の中に収まって見える。曲が変われば色もその曲の背景に合わせて変わり、色みの薄いジャケットでは今までどおり白に近い色になる。文字の濃淡の段階、配置や大きさ、歌詞モードの歌詞の色は今までどおり。
+
+- The player's white text and buttons now carry a wash of the background colour. The title and artist, the transport buttons, the seek bar, the star and ellipsis, and the rest used to be drawn in a plain white that sat on top of the artwork-generated background. They are now drawn in white with a little of the background's own colour mixed in, so the words and glyphs sit inside the background colour instead. The tint follows each track's background, and a jacket with little colour in it keeps a near-plain white. The steps of brightness between elements, every position and size, and the lyric colour in lyrics mode are unchanged.
+
 ## v17.33.119
 
 - 同期歌詞のカスケードで、2行に折り返したハイライト行の直下の行が動き始めるまでの間隔が、画面上の距離に見合うようになった。今まではカスケードの遅れを歌詞の項目数で数えていたため、ハイライト行が2行に折り返していても直下の行は1段下として扱われ、見た目の距離の割に早く動き始めていた。これからは折り返しを含めた実際の行数で数えるので、直下の行は2段下の遅れで動き始める。あわせて、行の拡大・縮小の基準は中心に戻した。ハイライトの大きさや移り方、行間、カスケードの遅れの曲線自体は今までどおり。

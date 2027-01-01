@@ -505,6 +505,16 @@ struct PlayerView: View {
     private var animationsPaused: Bool {
         isDismissDragging || isClosingPlayer
     }
+
+    /// The player's white, carrying a wash of the
+    /// background colour: text and glyphs are never
+    /// a plain white, they sit in the artwork's
+    /// colour the way the stock player's do. Every
+    /// opacity step the layout already had is kept
+    /// on top of this one colour.
+    private var tintedWhite: Color {
+        Color(player.dominantColor.playerTintedWhite())
+    }
     @State private var controlsHidden: Bool = false
     /// Whether motion artwork is actually playing, so
     /// the square card can fade out and the video can
@@ -836,10 +846,10 @@ struct PlayerView: View {
                                         Text("歌詞を選択")
                                             .font(.system(size: 14, weight: .medium))
                                     }
-                                    .foregroundStyle(.white)
+                                    .foregroundStyle(tintedWhite)
                                     .padding(.horizontal, 12)
                                     .frame(height: 40)
-                                    .background(Color.white.opacity(0.35), in: Capsule())
+                                    .background(tintedWhite.opacity(0.35), in: Capsule())
                                 }
                                 .offset(x: isForeignLyrics ? 60 : 12, y: -46)
                             }
@@ -851,9 +861,9 @@ struct PlayerView: View {
                                 } label: {
                                     Image(systemName: "translate")
                                         .font(.system(size: 18, weight: .medium))
-                                        .foregroundStyle(showTranslation ? Color.black.opacity(0.7) : Color.white)
+                                        .foregroundStyle(showTranslation ? Color.black.opacity(0.7) : tintedWhite)
                                         .frame(width: 40, height: 40)
-                                        .background(showTranslation ? Color.white.opacity(0.55) : Color.white.opacity(0.35), in: Circle())
+                                        .background(showTranslation ? tintedWhite.opacity(0.55) : tintedWhite.opacity(0.35), in: Circle())
                                 }
                                 .offset(x: 12, y: -46)
                             }
@@ -863,7 +873,7 @@ struct PlayerView: View {
                     } else {
                         Spacer()
                         Text("Nothing is loaded")
-                            .foregroundStyle(.white.opacity(0.7))
+                            .foregroundStyle(tintedWhite.opacity(0.7))
                         Spacer()
                     }
                 }
@@ -1151,11 +1161,11 @@ struct PlayerView: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(track.displayTitle)
                         .font(.system(size: 19, weight: .bold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(tintedWhite)
                         .lineLimit(1)
                     Text(track.shownArtist)
                         .font(.system(size: 17))
-                        .foregroundStyle(.white.opacity(0.7))
+                        .foregroundStyle(tintedWhite.opacity(0.7))
                         .lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -1274,7 +1284,7 @@ struct PlayerView: View {
     private var grabHandle: some View {
         ZStack {
             Capsule()
-                .fill(Color.white.opacity(0.35))
+                .fill(tintedWhite.opacity(0.35))
                 .frame(width: 54, height: 5)
         }
         .frame(height: 29)
@@ -1637,7 +1647,7 @@ struct PlayerView: View {
                     MarqueeText(
                         text: track.displayTitle,
                         uiFont: titleFont,
-                        color: .white,
+                        color: tintedWhite,
                         height: titleHeight,
                         width: min(titleTextWidth, titleWidth - (player.isLoading ? 34 : 0))
                     )
@@ -1645,7 +1655,7 @@ struct PlayerView: View {
                 }
                 .buttonStyle(.plain)
                 if player.isLoading {
-                    LoadingDotsView()
+                    LoadingDotsView(color: tintedWhite)
                 }
             }
             // Not straight to the artist page: the
@@ -1661,7 +1671,7 @@ struct PlayerView: View {
                 MarqueeText(
                     text: track.shownArtist,
                     uiFont: artistFont,
-                    color: .white.opacity(0.55),
+                    color: tintedWhite.opacity(0.55),
                     height: artistHeight,
                     width: min(artistTextWidth, titleWidth)
                 )
@@ -1715,10 +1725,10 @@ struct PlayerView: View {
 
     private var artworkPlaceholder: some View {
         ZStack {
-            Color.white.opacity(0.12)
+            tintedWhite.opacity(0.12)
             Image(systemName: "music.note")
                 .font(.system(size: 64))
-                .foregroundStyle(.white.opacity(0.5))
+                .foregroundStyle(tintedWhite.opacity(0.5))
         }
     }
 
@@ -1904,6 +1914,7 @@ struct PlayerView: View {
     /// and the lyrics header.
     private func menuCluster(track: Track, inHeader: Bool) -> some View {
         PlayerMenuCluster(
+            tint: tintedWhite,
             track: track,
             isFavorite: library.isFavorite(track),
             isPinned: library.isPinned(track),
@@ -1971,12 +1982,12 @@ struct PlayerView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(message)
                 .font(.footnote)
-                .foregroundStyle(.white)
+                .foregroundStyle(tintedWhite)
             LoginHintView(onDark: true)
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.white.opacity(0.15))
+        .background(tintedWhite.opacity(0.15))
         .clipShape(RoundedRectangle(cornerRadius: 8))
         .padding(.top, 14)
     }
@@ -2005,7 +2016,7 @@ struct PlayerView: View {
 
     private var progressSection: some View {
         ZStack(alignment: .bottom) {
-            ProgressSection(clock: player.clock, duration: player.duration, topPadding: isShortScreenHeight ? 0 : 12) { target in
+            ProgressSection(clock: player.clock, duration: player.duration, tint: tintedWhite, topPadding: isShortScreenHeight ? 0 : 12) { target in
                 player.seek(to: target)
             }
             HStack(spacing: 6) {
@@ -2017,7 +2028,7 @@ struct PlayerView: View {
                     Text("Dolby").font(.system(size: 13.5, weight: .semibold))
                         + Text("\u{2009}Atmos").font(.system(size: 13.5, weight: .medium))
                 }
-                .foregroundStyle(.white.opacity(0.6))
+                .foregroundStyle(tintedWhite.opacity(0.6))
             }
             }
             .offset(y: 1)
@@ -2025,7 +2036,7 @@ struct PlayerView: View {
             if showSingSlider {
                 Text("Sing")
                     .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.65))
+                    .foregroundStyle(tintedWhite.opacity(0.65))
                     .offset(x: isAirPodsOutput && !sing.isEnabled ? 54 : 0, y: 1)
                     .allowsHitTesting(false)
                     .transition(.opacity)
@@ -2045,12 +2056,12 @@ struct PlayerView: View {
             } label: {
                 Image(systemName: "backward.fill")
                     .font(.system(size: 28, weight: .medium))
-                    .foregroundStyle(Color.white)
+                    .foregroundStyle(tintedWhite)
                     .frame(width: 44, height: 44)
                     .contentShape(Circle())
             }
             Spacer()
-            PlayPauseMorphButton(isPlaying: player.isPlaying, color: .white, glyphSize: 52, hitSize: 64) {
+            PlayPauseMorphButton(isPlaying: player.isPlaying, color: tintedWhite, glyphSize: 52, hitSize: 64) {
                 player.togglePlayPause()
             }
             Spacer()
@@ -2059,7 +2070,7 @@ struct PlayerView: View {
             } label: {
                 Image(systemName: "forward.fill")
                     .font(.system(size: 28, weight: .medium))
-                    .foregroundStyle(Color.white)
+                    .foregroundStyle(tintedWhite)
                     .opacity(player.canPlayNext ? 1 : 0.3)
                     .frame(width: 44, height: 44)
                     .contentShape(Circle())
@@ -2077,7 +2088,7 @@ struct PlayerView: View {
         HStack(spacing: 10) {
             Image(systemName: "speaker.fill")
                 .font(.system(size: 13))
-                .foregroundStyle(.white.opacity(0.6))
+                .foregroundStyle(tintedWhite.opacity(0.6))
             // A custom bar (same look as the seek bar) instead
             // of the system volume slider, so it can grow
             // thicker while dragged, like the seek bar. It
@@ -2093,10 +2104,10 @@ struct PlayerView: View {
                 let shownVolume = volumeDragFraction ?? player.outputVolume
                 ZStack(alignment: .leading) {
                     Capsule()
-                        .fill(Color.white.opacity(0.25))
+                        .fill(tintedWhite.opacity(0.25))
                         .frame(height: barHeight)
                     Rectangle()
-                        .fill(Color.white.opacity(0.95))
+                        .fill(tintedWhite.opacity(0.95))
                         // A hair of volume still shows a
                         // full round nub: at a few points
                         // wide the capsule clip ate the
@@ -2172,7 +2183,7 @@ struct PlayerView: View {
             .frame(height: 24)
             Image(systemName: "speaker.wave.3.fill")
                 .font(.system(size: 13))
-                .foregroundStyle(.white.opacity(0.6))
+                .foregroundStyle(tintedWhite.opacity(0.6))
         }
         .padding(.top, isShortScreenHeight ? 18 : 48)
         .padding(.horizontal, 12)
@@ -2307,20 +2318,20 @@ struct PlayerView: View {
             if showSingSlider, let statusText = sing.statusText {
                 Text(statusText)
                     .font(.system(size: 10))
-                    .foregroundStyle(.white.opacity(0.75))
+                    .foregroundStyle(tintedWhite.opacity(0.75))
                     .multilineTextAlignment(.trailing)
                     .frame(width: 130, alignment: .trailing)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 7)
-                    .background(Color.white.opacity(0.35), in: Capsule())
+                    .background(tintedWhite.opacity(0.35), in: Capsule())
                     .transition(.opacity)
             }
             ZStack(alignment: .bottom) {
                 Capsule()
-                    .fill(Color.white.opacity(!showSingSlider && sing.isEnabled ? 0.55 : 0.35))
+                    .fill(tintedWhite.opacity(!showSingSlider && sing.isEnabled ? 0.55 : 0.35))
                 if showSingSlider {
                     Rectangle()
-                        .fill(Color.white.opacity(0.95))
+                        .fill(tintedWhite.opacity(0.95))
                         .frame(height: fillHeight)
                 }
                 // Two-tone icon: white over the capsule,
@@ -2332,7 +2343,7 @@ struct PlayerView: View {
                 // icon's top at about 36%), so it washed
                 // out completely there.
                 ZStack {
-                    singIconImage(color: .white)
+                    singIconImage(color: tintedWhite)
                     if showSingSlider {
                         singIconImage(color: .black.opacity(0.75))
                             .mask(alignment: .bottom) {
@@ -2476,7 +2487,7 @@ struct PlayerView: View {
                         // size.
                         ZStack {
                             Circle()
-                                .fill(Color.white.opacity(0.55))
+                                .fill(tintedWhite.opacity(0.55))
                                 .frame(width: 34, height: 34)
                             Image(systemName: "quote.bubble.fill")
                                 .font(.system(size: 20, weight: .semibold))
@@ -2491,7 +2502,7 @@ struct PlayerView: View {
                                 .font(.system(size: 20, weight: .semibold))
                                 .symbolRenderingMode(.palette)
                                 .foregroundStyle(
-                                    Color.white.opacity(0.55),
+                                    tintedWhite.opacity(0.55),
                                     Color.clear,
                                     Color.clear
                                 )
@@ -2500,7 +2511,7 @@ struct PlayerView: View {
                     } else {
                         Image(systemName: "quote.bubble")
                             .font(.system(size: 20, weight: .semibold))
-                            .foregroundStyle(Color.white.opacity(0.8))
+                            .foregroundStyle(tintedWhite.opacity(0.8))
                     }
                 }
                 .frame(width: 44, height: 44)
@@ -2541,25 +2552,25 @@ struct PlayerView: View {
                     // used until v1.97).
                     Image(systemName: resolvedAirpodsSymbol)
                         .font(.system(size: 24, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.8))
+                        .foregroundStyle(tintedWhite.opacity(0.8))
                         .frame(width: 44, height: 44)
                 } else if outputIsWired {
                     Image(systemName: "headphones")
                         .font(.system(size: 22, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.8))
+                        .foregroundStyle(tintedWhite.opacity(0.8))
                         .frame(width: 44, height: 44)
                 } else if outputIsBluetooth {
                     Image(uiImage: Self.bluetoothSpeakerImage)
                         .renderingMode(.template)
                         .resizable()
                         .scaledToFit()
-                        .foregroundStyle(.white.opacity(0.8))
+                        .foregroundStyle(tintedWhite.opacity(0.8))
                         .frame(width: 26, height: 20)
                         .frame(width: 44, height: 44)
                 } else {
                     Image(systemName: "airplayaudio")
                         .font(.system(size: 20, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.8))
+                        .foregroundStyle(tintedWhite.opacity(0.8))
                         .frame(width: 44, height: 44)
                 }
             }
@@ -2578,7 +2589,7 @@ struct PlayerView: View {
                 if let shownRouteName {
                     Text(shownRouteName)
                         .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.6))
+                        .foregroundStyle(tintedWhite.opacity(0.6))
                         .lineLimit(1)
                         .frame(width: 130)
                         .offset(y: isShortScreenHeight ? 11 : 16)
@@ -2602,7 +2613,7 @@ struct PlayerView: View {
                         // whole 44pt frame.)
                         ZStack {
                             Circle()
-                                .fill(Color.white.opacity(0.5))
+                                .fill(tintedWhite.opacity(0.5))
                                 .frame(width: 34, height: 34)
                             Image(systemName: "list.bullet")
                                 .font(.system(size: 16, weight: .semibold))
@@ -2613,7 +2624,7 @@ struct PlayerView: View {
                     } else {
                         Image(systemName: "list.bullet")
                             .font(.system(size: 20, weight: .semibold))
-                            .foregroundStyle(Color.white.opacity(0.8))
+                            .foregroundStyle(tintedWhite.opacity(0.8))
                     }
                 }
                 .frame(width: 44, height: 44)
@@ -2636,12 +2647,12 @@ struct PlayerView: View {
                             ForEach(playbackModeBadgeSymbols, id: \.self) { symbol in
                                 Image(systemName: symbol)
                                     .font(.system(size: 8.5, weight: .bold))
-                                    .foregroundStyle(Color.white)
+                                    .foregroundStyle(tintedWhite)
                             }
                         }
                         .padding(.horizontal, playbackModeBadgeSymbols.count > 1 ? 4 : 0)
                         .frame(minWidth: 18, minHeight: 18)
-                        .background(Color.white.opacity(0.35), in: Capsule())
+                        .background(tintedWhite.opacity(0.35), in: Capsule())
                         .offset(x: 6, y: -6)
                         .allowsHitTesting(false)
                         .transition(.opacity)
@@ -2700,13 +2711,13 @@ struct PlayerView: View {
                         HStack {
                             Text("履歴")
                                 .font(.system(size: 15, weight: .bold))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(tintedWhite)
                             Spacer()
                             Button("消去") {
                                 library.clearHistory()
                             }
                             .font(.system(size: 14))
-                            .foregroundStyle(.white.opacity(0.85))
+                            .foregroundStyle(tintedWhite.opacity(0.85))
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.top, 6)
@@ -2720,7 +2731,7 @@ struct PlayerView: View {
                         if library.history.isEmpty {
                             Text("履歴はありません")
                                 .font(.system(size: 14))
-                                .foregroundStyle(.white.opacity(0.55))
+                                .foregroundStyle(tintedWhite.opacity(0.55))
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.top, 4)
                         }
@@ -2808,7 +2819,7 @@ struct PlayerView: View {
                             HStack {
                                 Text("再生を続ける")
                                     .font(.system(size: 15, weight: .bold))
-                                    .foregroundStyle(.white)
+                                    .foregroundStyle(tintedWhite)
                                 Spacer()
                                 if player.autoplayEnabled {
                                     Button {
@@ -2816,7 +2827,7 @@ struct PlayerView: View {
                                     } label: {
                                         Image(systemName: "arrow.clockwise")
                                             .font(.system(size: 14, weight: .semibold))
-                                            .foregroundStyle(.white.opacity(0.85))
+                                            .foregroundStyle(tintedWhite.opacity(0.85))
                                     }
                                     .buttonStyle(.plain)
                                 }
@@ -2827,18 +2838,18 @@ struct PlayerView: View {
                                         }
                                     }
                                     .font(.system(size: 14))
-                                    .foregroundStyle(.white.opacity(0.85))
+                                    .foregroundStyle(tintedWhite.opacity(0.85))
                                 }
                             }
                             if player.autoplayEnabled {
                                 Text("同じようなミュージックを AutoPlay 中")
                                     .font(.system(size: 13))
-                                    .foregroundStyle(.white.opacity(0.55))
+                                    .foregroundStyle(tintedWhite.opacity(0.55))
                                     .lineLimit(1)
                             } else if let album = player.currentTrack?.displayAlbum, !album.isEmpty {
                                 Text("再生元: \(album)")
                                     .font(.system(size: 13))
-                                    .foregroundStyle(.white.opacity(0.55))
+                                    .foregroundStyle(tintedWhite.opacity(0.55))
                                     .lineLimit(1)
                             }
                         }
@@ -2849,7 +2860,7 @@ struct PlayerView: View {
                         if upcomingTracks.isEmpty && !player.autoplayEnabled {
                             Text("キューは空です")
                                 .font(.system(size: 14))
-                                .foregroundStyle(.white.opacity(0.55))
+                                .foregroundStyle(tintedWhite.opacity(0.55))
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.top, 4)
                         }
@@ -2892,14 +2903,14 @@ struct PlayerView: View {
                             HStack {
                                 Text("おすすめの曲")
                                     .font(.system(size: 15, weight: .bold))
-                                    .foregroundStyle(.white)
+                                    .foregroundStyle(tintedWhite)
                                 Spacer()
                                 Button {
                                     loadRecommendations(force: true)
                                 } label: {
                                     Image(systemName: "arrow.clockwise")
                                         .font(.system(size: 14, weight: .semibold))
-                                        .foregroundStyle(.white.opacity(0.85))
+                                        .foregroundStyle(tintedWhite.opacity(0.85))
                                 }
                                 .buttonStyle(.plain)
                             }
@@ -2910,10 +2921,10 @@ struct PlayerView: View {
                         if recommendedLoading && recommendedTracks.isEmpty {
                             HStack(spacing: 8) {
                                 ProgressView()
-                                    .tint(.white)
+                                    .tint(tintedWhite)
                                 Text("おすすめを読み込んでいます")
                                     .font(.system(size: 14))
-                                    .foregroundStyle(.white.opacity(0.55))
+                                    .foregroundStyle(tintedWhite.opacity(0.55))
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.top, 4)
@@ -2921,12 +2932,12 @@ struct PlayerView: View {
                             HStack(spacing: 12) {
                                 Text("おすすめを取得できませんでした")
                                     .font(.system(size: 14))
-                                    .foregroundStyle(.white.opacity(0.55))
+                                    .foregroundStyle(tintedWhite.opacity(0.55))
                                 Button("再読み込み") {
                                     loadRecommendations(force: true)
                                 }
                                 .font(.system(size: 14))
-                                .foregroundStyle(.white.opacity(0.85))
+                                .foregroundStyle(tintedWhite.opacity(0.85))
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.top, 4)
@@ -3186,7 +3197,7 @@ struct PlayerView: View {
                             MarqueeText(
                                 text: track.displayTitle,
                                 uiFont: titleFont,
-                                color: .white,
+                                color: tintedWhite,
                                 height: 20,
                                 width: min(titleTextWidth, titleWidth - (player.isLoading ? 34 : 0))
                             )
@@ -3194,14 +3205,14 @@ struct PlayerView: View {
                         }
                         .buttonStyle(.plain)
                         if player.isLoading {
-                            LoadingDotsView()
+                            LoadingDotsView(color: tintedWhite)
                         }
                     }
                     ZStack {
                         MarqueeText(
                             text: track.shownArtist,
                             uiFont: artistFont,
-                            color: .white.opacity(0.55),
+                            color: tintedWhite.opacity(0.55),
                             height: 18,
                             width: min(artistTextWidth, titleWidth)
                         )
@@ -3267,12 +3278,12 @@ struct PlayerView: View {
         let button = Button(action: action) {
             Image(systemName: systemImage)
                 .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(!enabled ? Color.white.opacity(0.35)
-                                 : active ? Color.black : Color.white)
+                .foregroundStyle(!enabled ? tintedWhite.opacity(0.35)
+                                 : active ? Color.black : tintedWhite)
                 .frame(maxWidth: .infinity)
                 .frame(height: 38)
-                .background(Capsule().fill(active && enabled ? Color.white.opacity(0.92)
-                                           : Color.white.opacity(enabled ? 0.16 : 0.08)))
+                .background(Capsule().fill(active && enabled ? tintedWhite.opacity(0.92)
+                                           : tintedWhite.opacity(enabled ? 0.16 : 0.08)))
         }
         .buttonStyle(.plain)
         .disabled(!enabled)
@@ -3292,18 +3303,18 @@ struct PlayerView: View {
         Button(action: action) {
             HStack(spacing: 12) {
                 TrackArtworkImage(track: track) {
-                    Color.white.opacity(0.12)
+                    tintedWhite.opacity(0.12)
                 }
                 .frame(width: 48, height: 48)
                 .clipShape(RoundedRectangle(cornerRadius: 6))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(track.displayTitle)
                         .font(.system(size: 15))
-                        .foregroundStyle(.white.opacity(0.95))
+                        .foregroundStyle(tintedWhite.opacity(0.95))
                         .lineLimit(1)
                     Text(track.shownArtist)
                         .font(.system(size: 13))
-                        .foregroundStyle(.white.opacity(queueStyle ? 0.55 : 0.5))
+                        .foregroundStyle(tintedWhite.opacity(queueStyle ? 0.55 : 0.5))
                         .lineLimit(1)
                 }
                 Spacer(minLength: 0)
@@ -3315,7 +3326,7 @@ struct PlayerView: View {
         if queueStyle {
             Image(systemName: "line.3.horizontal")
                 .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.35))
+                .foregroundStyle(tintedWhite.opacity(0.35))
                 .frame(width: 32, height: 32)
                 .allowsHitTesting(false)
         }
@@ -3323,7 +3334,7 @@ struct PlayerView: View {
             Button(action: trailingAction) {
                 Image(systemName: trailingSymbol)
                     .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.85))
+                    .foregroundStyle(tintedWhite.opacity(0.85))
                     .frame(width: 36, height: 36)
                     .contentShape(Rectangle())
             }
@@ -3608,6 +3619,24 @@ extension UIColor {
         return UIColor(hue: h, saturation: min(s * 1.25, 1.0), brightness: min(b * 1.3, 0.95), alpha: a)
     }
 
+    /// White with a wash of this colour in it, for
+    /// the player's text and glyphs over a
+    /// background generated from the same artwork:
+    /// the background's own vivid form, lightened
+    /// 88% of the way to white, so the result reads
+    /// as white sitting in the background colour
+    /// rather than a flat white pasted over it. A
+    /// near-neutral artwork keeps a plain white.
+    func playerTintedWhite() -> UIColor {
+        var h: CGFloat = 0
+        var s: CGFloat = 0
+        var b: CGFloat = 0
+        var a: CGFloat = 0
+        guard getHue(&h, saturation: &s, brightness: &b, alpha: &a),
+              s > 0.08 else { return .white }
+        return backgroundPoolColor().lightened(by: 0.88)
+    }
+
     // Scale brightness down by amount (0...1).
     func darkened(by amount: CGFloat) -> UIColor {
         var r: CGFloat = 0
@@ -3711,13 +3740,14 @@ struct PlayPauseMorphButton: View {
 /// real player uses next to the title). Fixed size so the title never
 /// shifts when it appears or disappears.
 struct LoadingDotsView: View {
+    var color: Color = .white
     @State private var animating = false
 
     var body: some View {
         HStack(spacing: 4) {
             ForEach(0..<3, id: \.self) { index in
                 Circle()
-                    .fill(Color.white)
+                    .fill(color)
                     .frame(width: 6, height: 6)
                     .scaleEffect(animating ? 1.0 : 0.55)
                     .opacity(animating ? 1.0 : 0.45)
@@ -4835,6 +4865,7 @@ private struct CreditsLyricsView: View {
 }
 
 private struct PlayerMenuCluster: View, Equatable {
+    var tint: Color
     var track: Track
     var isFavorite: Bool
     var isPinned: Bool
@@ -4861,7 +4892,8 @@ private struct PlayerMenuCluster: View, Equatable {
     var onToggleVideo: () -> Void = {}
 
     static func == (lhs: PlayerMenuCluster, rhs: PlayerMenuCluster) -> Bool {
-        lhs.track.videoId == rhs.track.videoId
+        lhs.tint == rhs.tint
+            && lhs.track.videoId == rhs.track.videoId
             && lhs.isFavorite == rhs.isFavorite
             && lhs.isPinned == rhs.isPinned
             && lhs.canShareLyrics == rhs.canShareLyrics
@@ -4882,12 +4914,13 @@ private struct PlayerMenuCluster: View, Equatable {
                 // disc behind either glyph.
                 Image(systemName: isFavorite ? "star.fill" : "star")
                     .font(.system(size: 21, weight: .medium))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(tint)
                     // Apple Music's star glows very slightly;
-                    // a soft white shadow reproduces that
-                    // without a visible halo.
-                    .shadow(color: .white.opacity(0.22), radius: 3)
-                    .shadow(color: .white.opacity(0.12), radius: 6)
+                    // a soft shadow in the glyph's own
+                    // colour reproduces that without a
+                    // visible halo.
+                    .shadow(color: tint.opacity(0.22), radius: 3)
+                    .shadow(color: tint.opacity(0.12), radius: 6)
             }
             // The ellipsis glyph itself is one permanent
             // SwiftUI image, so it travels with the star
@@ -4902,7 +4935,7 @@ private struct PlayerMenuCluster: View, Equatable {
             ZStack {
                 Image(systemName: "ellipsis")
                     .font(.system(size: 18))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(tint)
                     .frame(width: 30, height: 40)
                 if inHeader {
                     DarkPlayerMenuButton(
@@ -5001,6 +5034,7 @@ private struct PlayerMenuCluster: View, Equatable {
 private struct ProgressSection: View {
     @ObservedObject var clock: PlaybackClock
     var duration: Double
+    var tint: Color
     var topPadding: CGFloat = 12
     var onSeek: (Double) -> Void
 
@@ -5025,7 +5059,7 @@ private struct ProgressSection: View {
                 let barHeight: CGFloat = seekBarThick ? 14 : 7
                 ZStack(alignment: .leading) {
                     Capsule()
-                        .fill(Color.white.opacity(0.25))
+                        .fill(tint.opacity(0.25))
                         .frame(height: barHeight)
                     // The fill is a plain rectangle clipped
                     // by the track's capsule shape: the
@@ -5033,7 +5067,7 @@ private struct ProgressSection: View {
                     // touched, the bar grows to twice
                     // its resting thickness.
                     Rectangle()
-                        .fill(Color.white.opacity(0.95))
+                        .fill(tint.opacity(0.95))
                         .frame(width: progressFraction > 0
                                ? max(geo.size.width * progressFraction, barHeight)
                                : 0, height: barHeight)
@@ -5068,7 +5102,7 @@ private struct ProgressSection: View {
                 Text("-" + Track.formatTime(max(duration - displayTime, 0)))
             }
             .font(.caption)
-            .foregroundStyle(.white.opacity(0.55))
+            .foregroundStyle(tint.opacity(0.55))
         }
         .padding(.top, topPadding)
         .padding(.horizontal, 12)
