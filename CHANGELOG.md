@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.119
+
+- 同期歌詞のカスケードで、2行に折り返したハイライト行の直下の行が動き始めるまでの間隔が、画面上の距離に見合うようになった。今まではカスケードの遅れを歌詞の項目数で数えていたため、ハイライト行が2行に折り返していても直下の行は1段下として扱われ、見た目の距離の割に早く動き始めていた。これからは折り返しを含めた実際の行数で数えるので、直下の行は2段下の遅れで動き始める。あわせて、行の拡大・縮小の基準は中心に戻した。ハイライトの大きさや移り方、行間、カスケードの遅れの曲線自体は今までどおり。
+
+- In the synced-lyrics cascade, the line under a highlighted line wrapped over two rows now waits in step with how far down the screen it sits. The cascade delay used to count lyric items, so that line counted as one step down even when the highlighted line took two rows, and it started travelling sooner than its visual distance called for. The delay now counts drawn rows including wraps, so the line below starts with the two-step delay. Each line's growth and shrinkage is also anchored at its centre again. The highlighted size, the highlight transfer, the line spacing, and the delay curve itself are unchanged.
+
 ## v17.33.118
 
 - 同期歌詞で、ハイライト行とその直下の行との間隔が、ほかの行同士の間隔と同じに見えるようになった。今まではハイライト行が中心から拡大していたため、2行に折り返したハイライト行では下端が間隔のほうへ膨らみ、直下の行との間だけ詰まって見えていた。これからは各行が下端を基準に拡大・縮小するので、行同士の間隔の見え方が揃う。ハイライトの大きさ、非アクティブ行の縮み方、移り方やスクロールの動きは今までどおり。

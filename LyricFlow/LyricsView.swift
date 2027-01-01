@@ -3226,18 +3226,41 @@ struct SyncedLyricsScroller: View, Equatable {
         return start
     }
 
-    /// A row's cascade distance from the target:
-    /// an attached background line travels with
+    /// A row's cascade distance from the target,
+    /// measured in drawn rows rather than flow
+    /// items: the stagger follows how far down the
+    /// screen a row sits, so a target line wrapped
+    /// over two rows puts the line under it two
+    /// steps down, not one. Counting items made
+    /// that line start travelling after the
+    /// one-step delay even though it sits a full
+    /// extra row below the lit line's top, so its
+    /// start read as crowding the lit line's.
+    /// An attached background line travels with
     /// its main line, at the main line's distance,
     /// so the pair arrives together with no
     /// stagger between them.
-    private func cascadeDistance(pos: Int, item: FlowItem, context: FlowContext) -> Int {
-        var distance = pos - cascadeTarget
+    private func cascadeDistance(pos: Int, item: FlowItem, flow: [FlowItem], contentWidth: CGFloat, context: FlowContext) -> Int {
+        var effectivePos = pos
         if let lineIndex = item.lineIndex,
            let host = context.attachedHost(at: lineIndex) {
-            distance -= lineIndex - host
+            effectivePos -= lineIndex - host
         }
-        return distance
+        guard effectivePos > cascadeTarget,
+              flow.indices.contains(cascadeTarget),
+              context.slotHeight > 0 else {
+            return effectivePos - cascadeTarget
+        }
+        // The delay curve caps at ten steps, so the
+        // sum only needs to run until it passes ten
+        // slots; rows further down share the cap.
+        var travelled: CGFloat = 0
+        var index = cascadeTarget
+        while index < effectivePos, travelled <= context.slotHeight * 10.5 {
+            travelled += advance(of: flow[index], contentWidth: contentWidth, context: context)
+            index += 1
+        }
+        return max(1, Int((travelled / context.slotHeight).rounded()))
     }
 
     /// The main line a whole background-vocal line
@@ -3688,7 +3711,7 @@ struct SyncedLyricsScroller: View, Equatable {
                         ForEach(flow.indices, id: \.self) { pos in
                             let item = flow[pos]
                             flowRow(item: item, pos: pos, contentWidth: contentWidth, context: context)
-                                .modifier(CascadeTravelEffect(progress: cascadeProgress, delta: cascadeActive ? cascadeDelta : 0, distance: cascadeDistance(pos: pos, item: item, context: context), totalDuration: cascadeDuration))
+                                .modifier(CascadeTravelEffect(progress: cascadeProgress, delta: cascadeActive ? cascadeDelta : 0, distance: cascadeDistance(pos: pos, item: item, flow: flow, contentWidth: contentWidth, context: context), totalDuration: cascadeDuration))
                                 .offset(y: dotsOffset(for: pos))
                                 .offset(y: -introLift)
                         }
@@ -3884,8 +3907,16 @@ struct SyncedLyricsScroller: View, Equatable {
                         cascadeTarget = newValue
                         if cascadeDelta != 0 {
                             cascadeActive = true
-                            let belowCount = max(min(flow.count - 1 - newValue, 10), 0)
-                            cascadeDuration = cascadeTotalDuration(belowCount: belowCount)
+                            // The stagger counts drawn
+                            // rows, so the duration has
+                            // to cover the deepest step
+                            // actually present below,
+                            // not the item count.
+                            let deepestPos = min(flow.count - 1, newValue + 10)
+                            let belowSteps = deepestPos > newValue
+                                ? min(max(cascadeDistance(pos: deepestPos, item: flow[deepestPos], flow: flow, contentWidth: contentWidth, context: context), 0), 10)
+                                : 0
+                            cascadeDuration = cascadeTotalDuration(belowCount: belowSteps)
                             cascadeProgress = 0
                             withAnimation(.linear(duration: cascadeDuration)) {
                                 cascadeProgress = 1
@@ -4553,19 +4584,9 @@ struct SyncedLyricsScroller: View, Equatable {
         // measured from the same numbers.
         let alignment = partAlignment(for: line, sides: context.partSides)
         let frameAlignment: Alignment = alignment == .trailing ? .trailing : .leading
-        // The scale grows from the line's bottom edge,
-        // the edge the inter-line spacing is measured
-        // from. Growing from the centre let a lit
-        // multi-row line swell downward into the gap
-        // below it while the shrunken lines under it
-        // pulled their tops away from theirs, so the
-        // gap under the lit line read shorter than
-        // every gap below. Anchored at the bottom,
-        // each line's foot stays on its layout edge
-        // and the gaps keep one measure.
         let scaleAnchor: UnitPoint = attachedHost != nil
             ? (alignment == .trailing ? .topTrailing : .topLeading)
-            : (alignment == .trailing ? .bottomTrailing : .bottomLeading)
+            : (alignment == .trailing ? .trailing : .leading)
         let baseOpacity: Double = (isCurrent ? 1.0 : max(0.37 - Double(appearanceDistance - 1) * 0.03, 0.2))
             * (attachedHost != nil ? 0.55 : (line.isBackground ? 0.72 : 1.0))
         // The glyphs draw 1pt smaller than the
