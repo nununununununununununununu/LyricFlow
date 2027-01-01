@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.118
+
+- 同期歌詞で、ハイライト行とその直下の行との間隔が、ほかの行同士の間隔と同じに見えるようになった。今まではハイライト行が中心から拡大していたため、2行に折り返したハイライト行では下端が間隔のほうへ膨らみ、直下の行との間だけ詰まって見えていた。これからは各行が下端を基準に拡大・縮小するので、行同士の間隔の見え方が揃う。ハイライトの大きさ、非アクティブ行の縮み方、移り方やスクロールの動きは今までどおり。
+
+- In synced lyrics, the gap between the highlighted line and the line below it now reads the same as every other gap. The highlighted line used to grow from its centre, so a highlighted line wrapped over two rows swelled downward into the gap and that one gap looked pinched. Each line now grows and shrinks from its bottom edge, so the gaps keep one measure. The highlighted size, how inactive lines recede, the highlight transfer, and the scrolling motion are unchanged.
+
 ## v17.33.117
 
 - アルバムページの曲行がミュージックビデオのIDを指している曲でも、アルバム音源で再生される場合が増えた。今までは、MVからアルバム音源への差し替え候補を探す曲検索で、グレーアウトした行が候補から外れていたため、アルバム音源の行がグレーアウトしている曲では差し替え先が見つからず、MVの音源のまま再生されることがあった。これからは差し替え候補の探索に限ってグレーアウトした行も候補に入れ、曲名とアーティストが一致し、アルバム音源と確認できたものだけを採用する。再生できるアルバム音源がある場合はそちらを優先する。検索画面の並び、ライブ・テレビ映像をそのまま再生する形、同期歌詞の動きは今までどおり。

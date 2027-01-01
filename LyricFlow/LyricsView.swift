@@ -4553,9 +4553,19 @@ struct SyncedLyricsScroller: View, Equatable {
         // measured from the same numbers.
         let alignment = partAlignment(for: line, sides: context.partSides)
         let frameAlignment: Alignment = alignment == .trailing ? .trailing : .leading
+        // The scale grows from the line's bottom edge,
+        // the edge the inter-line spacing is measured
+        // from. Growing from the centre let a lit
+        // multi-row line swell downward into the gap
+        // below it while the shrunken lines under it
+        // pulled their tops away from theirs, so the
+        // gap under the lit line read shorter than
+        // every gap below. Anchored at the bottom,
+        // each line's foot stays on its layout edge
+        // and the gaps keep one measure.
         let scaleAnchor: UnitPoint = attachedHost != nil
             ? (alignment == .trailing ? .topTrailing : .topLeading)
-            : (alignment == .trailing ? .trailing : .leading)
+            : (alignment == .trailing ? .bottomTrailing : .bottomLeading)
         let baseOpacity: Double = (isCurrent ? 1.0 : max(0.37 - Double(appearanceDistance - 1) * 0.03, 0.2))
             * (attachedHost != nil ? 0.55 : (line.isBackground ? 0.72 : 1.0))
         // The glyphs draw 1pt smaller than the
