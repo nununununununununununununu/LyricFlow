@@ -1,5 +1,13 @@
 # Changelog
 
+## v17.33.150
+
+- アプリアイコンを新しいデザインにしました。デフォルトは白地に黒の再生マーク、ダーク表示では黒地に白のマークになります。設定のアプリアイコン選択に「クリア」を追加しました（ライトでは明るいグレー、ダークでは濃いグレーのガラス風です）。
+
+### English
+
+- New app icon design. The default is a black play mark on white, switching to a white mark on black in dark appearance. Added a "Clear" choice to the app icon picker in Settings (light grey glass in light appearance, dark grey in dark appearance).
+
 ## v17.33.149
 
 - 検索中は「検索」の見出しを出さず、検索バーが上部に詰まる形にしました。検索バーとLyricFlow／ライブラリのセレクター、フィルター用チップは、後ろの不透明な背景を取り払ってガラスのまま結果リストの上に浮き、リストがその下をスクロールします。
