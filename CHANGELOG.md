@@ -1,5 +1,13 @@
 # Changelog
 
+## v17.33.152
+
+- プレイヤーの音量バーの動きを滑らかにしました。バーを独立した表示部品に切り出してドラッグ中はその行だけを描き直す形にし、システム音量へ送る処理も同じ段階の繰り返しと画面全体の探索を省く形にしました。音量ボタンで変えた時も短く滑らかに追従します。
+
+### English
+
+- Smoothed the player volume bar. The bar is now its own view so dragging redraws only that row, and sending the value to the system volume no longer repeats the same step or searches the whole window each time. Hardware-button changes also glide briefly and smoothly.
+
 ## v17.33.151
 
 - 設定のアプリアイコン選択に、前の赤いアイコンを「クラシック」として残しました。「クリア」の選択肢は出さないようにしました。デフォルトアイコンのダーク用素材を背景透過に、色付き・クリア表示の元になる素材を黒地に明るいマークのグレースケールに作り直し、ホーム画面のクリア表示に反映される形にしました。

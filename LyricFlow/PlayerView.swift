@@ -556,13 +556,10 @@ struct PlayerView: View {
     /// anything shows, so the controls never flash.
     @State private var suppressControlsPokeUntil: Date = .distantPast
     @State private var controlsWokeFromHiddenAt: Date = .distantPast
-    @State private var isVolumeScrubbing: Bool = false
     /// The bars grow to twice their resting thickness
     /// once a touch has been held on them for half a
     /// second; a quick scrub keeps
     /// them thin.
-    @State private var volumeBarThick: Bool = false
-    @State private var volumeDragFraction: Double? = nil
     @State private var outputName: String = "iPhone"
     @AppStorage(AppSettings.airPodsNameKey) private var airPodsCustomName: String = ""
     @AppStorage(AppSettings.routeNameVisibleKey) private var routeNameVisible: Bool = true
@@ -2103,117 +2100,12 @@ struct PlayerView: View {
     // MARK: - Volume
 
     private var volumeRow: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "speaker.fill")
-                .font(.system(size: 13))
-                .foregroundStyle(tintedWhite.opacity(0.6))
-            // A custom bar (same look as the seek bar) instead
-            // of the system volume slider, so it can grow
-            // thicker while dragged, like the seek bar. It
-            // drives the real system volume through the hidden
-            // MPVolumeView below; hardware-button changes flow
-            // back in through the controller's KVO.
-            GeometryReader { geo in
-                let barHeight: CGFloat = volumeBarThick ? 14 : 7
-                // While dragging, the fill follows the finger's
-                // fraction directly: the system volume moves
-                // in 1/16 steps, so filling from outputVolume
-                // alone made the bar jump in steps (the "only the volume bar doesn't move smoothly").
-                let shownVolume = volumeDragFraction ?? player.outputVolume
-                ZStack(alignment: .leading) {
-                    Capsule()
-                        .fill(tintedWhite.opacity(0.25))
-                        .frame(height: barHeight)
-                    Rectangle()
-                        .fill(tintedWhite.opacity(0.95))
-                        // A hair of volume still shows a
-                        // full round nub: at a few points
-                        // wide the capsule clip ate the
-                        // whole fill and the bar looked
-                        // empty. The minimum width
-                        // is fixed at the thick bar's
-                        // height, not the current one:
-                        // tied to barHeight, the nub
-                        // shrank from 14 to 7 points wide
-                        // when the finger lifted and the
-                        // bar thinned, so the white part
-                        // visibly moved.
-                        .frame(width: shownVolume > 0
-                               ? max(geo.size.width * CGFloat(shownVolume), 14)
-                               : 0, height: barHeight)
-                }
-                .frame(height: barHeight)
-                .clipShape(Capsule())
-                .animation(.easeInOut(duration: 0.25), value: volumeBarThick)
-                // Hardware-button volume changes arrive
-                // in 1/16 steps; glide the fill to the
-                // new value instead of snapping to it
-                //. While
-                // dragging, the fill follows the finger
-                // directly with no animation lag. This
-                // also smooths the hand-back to the
-                // stepped system value after a drag.
-                .animation(volumeDragFraction == nil
-                           ? .easeInOut(duration: 0.3) : nil,
-                           value: shownVolume)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
-                .contentShape(Rectangle())
-                .gesture(
-                    DragGesture(minimumDistance: 0)
-                        .onChanged { value in
-                            volumeBarThick = true
-                            isVolumeScrubbing = true
-                            let fraction = min(max(value.location.x / geo.size.width, 0), 1)
-                            // The system volume moves in
-                            // 1/16 steps, so a finger
-                            // position under half a step
-                            // rounded to silence: the
-                            // fill showed while dragging
-                            // and vanished on release,
-                            // looking exactly like zero
-                            // volume. Any position
-                            // off the left edge therefore
-                            // means at least one step,
-                            // and the fill shows that
-                            // effective value, so release
-                            // changes nothing. Only the
-                            // left edge itself is zero.
-                            let effective = fraction > 0
-                                ? max(Double(fraction), 1.0 / 16.0)
-                                : 0
-                            volumeDragFraction = effective
-                            player.setOutputVolume(effective)
-                        }
-                        .onEnded { _ in
-                            pokeControls()
-                            volumeBarThick = false
-                            isVolumeScrubbing = false
-                            // Hand the fill back to the (stepped)
-                            // system value a beat later, once the
-                            // final KVO echo has landed, so the
-                            // bar does not snap at release.
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-                                volumeDragFraction = nil
-                            }
-                        }
-                )
-            }
-            .frame(height: 24)
-            Image(systemName: "speaker.wave.3.fill")
-                .font(.system(size: 13))
-                .foregroundStyle(tintedWhite.opacity(0.6))
-        }
-        .padding(.top, isShortScreenHeight ? 18 : 48)
-        .padding(.horizontal, 12)
-        .background {
-            // Kept in the hierarchy (invisible, untouchable) so
-            // a real MPVolumeView slider exists in the window
-            // for setOutputVolume to drive.
-            VolumeView()
-                .frame(width: 1, height: 1)
-                .opacity(0.01)
-                .allowsHitTesting(false)
-        }
+        VolumeRowView(volume: player.outputVolume,
+                      tint: tintedWhite,
+                      isShortScreen: isShortScreenHeight,
+                      onVolumeChange: { player.setOutputVolume($0) },
+                      onScrubEnd: { pokeControls() })
+            .equatable()
     }
 
     // MARK: - Bottom row (lyrics toggle / output / queue)
@@ -5071,6 +4963,140 @@ private struct PlayerMenuCluster: View, Equatable {
 
 /// The player's seek bar and time labels. It observes
 /// the playback clock directly, so it is the ONLY part
+/// The volume bar lives in its own view so dragging it
+/// only redraws this row: as part of the player body,
+/// every drag event re-evaluated the whole player
+/// (background, lyrics, menus) and the fill moved in
+/// visible steps. Inputs are compared with Equatable
+/// so unrelated player updates skip this row entirely.
+private struct VolumeRowView: View, Equatable {
+    var volume: Double
+    var tint: Color
+    var isShortScreen: Bool
+    var onVolumeChange: (Double) -> Void
+    var onScrubEnd: () -> Void
+
+    @State private var barThick: Bool = false
+    @State private var dragFraction: Double? = nil
+
+    static func == (lhs: VolumeRowView, rhs: VolumeRowView) -> Bool {
+        lhs.volume == rhs.volume
+            && lhs.tint == rhs.tint
+            && lhs.isShortScreen == rhs.isShortScreen
+    }
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "speaker.fill")
+                .font(.system(size: 13))
+                .foregroundStyle(tint.opacity(0.6))
+            // A custom bar (same look as the seek bar) instead
+            // of the system volume slider, so it can grow
+            // thicker while dragged, like the seek bar. It
+            // drives the real system volume through the hidden
+            // MPVolumeView below; hardware-button changes flow
+            // back in through the controller's KVO.
+            GeometryReader { geo in
+                let barHeight: CGFloat = barThick ? 14 : 7
+                // While dragging, the fill follows the finger's
+                // fraction directly: the system volume moves
+                // in 1/16 steps, so filling from the system
+                // value alone made the bar jump in steps.
+                let shownVolume = dragFraction ?? volume
+                ZStack(alignment: .leading) {
+                    Capsule()
+                        .fill(tint.opacity(0.25))
+                        .frame(height: barHeight)
+                    Rectangle()
+                        .fill(tint.opacity(0.95))
+                        // A hair of volume still shows a
+                        // full round nub: at a few points
+                        // wide the capsule clip ate the
+                        // whole fill and the bar looked
+                        // empty. The minimum width
+                        // is fixed at the thick bar's
+                        // height, not the current one:
+                        // tied to barHeight, the nub
+                        // shrank from 14 to 7 points wide
+                        // when the finger lifted and the
+                        // bar thinned, so the white part
+                        // visibly moved.
+                        .frame(width: shownVolume > 0
+                               ? max(geo.size.width * CGFloat(shownVolume), 14)
+                               : 0, height: barHeight)
+                }
+                .frame(height: barHeight)
+                .clipShape(Capsule())
+                .animation(.easeInOut(duration: 0.25), value: barThick)
+                // Hardware-button volume changes arrive
+                // in 1/16 steps; glide the fill to the
+                // new value instead of snapping to it.
+                // While dragging, the fill follows the
+                // finger directly with no animation lag.
+                // This also smooths the hand-back to the
+                // stepped system value after a drag.
+                .animation(dragFraction == nil
+                           ? .easeOut(duration: 0.18) : nil,
+                           value: shownVolume)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+                .contentShape(Rectangle())
+                .gesture(
+                    DragGesture(minimumDistance: 0)
+                        .onChanged { value in
+                            if !barThick { barThick = true }
+                            let fraction = min(max(value.location.x / geo.size.width, 0), 1)
+                            // The system volume moves in
+                            // 1/16 steps, so a finger
+                            // position under half a step
+                            // rounded to silence: the
+                            // fill showed while dragging
+                            // and vanished on release,
+                            // looking exactly like zero
+                            // volume. Any position
+                            // off the left edge therefore
+                            // means at least one step,
+                            // and the fill shows that
+                            // effective value, so release
+                            // changes nothing. Only the
+                            // left edge itself is zero.
+                            let effective = fraction > 0
+                                ? max(Double(fraction), 1.0 / 16.0)
+                                : 0
+                            dragFraction = effective
+                            onVolumeChange(effective)
+                        }
+                        .onEnded { _ in
+                            onScrubEnd()
+                            barThick = false
+                            // Hand the fill back to the (stepped)
+                            // system value a beat later, once the
+                            // final KVO echo has landed, so the
+                            // bar does not snap at release.
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                                dragFraction = nil
+                            }
+                        }
+                )
+            }
+            .frame(height: 24)
+            Image(systemName: "speaker.wave.3.fill")
+                .font(.system(size: 13))
+                .foregroundStyle(tint.opacity(0.6))
+        }
+        .padding(.top, isShortScreen ? 18 : 48)
+        .padding(.horizontal, 12)
+        .background {
+            // Kept in the hierarchy (invisible, untouchable) so
+            // a real MPVolumeView slider exists in the window
+            // for setOutputVolume to drive.
+            VolumeView()
+                .frame(width: 1, height: 1)
+                .opacity(0.01)
+                .allowsHitTesting(false)
+        }
+    }
+}
+
 /// of the player that re-renders with the time ticks;
 /// everything around it (menus included) stays calm
 /// during playback.

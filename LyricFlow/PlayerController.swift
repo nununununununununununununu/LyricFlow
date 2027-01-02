@@ -736,14 +736,38 @@ final class PlayerController: ObservableObject {
     /// API; the route every player app uses is the slider
     /// inside an MPVolumeView in the window — the player
     /// keeps a hidden one in its hierarchy for this.
+    /// The hidden MPVolumeView's slider, found once and
+    /// kept weakly. Searching the whole window hierarchy
+    /// on every drag event of the volume bar made the
+    /// bar move in visible steps.
+    private weak var cachedVolumeSlider: UISlider?
+    /// The last 1/16 step sent to the system. The system
+    /// volume only moves in those steps, so sending the
+    /// same step again only churns KVO and redraws.
+    private var lastSentVolumeStep: Int? = nil
+
     func setOutputVolume(_ value: Double) {
         let clamped = Float(min(max(value, 0), 1))
-        DispatchQueue.main.async {
-            guard let window = UIApplication.shared.connectedScenes
-                .compactMap({ $0 as? UIWindowScene })
-                .flatMap({ $0.windows })
-                .first(where: { $0.isKeyWindow }),
-                  let slider = Self.findVolumeSlider(in: window) else { return }
+        let step = Int((clamped * 16).rounded())
+        guard step != lastSentVolumeStep else { return }
+        lastSentVolumeStep = step
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            let slider: UISlider?
+            if let cached = self.cachedVolumeSlider, cached.window != nil {
+                slider = cached
+            } else {
+                let window = UIApplication.shared.connectedScenes
+                    .compactMap({ $0 as? UIWindowScene })
+                    .flatMap({ $0.windows })
+                    .first(where: { $0.isKeyWindow })
+                slider = window.flatMap { Self.findVolumeSlider(in: $0) }
+                self.cachedVolumeSlider = slider
+            }
+            guard let slider else {
+                self.lastSentVolumeStep = nil
+                return
+            }
             slider.value = clamped
             slider.sendActions(for: .valueChanged)
         }
@@ -1010,7 +1034,15 @@ final class PlayerController: ObservableObject {
             Task { @MainActor in self?.syncPlayingState() }
         }
         volumeObservation = AVAudioSession.sharedInstance().observe(\.outputVolume, options: [.new]) { [weak self] session, _ in
-            Task { @MainActor in self?.outputVolume = Double(session.outputVolume) }
+            Task { @MainActor in
+                guard let self else { return }
+                self.outputVolume = Double(session.outputVolume)
+                // Keep the sent-step record in step with
+                // changes from elsewhere (hardware buttons),
+                // so a later drag to that step is not
+                // mistaken for a repeat and skipped.
+                self.lastSentVolumeStep = Int((session.outputVolume * 16).rounded())
+            }
         }
         setupRemoteCommands()
         timeObserver = player.addPeriodicTimeObserver(
