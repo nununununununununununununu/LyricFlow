@@ -1,5 +1,13 @@
 # Changelog
 
+## v17.33.156
+
+- クレジットの歌詞シートで、上の閉じる・コピー・共有の3つのボタンをLiquid Glassにしました。形・大きさ・配置とアイコンの濃さは今までどおりです。
+
+### English
+
+- In the credits lyrics sheet, the close, copy, and share buttons at the top are now Liquid Glass. Their shape, size, placement, and icon darkness are unchanged.
+
 ## v17.33.155
 
 - クレジットの歌詞シートで、コピーボタンと共有ボタンのアイコンを閉じるボタンと同じ濃さにしました。歌詞が読み込めていない間は、コピーボタンだけ薄く表示されます。

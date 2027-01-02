@@ -4584,6 +4584,20 @@ private struct SelectableLyricsTextView: UIViewRepresentable {
     }
 }
 
+private struct CreditsTopBarButtonGlass: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content.glassEffect(.regular.interactive(), in: Circle())
+        } else {
+            content
+                .background(Circle().fill(
+                    Color(uiColor: .secondarySystemBackground)))
+                .overlay(Circle().stroke(
+                    Color(uiColor: .separator), lineWidth: 1))
+        }
+    }
+}
+
 private struct CreditsLyricsView: View {
     var track: Track
     @Environment(\.dismiss) private var dismiss
@@ -4623,10 +4637,8 @@ private struct CreditsLyricsView: View {
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(.primary)
                     .frame(width: 44, height: 44)
-                    .background(Circle().fill(
-                        Color(uiColor: .secondarySystemBackground)))
-                    .overlay(Circle().stroke(
-                        Color(uiColor: .separator), lineWidth: 1))
+                    .contentShape(Circle())
+                    .modifier(CreditsTopBarButtonGlass())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("閉じる")
@@ -4646,10 +4658,8 @@ private struct CreditsLyricsView: View {
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(.primary)
                     .frame(width: 44, height: 44)
-                    .background(Circle().fill(
-                        Color(uiColor: .secondarySystemBackground)))
-                    .overlay(Circle().stroke(
-                        Color(uiColor: .separator), lineWidth: 1))
+                    .contentShape(Circle())
+                    .modifier(CreditsTopBarButtonGlass())
             }
             .buttonStyle(.plain)
             .disabled(paragraphs.isEmpty)
@@ -4660,10 +4670,8 @@ private struct CreditsLyricsView: View {
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(.primary)
                     .frame(width: 44, height: 44)
-                    .background(Circle().fill(
-                        Color(uiColor: .secondarySystemBackground)))
-                    .overlay(Circle().stroke(
-                        Color(uiColor: .separator), lineWidth: 1))
+                    .contentShape(Circle())
+                    .modifier(CreditsTopBarButtonGlass())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("共有")
