@@ -1,5 +1,13 @@
 # Changelog
 
+## v17.33.153
+
+- 検索中の画面で曲を選んで再生しても、ジャンルカードの画面に戻らず、最近検索された項目や検索結果が残る形にしました。ジャンルカードに戻るのはバツボタンで閉じた時だけです。検索バーとLyricFlow／ライブラリのセレクターを少し太くしました。
+
+### English
+
+- Playing a song from the search screen no longer returns to the genre cards; recent items and search results stay in place. Only the close button returns to the categories. Made the search bar and the LyricFlow / Library selector a little thicker.
+
 ## v17.33.152
 
 - プレイヤーの音量バーの動きを滑らかにしました。バーを独立した表示部品に切り出してドラッグ中はその行だけを描き直す形にし、システム音量へ送る処理も同じ段階の繰り返しと画面全体の探索を省く形にしました。音量ボタンで変えた時も短く滑らかに追従します。

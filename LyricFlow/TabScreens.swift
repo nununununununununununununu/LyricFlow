@@ -6431,6 +6431,12 @@ struct SearchView: View {
     @State private var segment: Int = 0
     @State private var searchTask: Task<Void, Never>?
     @State private var fieldFocused: Bool = false
+    /// Latched once the search field is focused, so
+    /// the search screen stays in its active state
+    /// after focus drops (for example when a song
+    /// starts playing and the keyboard closes).
+    /// Only the close button clears it.
+    @State private var searchActive: Bool = false
 
     private let categories: [SearchCategory] = [
         SearchCategory(label: "J-Pop", color: Color(red: 0.20, green: 0.48, blue: 0.83), query: "J-Pop", tokens: ["J-Pop"]),
@@ -6462,7 +6468,7 @@ struct SearchView: View {
 
     /// The search UI is in its active state while the
     /// search field is focused or a query is present.
-    private var searching: Bool { fieldFocused || !query.isEmpty }
+    private var searching: Bool { searchActive || fieldFocused || !query.isEmpty }
 
     /// The search tab's account icon in a Liquid
     /// Glass circle 2pt wider than the icon
@@ -6519,7 +6525,7 @@ struct SearchView: View {
             runSearchNow()
         }
         .padding(.horizontal, 8)
-        .frame(height: 38)
+        .frame(height: 42)
         .frame(maxWidth: .infinity)
         if #available(iOS 26.0, *) {
             field.glassEffect(.regular, in: Capsule())
@@ -6542,7 +6548,7 @@ struct SearchView: View {
             Image(systemName: "xmark")
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(.primary)
-                .frame(width: 36, height: 36)
+                .frame(width: 40, height: 40)
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
@@ -6558,6 +6564,7 @@ struct SearchView: View {
     private func closeSearch() {
         query = ""
         fieldFocused = false
+        searchActive = false
     }
 
     /// The LyricFlow / library selector as a
@@ -6572,7 +6579,7 @@ struct SearchView: View {
             searchSegmentButton(title: "ライブラリ", tag: 1)
         }
         .padding(2)
-        .frame(height: 34)
+        .frame(height: 38)
         if #available(iOS 26.0, *) {
             segmentRow.glassEffect(.regular, in: Capsule())
         } else {
@@ -6651,7 +6658,7 @@ struct SearchView: View {
                         filterChips
                     }
                 }
-                .frame(height: 34)
+                .frame(height: 38)
                 .padding(.horizontal, 16)
                 .padding(.bottom, 12)
                 .frame(maxWidth: .infinity)
@@ -6726,6 +6733,9 @@ struct SearchView: View {
         .floatingChromeInset(player: player)
         .task { await loadCategoryArtwork() }
         .task { seasonalPlaylists = await SeasonalPlaylists.fetch() }
+        .onChange(of: fieldFocused) { _, focused in
+            if focused { searchActive = true }
+        }
         .onChange(of: query) { _, _ in scheduleSearch() }
         .onChange(of: segment) { _, _ in scheduleSearch() }
     }
@@ -6879,7 +6889,7 @@ struct SearchView: View {
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(resultFilter == index ? Color.white : Color.primary)
             .padding(.horizontal, 14)
-            .padding(.vertical, 7)
+            .padding(.vertical, 9)
         if resultFilter == index {
             chipText.background(Capsule().fill(Color.accentColor))
         } else if #available(iOS 26.0, *) {
