@@ -4656,6 +4656,7 @@ private struct CreditsLyricsView: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var customLyrics = CustomLyricsStore.shared
     @State private var state: LyricsLoadState = .loading
+    @State private var copied = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -4697,6 +4698,30 @@ private struct CreditsLyricsView: View {
             .buttonStyle(.plain)
             .accessibilityLabel("閉じる")
             Spacer()
+            Button {
+                UIPasteboard.general.string =
+                    paragraphs.joined(separator: "\n\n")
+                copied = true
+                Task {
+                    try? await Task.sleep(
+                        nanoseconds: 1_500_000_000)
+                    copied = false
+                }
+            } label: {
+                Image(systemName: copied
+                      ? "checkmark" : "doc.on.doc")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 44, height: 44)
+                    .background(Circle().fill(
+                        Color(uiColor: .secondarySystemBackground)))
+                    .overlay(Circle().stroke(
+                        Color(uiColor: .separator), lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            .disabled(paragraphs.isEmpty)
+            .opacity(paragraphs.isEmpty ? 0.4 : 1)
+            .accessibilityLabel("歌詞をコピー")
             ShareLink(item: shareText) {
                 Image(systemName: "square.and.arrow.up")
                     .font(.system(size: 17, weight: .semibold))
@@ -4772,13 +4797,13 @@ private struct CreditsLyricsView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 28) {
+                    VStack(alignment: .leading, spacing: 22) {
                         ForEach(Array(paragraphs.enumerated()),
                                 id: \.offset) { _, paragraph in
                             Text(paragraph)
-                                .font(.system(size: 22, weight: .bold))
+                                .font(.system(size: 18, weight: .bold))
                                 .foregroundStyle(.primary)
-                                .lineSpacing(8)
+                                .lineSpacing(6)
                                 .frame(maxWidth: .infinity,
                                        alignment: .leading)
                         }

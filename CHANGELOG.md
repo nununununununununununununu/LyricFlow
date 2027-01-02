@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.130
+
+- クレジット画面の「歌詞を表示」シートで、歌詞の文字を小さくした。行間と段落の間隔も合わせて詰めてある。あわせて、シート上部にコピーボタンを追加し、歌詞全文をクリップボードにコピーできるようにした。共有は今までどおり曲名とアーティスト名付きで送れる。
+
+- The lyrics in the credits screen's lyrics sheet are now smaller, with line and paragraph spacing tightened to match. A copy button at the top of the sheet copies the full lyrics to the clipboard; sharing still sends the title and artist along with the lyrics.
+
 ## v17.33.129
 
 - 360°サラウンドや360°パノラマを有効にしたときにアプリが落ちる問題を直した。頭の向きの取得に必要な使用目的の記載がアプリ側に無く、対応ヘッドホン接続時にモーションの取得を始めた時点でシステムに終了させられていた。記載を追加したので、初回はモーションとフィットネスの許可ダイアログが表示される。許可しなくてもサラウンド自体は使え、頭の向きへの追従だけが行われない。
