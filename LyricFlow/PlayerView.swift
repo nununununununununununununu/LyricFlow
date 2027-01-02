@@ -568,6 +568,8 @@ struct PlayerView: View {
     @AppStorage(AppSettings.routeNameVisibleKey) private var routeNameVisible: Bool = true
     @AppStorage(AppSettings.airpodsIconKey) private var airpodsIconChoice: String = "pro1"
     @AppStorage(AppSettings.soundCheckKey) private var soundCheckEnabled: Bool = true
+    @AppStorage(AppSettings.surround360Key) private var surround360Enabled: Bool = false
+    @AppStorage(AppSettings.panorama360Key) private var panorama360Enabled: Bool = false
     @State private var outputIsBluetooth: Bool = false
     @State private var outputIsExternal = false
     @State private var outputIsWired = false
@@ -2019,7 +2021,7 @@ struct PlayerView: View {
             ProgressSection(clock: player.clock, duration: player.duration, tint: tintedWhite, topPadding: isShortScreenHeight ? 0 : 12) { target in
                 player.seek(to: target)
             }
-            HStack(spacing: 6) {
+            HStack(spacing: 10) {
             if isAirPodsOutput && !sing.isEnabled {
                 HStack(alignment: .center, spacing: 3) {
                     DolbyMark()
@@ -2030,6 +2032,17 @@ struct PlayerView: View {
                 }
                 .foregroundStyle(tintedWhite.opacity(0.6))
             }
+            if surround360Enabled || panorama360Enabled {
+                HStack(alignment: .center, spacing: 3) {
+                    Image(systemName: "dot.radiowaves.left.and.right")
+                        .font(.system(size: 12, weight: .semibold))
+                    Text("360°").font(.system(size: 13.5, weight: .semibold))
+                }
+                .foregroundStyle(tintedWhite.opacity(0.6))
+                .accessibilityLabel(panorama360Enabled
+                                    ? "360°パノラマ" : "360°サラウンド")
+                .transition(.opacity)
+            }
             }
             .offset(y: 1)
             .allowsHitTesting(false)
@@ -2037,13 +2050,18 @@ struct PlayerView: View {
                 Text("Sing")
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(tintedWhite.opacity(0.65))
-                    .offset(x: isAirPodsOutput && !sing.isEnabled ? 54 : 0, y: 1)
+                    .offset(x: (isAirPodsOutput && !sing.isEnabled ? 54 : 0)
+                            + (surround360Enabled || panorama360Enabled
+                               ? (isAirPodsOutput && !sing.isEnabled ? 44 : 42)
+                               : 0), y: 1)
                     .allowsHitTesting(false)
                     .transition(.opacity)
             }
         }
         .animation(.easeInOut(duration: 0.25), value: showSingSlider)
         .animation(.easeInOut(duration: 0.25), value: sing.isEnabled)
+        .animation(.easeInOut(duration: 0.25),
+                   value: surround360Enabled || panorama360Enabled)
     }
 
     // MARK: - Transport

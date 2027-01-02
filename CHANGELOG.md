@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.128
+
+- 360°サラウンドまたは360°パノラマが有効な間、プレイヤーのシークバー中央に「360°」のバッジが表示されるようになった。Dolby Atmos表示と同じ場所・同じ濃さで、両方出るときは横に並ぶ。設定を切り替えると再生中でもその場で表示が変わる。
+
+- While 360 surround or 360 panorama is on, a "360°" badge now shows at the centre of the player's seek bar, in the same place and tone as the Dolby Atmos mark; when both apply they sit side by side. Toggling the setting updates the badge during playback.
+
 ## v17.33.127
 
 - v17.33.123から入っていたビルドエラーを直した。SpatialMixerの入力バス数の設定に存在しないプロパティ名を使っていたことと、レンダーコールバックの引数の扱いが原因で、公開ビルドが通らなかった。
