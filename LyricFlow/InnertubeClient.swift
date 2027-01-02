@@ -3387,7 +3387,7 @@ final class InnertubeClient {
             matches.append((candidate, index))
         }
         func rank(_ entry: (candidate: Track, order: Int))
-            -> (Int, Int, Int, Int, Int, Int, Int) {
+            -> [Int] {
             let candidate = entry.candidate
             let candidateAlbum = LyricsClient.normalizedForMatch(
                 Self.releaseBaseTitle(candidate.displayAlbum))
