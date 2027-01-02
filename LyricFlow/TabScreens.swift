@@ -6560,6 +6560,47 @@ struct SearchView: View {
         fieldFocused = false
     }
 
+    /// The LyricFlow / library selector as a
+    /// glass capsule with a tinted pill behind
+    /// the selected side, so it floats over the
+    /// results like the search capsule instead
+    /// of sitting on an opaque track.
+    @ViewBuilder
+    private var searchSegment: some View {
+        let segmentRow = HStack(spacing: 0) {
+            searchSegmentButton(title: "LyricFlow", tag: 0)
+            searchSegmentButton(title: "ライブラリ", tag: 1)
+        }
+        .padding(2)
+        .frame(height: 34)
+        if #available(iOS 26.0, *) {
+            segmentRow.glassEffect(.regular, in: Capsule())
+        } else {
+            segmentRow
+                .background(Color(.secondarySystemBackground), in: Capsule())
+                .overlay(Capsule().stroke(Color.primary.opacity(0.08), lineWidth: 1))
+        }
+    }
+
+    private func searchSegmentButton(title: String, tag: Int) -> some View {
+        Button {
+            withAnimation(.easeInOut(duration: 0.2)) { segment = tag }
+        } label: {
+            Text(title)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(.primary)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(
+                    Capsule().fill(segment == tag
+                                   ? Color.primary.opacity(0.12)
+                                   : Color.clear)
+                )
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(segment == tag ? .isSelected : [])
+    }
+
     /// The search row and, under it, the segment
     /// or the filter chips, pinned at the top so
     /// they stay put while the results scroll
@@ -6579,18 +6620,18 @@ struct SearchView: View {
             // top safe-area inset left the title
             // undrawn with only its reserved space
             // showing as a blank band.
-            HStack(alignment: .center) {
-                Text("検索")
-                    .font(.largeTitle.weight(.bold))
-                    .foregroundStyle(.primary)
-                Spacer()
-                if !searching {
+            if !searching {
+                HStack(alignment: .center) {
+                    Text("検索")
+                        .font(.largeTitle.weight(.bold))
+                        .foregroundStyle(.primary)
+                    Spacer()
                     accountButton
                 }
+                .frame(height: 44)
+                .padding(.horizontal, 16)
+                .padding(.top, 2)
             }
-            .frame(height: 44)
-            .padding(.horizontal, 16)
-            .padding(.top, 2)
             HStack(spacing: 10) {
                 searchCapsule
                 if searching {
@@ -6605,12 +6646,7 @@ struct SearchView: View {
             if showsSegment || showsFilterChips {
                 Group {
                     if showsSegment {
-                        Picker("", selection: $segment) {
-                            Text("LyricFlow").tag(0)
-                            Text("ライブラリ").tag(1)
-                        }
-                        .pickerStyle(.segmented)
-                        .labelsHidden()
+                        searchSegment
                     } else {
                         filterChips
                     }
@@ -6621,13 +6657,18 @@ struct SearchView: View {
                 .frame(maxWidth: .infinity)
             }
         }
-        // The header background matches the
-        // screen background exactly, so no
-        // material band shows behind the
-        // capsule or along the header's
-        // bottom edge, while staying opaque
-        // over the scrolling content.
-        .background(Color(.systemBackground))
+        // While searching the header has no
+        // background of its own: the glass
+        // capsule, close button, segment and
+        // chips float over the results, which
+        // scroll beneath them. Before searching
+        // the background matches the screen
+        // background exactly, so no material
+        // band shows behind the capsule or
+        // along the header's bottom edge.
+        .background(searching ? Color.clear
+                              : Color(.systemBackground))
+        .animation(.easeInOut(duration: 0.25), value: searching)
     }
 
     private var searchBottomContentMargin: CGFloat {
@@ -6820,20 +6861,31 @@ struct SearchView: View {
                     Button {
                         withAnimation(.easeInOut(duration: 0.2)) { resultFilter = index }
                     } label: {
-                        Text(label)
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(resultFilter == index ? Color.white : Color.primary)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 7)
-                            .background(
-                                Capsule().fill(resultFilter == index
-                                               ? Color.accentColor
-                                               : Color(.secondarySystemBackground))
-                            )
+                        filterChipLabel(index: index, label: label)
                     }
                     .buttonStyle(.plain)
                 }
             }
+        }
+    }
+
+    /// A filter chip: the selected one keeps
+    /// its accent fill, the rest are glass
+    /// capsules floating over the results
+    /// (the flat fill on older systems).
+    @ViewBuilder
+    private func filterChipLabel(index: Int, label: String) -> some View {
+        let chipText = Text(label)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(resultFilter == index ? Color.white : Color.primary)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 7)
+        if resultFilter == index {
+            chipText.background(Capsule().fill(Color.accentColor))
+        } else if #available(iOS 26.0, *) {
+            chipText.glassEffect(.regular, in: Capsule())
+        } else {
+            chipText.background(Capsule().fill(Color(.secondarySystemBackground)))
         }
     }
 

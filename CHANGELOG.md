@@ -1,5 +1,13 @@
 # Changelog
 
+## v17.33.149
+
+- 検索中は「検索」の見出しを出さず、検索バーが上部に詰まる形にしました。検索バーとLyricFlow／ライブラリのセレクター、フィルター用チップは、後ろの不透明な背景を取り払ってガラスのまま結果リストの上に浮き、リストがその下をスクロールします。
+
+### English
+
+- While searching, the "Search" heading no longer shows and the search bar sits at the top. The search bar, the LyricFlow / Library selector and the filter chips now float as glass over the results with no opaque background behind them, and the list scrolls beneath them.
+
 ## v17.33.148
 
 - 検索画面の固定ヘッダーの背景を画面背景と同色にし、検索バーの裏とヘッダーの下端に灰色の帯が見えていたのを消しました。
