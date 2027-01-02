@@ -3094,7 +3094,7 @@ private enum AppleMusicLyrics {
                         URLQueryItem(name: "limit", value: "25"),
                     ]
                     guard let url = components?.url,
-                          let json = await getJSON(url, timeout: 5),
+                          let json = await getJSON(url, timeout: 3),
                           let results = json["results"]
                             as? [[String: Any]]
                     else { return [] }
@@ -3192,7 +3192,7 @@ private enum AppleMusicLyrics {
             URLQueryItem(name: "id", value: String(appleId)),
         ]
         guard let url = components?.url,
-              let json = await getJSON(url, timeout: 6)
+              let json = await getJSON(url, timeout: 4)
         else { return nil }
         // The answer carries the catalogue
         // recording's length; when it disagrees

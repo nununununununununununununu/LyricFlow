@@ -895,7 +895,12 @@ final class InnertubeClient {
         // to pass silently; a video-still thumbnail
         // (ytimg) is the tell then, since album audio
         // carries album art.
-        let type = await musicVideoType(videoId: track.videoId)
+        let type: String?
+        if let known = track.musicVideoType {
+            type = known
+        } else {
+            type = await musicVideoType(videoId: track.videoId)
+        }
         let looksLikeVideo = track.thumbnailURLString.contains("ytimg.com")
         if type == "MUSIC_VIDEO_TYPE_ATV", excludedId == nil {
             if track.unavailable,
@@ -1378,7 +1383,13 @@ final class InnertubeClient {
                 checked += 1
                 if checked > 80 { break }
                 order += 1
-                let type = await musicVideoType(videoId: candidate.videoId)
+                let type: String?
+                if let known = candidate.musicVideoType {
+                    type = known
+                } else {
+                    type = await musicVideoType(
+                        videoId: candidate.videoId)
+                }
                 if type == "MUSIC_VIDEO_TYPE_ATV" {
                     confirmed.append((candidate, order))
                 }
@@ -1390,6 +1401,26 @@ final class InnertubeClient {
                 // substitution, so the MV kept playing.
             }
             if checked > 80 { break }
+            // A confirmed album version on the
+            // track's own album (or, with no album
+            // named, a playable exact-title one)
+            // is what the remaining queries would
+            // only re-find: stop instead of
+            // spending several more searches and
+            // type checks before playback starts.
+            let settled = confirmed.contains { entry in
+                let candidate = entry.candidate
+                if !album.isEmpty {
+                    return LyricsClient.normalizedForMatch(
+                        Self.releaseBaseTitle(candidate.displayAlbum))
+                        == album
+                }
+                return !candidate.unavailable
+                    && LyricsClient.normalizedForMatch(
+                        Self.titleWithoutVideoSuffix(candidate.title))
+                        == LyricsClient.normalizedForMatch(cleanTitle)
+            }
+            if settled { break }
         }
         // Rank the confirmed candidates: the track's
         // own album first, then a title that matches
@@ -1455,8 +1486,14 @@ final class InnertubeClient {
         for entry in localized.sorted(by: {
             ($0.strength, $0.order) < ($1.strength, $1.order)
         }) {
-            if await musicVideoType(videoId: entry.candidate.videoId)
-                == "MUSIC_VIDEO_TYPE_ATV" {
+            let entryType: String?
+            if let known = entry.candidate.musicVideoType {
+                entryType = known
+            } else {
+                entryType = await musicVideoType(
+                    videoId: entry.candidate.videoId)
+            }
+            if entryType == "MUSIC_VIDEO_TYPE_ATV" {
                 return entry.candidate.videoId
             }
         }
@@ -2545,6 +2582,34 @@ final class InnertubeClient {
         return parts
     }
 
+    /// The video type a renderer announces for
+    /// its own watch endpoint, when it carries
+    /// one: album audio and the official music
+    /// video are told apart here, in the feed,
+    /// without a player metadata round trip.
+    private func rendererMusicVideoType(
+        _ renderer: [String: Any]) -> String? {
+        func walk(_ value: Any) -> String? {
+            if let dict = value as? [String: Any] {
+                if let config = dict["watchEndpointMusicConfig"]
+                    as? [String: Any],
+                   let type = config["musicVideoType"] as? String,
+                   !type.isEmpty {
+                    return type
+                }
+                for child in dict.values {
+                    if let found = walk(child) { return found }
+                }
+            } else if let array = value as? [Any] {
+                for child in array {
+                    if let found = walk(child) { return found }
+                }
+            }
+            return nil
+        }
+        return walk(renderer)
+    }
+
     func parseSongRenderer(_ renderer: [String: Any],
                            includeUnavailable: Bool = false) -> Track? {
         // Greyed-out tracks (Premium-only and the like)
@@ -2588,6 +2653,16 @@ final class InnertubeClient {
             if parts.count >= 1 { artist = parts[0] }
             if parts.count >= 2 { album = parts[1] }
         }
+        let videoType = rendererMusicVideoType(renderer)
+        if let videoType {
+            // Seed the type cache from the feed:
+            // the player metadata lookup this
+            // replaces could fail on its own and
+            // leave an MV playing as if it were
+            // the album audio.
+            UserDefaults.standard.set(
+                videoType, forKey: "mvType:" + videoId)
+        }
         return Track(
             videoId: videoId,
             title: title,
@@ -2597,7 +2672,8 @@ final class InnertubeClient {
             durationSeconds: Track.parseDuration(durationText),
             thumbnailURLString: thumbnailString(from: renderer),
             isUnavailable: greyed ? true : nil,
-            viewCount: Self.parseViewCount(second)
+            viewCount: Self.parseViewCount(second),
+            musicVideoType: videoType
         )
     }
 
@@ -3232,7 +3308,14 @@ final class InnertubeClient {
                 _ = await refreshVisitorData()
                 try? await Task.sleep(nanoseconds: 600_000_000)
             }
-            guard let candidates = try? await searchSongs(query: query),
+            // Greyed-out rows stay in: the album
+            // track can be Premium-only on this
+            // account while still being the same
+            // recording, and dropping it left
+            // nothing to match. Playable rows
+            // rank first in catalogMatch.
+            guard let candidates = try? await searchSongs(
+                    query: query, includeUnavailable: true),
                   !candidates.isEmpty
             else { continue }
             if let match = catalogMatch(
@@ -3279,7 +3362,7 @@ final class InnertubeClient {
             matches.append((candidate, index))
         }
         func rank(_ entry: (candidate: Track, order: Int))
-            -> (Int, Int, Int, Int, Int) {
+            -> (Int, Int, Int, Int, Int, Int) {
             let candidate = entry.candidate
             let candidateAlbum = LyricsClient.normalizedForMatch(
                 Self.releaseBaseTitle(candidate.displayAlbum))
@@ -3294,7 +3377,9 @@ final class InnertubeClient {
                 && candidate.durationSeconds > 0
                 ? abs(candidate.durationSeconds - song.durationSeconds)
                 : Int.max
-            return (albumRank, titleRank, artRank, lengthRank, entry.order)
+            let playableRank = candidate.unavailable ? 1 : 0
+            return (playableRank, albumRank, titleRank,
+                    artRank, lengthRank, entry.order)
         }
         return matches.min { rank($0) < rank($1) }?.candidate
     }
@@ -4246,6 +4331,38 @@ final class InnertubeClient {
                 return page.thumbnailURLString
             }
         }
+        // Some singles have no album page under
+        // their own title (the album search finds
+        // only a sped-up or karaoke namesake), so
+        // the album route above gives up while
+        // the song search carries the album
+        // track itself, jacket and all. Take
+        // that jacket when the title and artist
+        // agree exactly and no variant wording
+        // rides along.
+        if !artist.isEmpty,
+           let candidates = try? await searchSongs(
+               query: "\(track.title) \(artist)",
+               includeUnavailable: true) {
+            let wantedTitle = Self.baseTitleForMatch(
+                Self.titleWithoutVideoSuffix(track.title),
+                artistName: artist)
+            for candidate in candidates {
+                let candidateName = candidate.displayArtist.isEmpty
+                    ? candidate.artist : candidate.displayArtist
+                guard Self.artistAgrees(candidateName, artist),
+                      Self.baseTitleForMatch(
+                        Self.titleWithoutVideoSuffix(candidate.title),
+                        artistName: candidateName) == wantedTitle,
+                      !Self.carriesVariant(
+                        candidate.title + " " + candidate.displayAlbum,
+                        original: track.title + " " + track.displayAlbum),
+                      !candidate.thumbnailURLString.isEmpty,
+                      !candidate.thumbnailURLString.contains("ytimg.com")
+                else { continue }
+                return candidate.thumbnailURLString
+            }
+        }
         return nil
     }
 
@@ -4331,7 +4448,9 @@ final class InnertubeClient {
                                       durationText: duration,
                                       durationSeconds: Track.parseDuration(duration),
                                       thumbnailURLString: track.thumbnailURLString,
-                                      isUnavailable: track.isUnavailable)
+                                      isUnavailable: track.isUnavailable,
+                                      viewCount: track.viewCount,
+                                      musicVideoType: track.musicVideoType)
                     }
                 }
                 // Album-page rows often carry no byline of
@@ -4346,7 +4465,9 @@ final class InnertubeClient {
                               durationText: track.durationText,
                               durationSeconds: track.durationSeconds,
                               thumbnailURLString: (track.thumbnailURLString.isEmpty || track.thumbnailURLString.contains("ytimg.com")) && !thumb.isEmpty && !thumb.contains("ytimg.com") ? thumb : track.thumbnailURLString,
-                              isUnavailable: track.isUnavailable)
+                              isUnavailable: track.isUnavailable,
+                              viewCount: track.viewCount,
+                              musicVideoType: track.musicVideoType)
                 tracks.append(track)
             }
         }

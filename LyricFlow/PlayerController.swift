@@ -2061,7 +2061,10 @@ final class PlayerController: ObservableObject {
             // client baked into the URL, and AVPlayer cannot present as
             // that client, so the bytes are fetched with URLSession and
             // played from the local file.
-            await Self.preflight(resolved)
+            // The preflight only logs; waiting on
+            // it put a round trip in front of
+            // every track start.
+            Task { await Self.preflight(resolved) }
             usedDownloadFallback = true
             // A download that dies at the 1 MiB range cap must not
             // be retried the same way, and handing the capped URL
@@ -2095,7 +2098,7 @@ final class PlayerController: ObservableObject {
                         pendingRemoteURL = retry.url
                         pendingMediaUA = InnertubeClient.mediaUserAgent(forClientLabel: retry.clientLabel)
                         AppLog.log("ダウンロード失敗のため別クライアントで再解決: \(failedClient) -> \(retry.clientLabel)")
-                        await Self.preflight(retry)
+                        Task { await Self.preflight(retry) }
                         continue
                     }
                     install(AVPlayerItem(url: resolved.url), localURL: nil, videoId: playId)
@@ -3384,6 +3387,29 @@ final class PlayerController: ObservableObject {
         var chunk = 262_144
         var data = Data()
         var total: Int? = nil
+        // The ranges used to arrive one at a
+        // time, so a whole song cost a round
+        // trip per 256 KB before playback could
+        // start. Once the first range reveals
+        // the total, the rest are fetched four
+        // at a time and assembled in order.
+        func fetchRange(_ offset: Int, _ length: Int) async throws -> Data {
+            var request = URLRequest(url: remoteURL)
+            request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
+            request.setValue(
+                "bytes=\(offset)-\(offset + length - 1)",
+                forHTTPHeaderField: "Range")
+            let (part, response) = try await URLSession.shared
+                .data(for: request)
+            guard let http = response as? HTTPURLResponse,
+                  http.statusCode == 206 else {
+                let code = (response as? HTTPURLResponse)?
+                    .statusCode ?? -1
+                throw InnertubeError.badResponse(
+                    "Audio download returned HTTP \(code) at offset \(offset)")
+            }
+            return part
+        }
         while total == nil || data.count < total! {
             // A cancelled prefetch stops between ranges
             // instead of finishing a download nobody
@@ -3418,6 +3444,53 @@ final class PlayerController: ObservableObject {
                 await progress?(min(Double(data.count) / Double(total), 1))
             }
             if http.statusCode == 200 { break }
+            if let total, data.count < total {
+                try Task.checkCancellation()
+                var offsets: [Int] = []
+                var next = data.count
+                while next < total {
+                    offsets.append(next)
+                    next += chunk
+                }
+                var parts: [Int: Data] = [:]
+                var index = 0
+                while index < offsets.count {
+                    try Task.checkCancellation()
+                    let batch = Array(
+                        offsets[index..<min(index + 4, offsets.count)])
+                    let fetched = try await withThrowingTaskGroup(
+                        of: (Int, Data).self) { group in
+                        for offset in batch {
+                            group.addTask {
+                                (offset, try await fetchRange(
+                                    offset,
+                                    min(chunk, total - offset)))
+                            }
+                        }
+                        var collected: [(Int, Data)] = []
+                        for try await item in group {
+                            collected.append(item)
+                        }
+                        return collected
+                    }
+                    for (offset, part) in fetched {
+                        parts[offset] = part
+                    }
+                    index += batch.count
+                    let done = data.count + parts.values
+                        .reduce(0) { $0 + $1.count }
+                    await progress?(
+                        min(Double(done) / Double(total), 1))
+                }
+                for offset in offsets {
+                    guard let part = parts[offset] else {
+                        throw InnertubeError.badResponse(
+                            "Audio download missing range at offset \(offset)")
+                    }
+                    data.append(part)
+                }
+                break
+            }
         }
         AppLog.log("ダウンロード本体: \(data.count) bytes")
         if data.count < 50_000 {

@@ -1,5 +1,17 @@
 # Changelog
 
+## v17.33.131
+
+- 紅白プレイリストの1曲目のように、アルバム検索で一致するリリースが見つからない曲でも、曲検索側のアルバム音源のジャケットを表示するようにした。タイトルとアーティストが一致し、別バージョンの表記が無い場合だけ使う。
+- 曲の読み込みを速くした。アルバム音源への差し替え検索は、自分のアルバムの音源が確認できた時点で打ち切り、音源のダウンロードは範囲を並行して取得する。診断用の事前確認も再生開始を待たせない。Apple Music歌詞の待ち時間も短くした。
+- Apple Music順の検索結果を再生するとき、グレー表示のアルバム音源も一致候補に含めるようにした。アカウント側で再生できない表示の曲だけが候補から消え、「同じ曲が見つかりませんでした」になることがあった。再生できる行が優先される。
+- アルバム行がMVのvideoIdを持つ曲（BE:FIRST「夢中」など）で、取得元がMVのままになることがある問題を直した。検索やアルバムページの行が持つ動画種別（アルバム音源／MV）をそのまま判定に使うようにし、プレイヤーメタデータの取得が失敗しても差し替えが効く。
+
+- Tracks whose release the album search cannot match, like the first song of the Kohaku playlist, now take their jacket from the album track in song search, only when title and artist agree exactly and no variant wording rides along.
+- Track loading is faster. The album-audio substitution search stops once the track's own album version is confirmed, the audio download fetches its ranges in parallel, the diagnostic preflight no longer holds up playback, and the Apple Music lyrics wait is shorter.
+- Playing an Apple Music-order search result now keeps greyed-out album tracks as match candidates. When the only matching row was shown unavailable on the account, it vanished from the candidates and playback reported the song as not found. Playable rows still rank first.
+- Fixed tracks whose album row carries the music video's id (such as BE:FIRST's "夢中") sometimes playing from the MV. The video type each search and album row announces is now used for the substitution decision, so it holds even when the player metadata lookup fails.
+
 ## v17.33.130
 
 - クレジット画面の「歌詞を表示」シートで、歌詞の文字を小さくした。行間と段落の間隔も合わせて詰めてある。あわせて、シート上部にコピーボタンを追加し、歌詞全文をクリップボードにコピーできるようにした。共有は今までどおり曲名とアーティスト名付きで送れる。

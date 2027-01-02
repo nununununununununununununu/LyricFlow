@@ -58,6 +58,13 @@ struct Track: Identifiable, Codable, Hashable {
     /// Optional so libraries
     /// saved by older versions still decode.
     var isPerformanceVideo: Bool? = nil
+    /// What kind of video this id is, when the
+    /// feed that listed it said so
+    /// (MUSIC_VIDEO_TYPE_ATV for album audio,
+    /// MUSIC_VIDEO_TYPE_OMV for the official
+    /// music video). Optional so libraries
+    /// saved by older versions still decode.
+    var musicVideoType: String? = nil
 
     var isPerformance: Bool { isPerformanceVideo ?? false }
 
