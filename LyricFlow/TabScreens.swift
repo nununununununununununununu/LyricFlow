@@ -6591,15 +6591,18 @@ struct SearchView: View {
                     } label: {
                         Image(systemName: "xmark.circle.fill")
                             .foregroundStyle(.secondary)
-                            .frame(width: 28, height: 28)
+                            .frame(width: 28, height: 22)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }
             }
             .padding(.horizontal, 10)
-            .padding(.vertical, 9)
+            // The field's height is fixed, so the
+            // clear button appearing with the
+            // first character cannot swell it.
             .frame(maxWidth: .infinity)
+            .frame(height: 40)
             )
             .shadow(color: Color.black.opacity(0.12 * searchFieldGlassProgress),
                     radius: 12, y: 4)
@@ -6761,6 +6764,7 @@ struct SearchView: View {
             VStack(spacing: 0) {
                 if let top = topSong {
                     SongRow(track: top, queue: results, isSearchResult: true)
+                        .frame(height: 52)
                         .padding(.vertical, 5)
                     Divider()
                         .padding(.leading, 64)
@@ -6880,6 +6884,7 @@ struct SearchView: View {
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(.secondary)
             }
+            .frame(height: 52)
             .padding(.vertical, 5)
             .contentShape(Rectangle())
         }
@@ -6920,6 +6925,7 @@ struct SearchView: View {
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(.secondary)
             }
+            .frame(height: 52)
             .padding(.vertical, 5)
             .contentShape(Rectangle())
         }
@@ -6963,6 +6969,7 @@ struct SearchView: View {
         VStack(spacing: 0) {
             ForEach(tracks) { track in
                 SongRow(track: track, queue: tracks, isSearchResult: true)
+                    .frame(height: 52)
                     .padding(.vertical, 5)
                 Divider()
                     .padding(.leading, 64)
@@ -8506,6 +8513,7 @@ private struct ArtistRowView: View {
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(.secondary)
             }
+            .frame(height: 52)
             .padding(.vertical, 5)
             .contentShape(Rectangle())
         }

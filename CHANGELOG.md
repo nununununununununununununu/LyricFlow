@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.132
+
+- 検索欄に入力すると欄が膨らむ問題を直した。最初の1文字でクリアボタンが現れ、その高さの分だけ欄が伸びていた。検索欄の高さを固定し、検索結果の各行の高さも行種別によらず一定にした。
+
+- Fixed the search field swelling as soon as typing started. The clear button appearing with the first character stretched the field by its own height. The field's height is now fixed, and every search result row keeps the same height whatever its kind.
+
 ## v17.33.131
 
 - 紅白プレイリストの1曲目のように、アルバム検索で一致するリリースが見つからない曲でも、曲検索側のアルバム音源のジャケットを表示するようにした。タイトルとアーティストが一致し、別バージョンの表記が無い場合だけ使う。
