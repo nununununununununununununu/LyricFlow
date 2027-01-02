@@ -281,7 +281,7 @@ final class SpatialMixerStage {
                                   element, value, 0) == noErr
         }
 
-        guard setUInt32(kAudioUnitProperty_BusCount,
+        guard setUInt32(kAudioUnitProperty_ElementCount,
                         kAudioUnitScope_Input, 0, 4),
               setUInt32(kAudioUnitProperty_MaximumFramesPerSlice,
                         kAudioUnitScope_Global, 0, UInt32(maxFrames)),
@@ -308,7 +308,7 @@ final class SpatialMixerStage {
             }
             var callback = AURenderCallbackStruct(
                 inputProc: { refCon, _, _, busNumber, frames, ioData in
-                    guard let refCon, let ioData else { return noErr }
+                    guard let ioData else { return noErr }
                     let stage = Unmanaged<SpatialMixerStage>
                         .fromOpaque(refCon).takeUnretainedValue()
                     let source: UnsafePointer<Float>?

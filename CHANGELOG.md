@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.127
+
+- v17.33.123から入っていたビルドエラーを直した。SpatialMixerの入力バス数の設定に存在しないプロパティ名を使っていたことと、レンダーコールバックの引数の扱いが原因で、公開ビルドが通らなかった。
+
+- Fixed a build error present since v17.33.123. The SpatialMixer input bus count used a property name that does not exist, and the render callback handled its arguments incorrectly, so release builds did not compile.
+
 ## v17.33.126
 
 - Apple Musicの同期歌詞が歌詞取得の優先ソースに加わった。「自動」では最初にApple Musicを試し、カタログにある曲では1単語ごとの同期が付いた歌詞が表示される。曲の特定はタイトル・アーティスト・長さの厳密な照合で行い、確信が持てない場合や取得に失敗した場合は、今までどおり他の提供元にフォールバックする。ライブ・テレビ映像では使わず、手動編集と管理画面の歌詞の優先順位も今までどおり。設定「歌詞」の提供元と、曲ごとの取得元でも選べる。
