@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.124
+
+- 360°サラウンドの仮想スピーカーが2台から4台になった。前方左右30度の仮想スピーカーは今までどおりステレオ音源の左右をそのまま鳴らすので、定位と中央のボーカルはそのまま。加えて後方左右120度にも仮想スピーカーが置かれ、音の広がりの成分だけが短く遅れて後ろへ回るので、包まれ感が増す。中央の音が後ろに回ることはない。パノラマでは後方の仮想スピーカーが強くなり、初期反射と軽いルームリバーブも今までどおり加わる。頭の向きへの追従、空間ミキサーが使えない環境での自動切り替え、初期設定オフでオフの間は今までどおりの音、切り替えが再生中でも効く点は変わらない。
+
+- The 360 surround now uses four virtual loudspeakers instead of two. The front pair, 30 degrees to each side, still plays the left and right channels as they are, so the stereo image and the centre vocal stay put. A rear pair at 120 degrees to each side now carries only the width component of the sound, delayed by a short amount, so the field wraps further around the listener; centre content never moves to the rear. Panorama runs the rear pair hotter and still adds its early reflections and light room reverb. Head-orientation following, the automatic fallback where the spatial mixer cannot be used, both settings starting off with the sound unchanged while off, and switching during playback are all as before.
+
 ## v17.33.123
 
 - 360°サラウンドの作り方が変わった。今まではクロスフィードと音場拡張で疑似的に広げていたが、これからはステレオ音源の左右を別々の入力としてシステムの空間ミキサー（SpatialMixer）に接続し、前方左右30度に置いた仮想スピーカーとしてヘッドホン向けにレンダリングする。頭の向きを検知できるヘッドホンでは、頭を回しても仮想スピーカーが部屋の中に留まる形に追従する。パノラマはその音場に初期反射と軽いルームリバーブを加える形のまま。空間ミキサーが使えない環境では今までの方式に自動で切り替わり、音が途切れることはない。どちらも初期設定はオフで、オフの間は今までどおりの音のまま。切り替えは再生中でもその場で効く。

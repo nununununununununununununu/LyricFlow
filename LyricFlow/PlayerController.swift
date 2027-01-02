@@ -161,17 +161,24 @@ enum HeadTrackingShared {
 
 
 /// Binaural stage built on the system spatial
-/// mixer: the left and right channels enter as
-/// two separate mono point sources placed where
-/// a pair of loudspeakers would stand (front
-/// left / front right, 30 degrees each side),
-/// and the mixer renders them to headphones
-/// with its HRTF. The unit is pulled from the
+/// mixer: four mono point sources stand where
+/// loudspeakers would (front left / front right
+/// at 30 degrees each side, rear left / rear
+/// right at 120 degrees), and the mixer renders
+/// them to headphones with its HRTF. The front
+/// pair carries the left and right channels as
+/// they are, so the stereo image and the centre
+/// stay put. The rear pair carries only the
+/// side component, delayed by a different short
+/// amount per side and lowpassed, so width and
+/// room sound wrap behind the listener while
+/// centre content such as vocals never moves
+/// to the rear. The unit is pulled from the
 /// audio tap with the tap's own buffers, so the
 /// playback path around it is unchanged; when
 /// setup or rendering fails the caller falls
 /// back to the crossfeed stage. Head turns are
-/// applied by rotating both source azimuths
+/// applied by rotating all four source azimuths
 /// against the measured yaw, which needs no
 /// extra entitlement.
 final class SpatialMixerStage {
@@ -179,6 +186,22 @@ final class SpatialMixerStage {
     private let maxFrames = 4096
     private var scratchInL = [Float](repeating: 0, count: 4096)
     private var scratchInR = [Float](repeating: 0, count: 4096)
+    private var scratchRearL = [Float](repeating: 0, count: 4096)
+    private var scratchRearR = [Float](repeating: 0, count: 4096)
+    /// Rear feed state: one ring holding the side
+    /// component, read back at two different short
+    /// delays and lowpassed, all preallocated so
+    /// the render path never allocates.
+    private var rearRing: [Float]
+    private var rearIndex = 0
+    private let rearDelayL: Int
+    private let rearDelayR: Int
+    private let rearAlpha: Double
+    private var rearLowpassL = 0.0
+    private var rearLowpassR = 0.0
+    /// Source azimuths in bus order: front left,
+    /// front right, rear left, rear right.
+    private static let azimuths: [Float] = [-30, 30, -120, 120]
     private var scratchOutL = [Float](repeating: 0, count: 4096)
     private var scratchOutR = [Float](repeating: 0, count: 4096)
     private var outputList: UnsafeMutablePointer<AudioBufferList>?
@@ -186,6 +209,8 @@ final class SpatialMixerStage {
     /// set only for the duration of one render.
     var inputL: UnsafePointer<Float>?
     var inputR: UnsafePointer<Float>?
+    var inputRearL: UnsafePointer<Float>?
+    var inputRearR: UnsafePointer<Float>?
     var inputFrames = 0
     private var sampleTime = 0.0
     private var lastYawDegrees = Double.nan
@@ -193,6 +218,12 @@ final class SpatialMixerStage {
     private(set) var latencySeconds = 0.0
 
     init?(sampleRate: Double) {
+        let rate = max(sampleRate, 8000)
+        rearDelayL = max(1, Int(0.012 * rate))
+        rearDelayR = max(1, Int(0.017 * rate))
+        rearRing = [Float](repeating: 0,
+                           count: rearDelayR + 4096)
+        rearAlpha = 1.0 - exp(-2.0 * Double.pi * 3500.0 / rate)
         var description = AudioComponentDescription(
             componentType: kAudioUnitType_Mixer,
             componentSubType: kAudioUnitSubType_SpatialMixer,
@@ -241,7 +272,7 @@ final class SpatialMixerStage {
         }
 
         guard setUInt32(kAudioUnitProperty_BusCount,
-                        kAudioUnitScope_Input, 0, 2),
+                        kAudioUnitScope_Input, 0, 4),
               setUInt32(kAudioUnitProperty_MaximumFramesPerSlice,
                         kAudioUnitScope_Global, 0, UInt32(maxFrames)),
               setFormat(kAudioUnitScope_Output, 0, channels: 2)
@@ -250,7 +281,7 @@ final class SpatialMixerStage {
         // is not recognised as one; failure is fine.
         _ = setUInt32(kAudioUnitProperty_SpatialMixerOutputType,
                       kAudioUnitScope_Global, 0, 1)
-        for bus: AudioUnitElement in [0, 1] {
+        for bus: AudioUnitElement in [0, 1, 2, 3] {
             guard setFormat(kAudioUnitScope_Input, bus, channels: 1),
                   // Point source: the whole mono bus is
                   // one virtual loudspeaker.
@@ -270,8 +301,13 @@ final class SpatialMixerStage {
                     guard let refCon, let ioData else { return noErr }
                     let stage = Unmanaged<SpatialMixerStage>
                         .fromOpaque(refCon).takeUnretainedValue()
-                    let source = busNumber == 0
-                        ? stage.inputL : stage.inputR
+                    let source: UnsafePointer<Float>?
+                    switch busNumber {
+                    case 0: source = stage.inputL
+                    case 1: source = stage.inputR
+                    case 2: source = stage.inputRearL
+                    default: source = stage.inputRearR
+                    }
                     let count = max(0, Int(ioData.pointee.mNumberBuffers))
                     let buffers = UnsafeMutableRawPointer(ioData)
                         .advanced(by: MemoryLayout<AudioBufferList>
@@ -306,12 +342,17 @@ final class SpatialMixerStage {
                 UInt32(MemoryLayout<AURenderCallbackStruct>.size))
                 == noErr
             else { dispose(); return nil }
-            let azimuth: Float = bus == 0 ? -30 : 30
+            let azimuth = Self.azimuths[Int(bus)]
             guard setParam(kSpatialMixerParam_Azimuth, bus, azimuth)
             else { dispose(); return nil }
             _ = setParam(kSpatialMixerParam_Elevation, bus, 0)
-            _ = setParam(kSpatialMixerParam_Distance, bus, 1.5)
-            _ = setParam(kSpatialMixerParam_Gain, bus, 3)
+            // The rear pair stands a little farther
+            // back and runs quieter at the source;
+            // its feed level is set per render.
+            _ = setParam(kSpatialMixerParam_Distance, bus,
+                         bus < 2 ? 1.5 : 1.8)
+            _ = setParam(kSpatialMixerParam_Gain, bus,
+                         bus < 2 ? 3 : 0)
             // The panorama room is added outside, so
             // the mixer's own reverb stays out.
             _ = setParam(kSpatialMixerParam_ReverbBlend, bus, 0)
@@ -360,6 +401,7 @@ final class SpatialMixerStage {
     func render(left: UnsafePointer<Float>, leftStride: Int,
                 right: UnsafePointer<Float>, rightStride: Int,
                 frames: Int, yawDegrees: Double,
+                panorama: Bool,
                 outL: UnsafeMutablePointer<Float>,
                 outR: UnsafeMutablePointer<Float>) -> Bool {
         guard let unit, let outputList, !broken, frames > 0
@@ -367,26 +409,51 @@ final class SpatialMixerStage {
         let yaw = max(-60, min(60, yawDegrees))
         if !(abs(yaw - lastYawDegrees) < 0.25) {
             lastYawDegrees = yaw
-            _ = AudioUnitSetParameter(
-                unit, kSpatialMixerParam_Azimuth, kAudioUnitScope_Input,
-                0, Float(-30 + yaw), 0)
-            _ = AudioUnitSetParameter(
-                unit, kSpatialMixerParam_Azimuth, kAudioUnitScope_Input,
-                1, Float(30 + yaw), 0)
+            for bus in 0..<4 {
+                _ = AudioUnitSetParameter(
+                    unit, kSpatialMixerParam_Azimuth,
+                    kAudioUnitScope_Input, AudioUnitElement(bus),
+                    Self.azimuths[bus] + Float(yaw), 0)
+            }
         }
         var done = 0
         while done < frames {
             let chunk = min(maxFrames, frames - done)
+            // Rear feed: the side component only,
+            // delayed differently per side and
+            // lowpassed so it decorrelates from the
+            // front pair instead of combing with it.
+            // Panorama runs the rear pair hotter.
+            let rearGain = panorama ? 0.70 : 0.45
+            let ringSize = rearRing.count
             for i in 0..<chunk {
-                scratchInL[i] = left[(done + i) * leftStride]
-                scratchInR[i] = right[(done + i) * rightStride]
+                let l = left[(done + i) * leftStride]
+                let r = right[(done + i) * rightStride]
+                scratchInL[i] = l
+                scratchInR[i] = r
+                rearRing[rearIndex] = (l - r) / 2
+                let backL = (rearIndex - rearDelayL + ringSize)
+                    % ringSize
+                let backR = (rearIndex - rearDelayR + ringSize)
+                    % ringSize
+                rearLowpassL += rearAlpha
+                    * (Double(rearRing[backL]) - rearLowpassL)
+                rearLowpassR += rearAlpha
+                    * (Double(rearRing[backR]) - rearLowpassR)
+                scratchRearL[i] = Float(rearLowpassL * rearGain)
+                scratchRearR[i] = Float(-rearLowpassR * rearGain)
+                rearIndex = (rearIndex + 1) % ringSize
             }
             let status: OSStatus = scratchInL.withUnsafeBufferPointer { inL in
                 scratchInR.withUnsafeBufferPointer { inR in
+                scratchRearL.withUnsafeBufferPointer { inRearL in
+                scratchRearR.withUnsafeBufferPointer { inRearR in
                     scratchOutL.withUnsafeMutableBufferPointer { outScratchL in
                         scratchOutR.withUnsafeMutableBufferPointer { outScratchR in
                             inputL = inL.baseAddress
                             inputR = inR.baseAddress
+                            inputRearL = inRearL.baseAddress
+                            inputRearR = inRearR.baseAddress
                             inputFrames = chunk
                             let buffers = UnsafeMutableRawPointer(outputList)
                                 .advanced(by: MemoryLayout<AudioBufferList>
@@ -411,10 +478,14 @@ final class SpatialMixerStage {
                                 UInt32(chunk), outputList)
                             inputL = nil
                             inputR = nil
+                            inputRearL = nil
+                            inputRearR = nil
                             inputFrames = 0
                             return result
                         }
                     }
+                }
+                }
                 }
             }
             guard status == noErr else {
@@ -2749,10 +2820,12 @@ final class PlayerController: ObservableObject {
                         let back = min(roomSize - 1, max(1, Int(ms / 1000 * sr)))
                         return box.roomDelay[(box.roomIndex - back + roomSize) % roomSize]
                     }
-                    // Preferred wet signal: the two
-                    // channels as separate point
-                    // sources in the system spatial
-                    // mixer. When it cannot render,
+                    // Preferred wet signal: four
+                    // virtual loudspeakers in the
+                    // system spatial mixer, the front
+                    // pair carrying the channels and
+                    // the rear pair the side component.
+                    // When it cannot render,
                     // the crossfeed stage below
                     // produces the wet signal instead,
                     // so the effect never drops out.
@@ -2780,6 +2853,7 @@ final class PlayerController: ObservableObject {
                                     frames: n,
                                     yawDegrees: box.surroundYaw
                                         * 180 / Double.pi,
+                                    panorama: box.cachedPanorama360,
                                     outL: wetLBase, outR: wetRBase)
                             }
                         }
@@ -2807,7 +2881,10 @@ final class PlayerController: ObservableObject {
                                 wetL += reflL + 0.12 * box.roomLowpass[0]
                                 wetR += reflR + 0.12 * box.roomLowpass[1]
                             }
-                            let gain = box.cachedPanorama360 ? 0.78 : 0.82
+                            // Slightly more headroom than
+                            // the fallback stage: the rear
+                            // pair adds energy of its own.
+                            let gain = box.cachedPanorama360 ? 0.75 : 0.80
                             let outL = dryL + mix * (wetL * gain - dryL)
                             let outR = dryR + mix * (wetR * gain - dryR)
                             l.ptr[li] = Float(max(-1, min(1, outL)))
