@@ -1,5 +1,13 @@
 # Changelog
 
+## v17.33.163
+
+- クレジットの歌詞シートで、ヘッダーの曲名とアーティスト名を少し小さくしました。歌詞の文字の大きさは今までどおりです。
+
+### English
+
+- In the credits lyrics sheet, the song title and artist name in the header are a little smaller. The lyric text size stays as it was.
+
 ## v17.33.162
 
 - クレジットの歌詞シートで、歌詞の文字の大きさと行間・段落間隔を元の形に戻しました。ヘッダーのアーティスト名は小さいままです。

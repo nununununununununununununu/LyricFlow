@@ -4892,12 +4892,12 @@ private struct CreditsLyricsView: View {
             .clipShape(RoundedRectangle(cornerRadius: 8))
             VStack(alignment: .leading, spacing: 4) {
                 Text(track.displayTitle)
-                    .font(.system(size: 20, weight: .bold))
+                    .font(.system(size: 18, weight: .bold))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
                 if !track.shownArtist.isEmpty {
                     Text(track.shownArtist)
-                        .font(.system(size: 15))
+                        .font(.system(size: 13))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
