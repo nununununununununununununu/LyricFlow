@@ -6303,20 +6303,6 @@ private enum GenreCardCache {
     }
 }
 
-private struct SearchFieldSpacerTopKey: PreferenceKey {
-    static var defaultValue: CGFloat = 63
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        value = nextValue()
-    }
-}
-
-private struct SearchFieldHeightKey: PreferenceKey {
-    static var defaultValue: CGFloat = 40
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        value = nextValue()
-    }
-}
-
 struct SearchView: View {
     @EnvironmentObject private var player: PlayerController
     @EnvironmentObject private var library: LibraryStore
@@ -6348,9 +6334,7 @@ struct SearchView: View {
     @State private var showSettings: Bool = false
     @State private var segment: Int = 0
     @State private var searchTask: Task<Void, Never>?
-    @FocusState private var fieldFocused: Bool
-    @State private var searchFieldSpacerTop: CGFloat = 63
-    @State private var searchFieldHeight: CGFloat = 40
+    @State private var searchPresented: Bool = false
 
     private let categories: [SearchCategory] = [
         SearchCategory(label: "J-Pop", color: Color(red: 0.20, green: 0.48, blue: 0.83), query: "J-Pop", tokens: ["J-Pop"]),
@@ -6372,15 +6356,9 @@ struct SearchView: View {
         GridItem(.flexible(), spacing: 12)
     ]
 
-    /// The search UI is in its active state while the field is
-    /// focused or a query is present.
-    private var searching: Bool { fieldFocused || !query.isEmpty }
-
-    private var searchFieldPinTop: CGFloat { searching ? 2 : 6 }
-
-    private var searchFieldGlassProgress: CGFloat {
-        min(max((2 - searchFieldSpacerTop) / 24, 0), 1)
-    }
+    /// The search UI is in its active state while the system
+    /// search field is presented or a query is present.
+    private var searching: Bool { searchPresented || !query.isEmpty }
 
     /// The search tab's account icon in a Liquid
     /// Glass circle 2pt wider than the icon
@@ -6402,36 +6380,8 @@ struct SearchView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            if !searching {
-                HStack(alignment: .top) {
-                    Text("検索")
-                        .font(.largeTitle.weight(.bold))
-                        .foregroundStyle(.primary)
-                    Spacer()
-                    Button {
-                        showSettings = true
-                    } label: {
-                        searchAccountIcon
-                    }
-                    .buttonStyle(.plain)
-                }
-                .padding(.horizontal, 16)
-                .padding(.top, 2)
-                .padding(.bottom, 12)
-            }
-        ZStack(alignment: .top) {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                Color.clear
-                    .frame(height: searchFieldHeight)
-                    .background {
-                        GeometryReader { geo in
-                            Color.clear.preference(
-                                key: SearchFieldSpacerTopKey.self,
-                                value: geo.frame(in: .named("searchScroll")).minY)
-                        }
-                    }
                 if searching, confirmedQuery.isEmpty
                     || confirmedQuery != query.trimmingCharacters(in: .whitespaces) {
                     Picker("", selection: $segment) {
@@ -6451,36 +6401,24 @@ struct SearchView: View {
             .padding(.top, 2)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .coordinateSpace(name: "searchScroll")
-        .onPreferenceChange(SearchFieldSpacerTopKey.self) { searchFieldSpacerTop = $0 }
-        searchFieldRow
-            .padding(.horizontal, 16)
-            .background {
-                GeometryReader { geo in
-                    Color.clear.preference(
-                        key: SearchFieldHeightKey.self,
-                        value: geo.size.height)
+        .navigationTitle("検索")
+        .navigationBarTitleDisplayMode(.large)
+        .toolbar {
+            if !searching {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        showSettings = true
+                    } label: {
+                        searchAccountIcon
+                    }
+                    .buttonStyle(.plain)
                 }
             }
-            // The field's resting place is the top
-            // of this stack: just under the fixed
-            // title, or at the very top while
-            // searching. The spacer's measured top
-            // inside the scroll view carries the
-            // scroll view's own top inset, so it
-            // only drives the glass shadow below,
-            // never the field's position.
-            .offset(y: searchFieldPinTop)
-            .zIndex(1)
         }
-        }
-        .onPreferenceChange(SearchFieldHeightKey.self) { searchFieldHeight = $0 }
-        // No navigation bar on the search tab. The
-        // title and account icon stay fixed above
-        // the scroll view; while searching they
-        // collapse away so the field sits at the
-        // very top of the screen.
-        .toolbar(.hidden, for: .navigationBar)
+        .searchable(text: $query, isPresented: $searchPresented,
+                    placement: .navigationBarDrawer(displayMode: .always),
+                    prompt: "アーティスト、曲、歌詞、その他")
+        .onSubmit(of: .search) { runSearchNow() }
         .navigationDestination(isPresented: $showSettings) {
             SettingsView()
         }
@@ -6494,7 +6432,7 @@ struct SearchView: View {
             // stay up until the keyboard's own search button was
             // pressed) and files the song under recent searches
             // when it was picked from a search context.
-            if fieldFocused { fieldFocused = false }
+            if searchPresented { searchPresented = false }
             if let track = player.currentTrack,
                results.contains(where: { $0.videoId == track.videoId
                     || ($0.isAppleCatalogPlaceholder
@@ -6542,86 +6480,6 @@ struct SearchView: View {
                 categoryColors[category.id] = Color(red: rgb[0], green: rgb[1], blue: rgb[2])
             }
         }
-    }
-
-    /// Liquid Glass is applied to the field
-    /// container itself. A clear capsule shape
-    /// carrying the effect in the background,
-    /// cross-faded by opacity, did not render
-    /// as glass. The glass is not interactive:
-    /// an interactive glass container takes the
-    /// touches itself, which left the clear
-    /// button inside the field unpressable.
-    @ViewBuilder
-    private func searchFieldGlass<Content: View>(_ content: Content) -> some View {
-        if #available(iOS 26.0, *) {
-            content.glassEffect(.regular, in: Capsule())
-        } else {
-            content
-                .background(Color(.secondarySystemBackground), in: Capsule())
-                .overlay(Capsule().stroke(Color.primary.opacity(0.08), lineWidth: 1))
-        }
-    }
-
-    @ViewBuilder
-    private func searchCloseGlass<Content: View>(_ content: Content) -> some View {
-        if #available(iOS 26.0, *) {
-            content.glassEffect(.regular, in: Circle())
-        } else {
-            content
-                .background(Color(.secondarySystemBackground), in: Circle())
-                .overlay(Circle().stroke(Color.primary.opacity(0.08), lineWidth: 1))
-        }
-    }
-
-    private var searchFieldRow: some View {
-        HStack(spacing: 10) {
-            searchFieldGlass(
-            HStack(spacing: 6) {
-                Image(systemName: "magnifyingglass")
-                    .foregroundStyle(.secondary)
-                TextField("アーティスト、曲、歌詞、その他", text: $query)
-                    .submitLabel(.search)
-                    .focused($fieldFocused)
-                    .onSubmit { runSearchNow() }
-                    .frame(minWidth: 0, maxWidth: .infinity)
-                if !query.isEmpty {
-                    Button {
-                        query = ""
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(.secondary)
-                            .frame(width: 28, height: 22)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(.horizontal, 10)
-            // The field's height is fixed, so the
-            // clear button appearing with the
-            // first character cannot swell it.
-            .frame(maxWidth: .infinity)
-            .frame(height: 40)
-            )
-            .shadow(color: Color.black.opacity(0.12 * searchFieldGlassProgress),
-                    radius: 12, y: 4)
-            if searching {
-                Button {
-                    closeSearch()
-                } label: {
-                    searchCloseGlass(
-                        Image(systemName: "xmark")
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(.primary)
-                            .frame(width: 36, height: 36)
-                            .contentShape(Circle())
-                    )
-                }
-                .buttonStyle(.plain)
-            }
-        }
-        .frame(maxWidth: .infinity)
     }
 
     @ViewBuilder
@@ -7063,6 +6921,8 @@ struct SearchView: View {
         if trimmed != confirmedQuery { resultFilter = 0 }
         guard segment == 0, !trimmed.isEmpty else {
             if trimmed.isEmpty {
+                confirmedQuery = ""
+                resultFilter = 0
                 results = []
                 artistResults = []
                 albumResults = []
@@ -7166,21 +7026,6 @@ struct SearchView: View {
                 results = songs + extra
             }
         }
-    }
-
-    private func closeSearch() {
-        searchTask?.cancel()
-        query = ""
-        results = []
-        artistResults = []
-        albumResults = []
-        playlistResults = []
-        performanceResults = []
-        resultFilter = 0
-        confirmedQuery = ""
-        errorMessage = nil
-        isSearching = false
-        fieldFocused = false
     }
 }
 

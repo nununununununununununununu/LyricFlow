@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.133
+
+- 検索画面の入力欄をシステム標準の検索バーにした。自作の入力欄と隣のバツボタン、欄内のクリアボタンは外し、タイトル「検索」とアカウントアイコンはナビゲーションバーに置いた。検索バーはナビゲーションバーの下に常時表示され、入力中のデバウンス検索、検索キーでの確定、セグメント（LyricFlow／ライブラリ）とフィルターチップ、最近検索された項目は今までどおり。閉じるときは標準のキャンセルボタンを使う。
+
+- The search screen now uses the system search bar. The hand-rolled field, its neighbouring close button and its clear button are gone; the "検索" title and account icon live in the navigation bar. The search bar stays visible under the navigation bar, and debounced live search, confirming with the search key, the LyricFlow / Library segment, the filter chips and recent searches all work as before. Dismissing search uses the standard cancel button.
+
 ## v17.33.132
 
 - 検索欄に入力すると欄が膨らむ問題を直した。最初の1文字でクリアボタンが現れ、その高さの分だけ欄が伸びていた。検索欄の高さを固定し、検索結果の各行の高さも行種別によらず一定にした。
