@@ -1,5 +1,13 @@
 # Changelog
 
+## v17.33.145
+
+- 検索画面のジャンルカードが色だけになってアートワークが出ないことがある問題を修正しました。読み込んだ画像を保持して表示する形にしたため、スクロールで戻ってきても画像が消えません。
+
+### English
+
+- Fixed genre cards on the search screen sometimes showing only their colour without artwork. Loaded artwork is now held and displayed directly, so it no longer disappears after scrolling away and back.
+
 ## v17.33.144
 
 - 検索画面の上部の空白をなくし、「検索」の見出しとアカウントアイコンがカプセルの直上に表示されるようにしました。他のタブと同じ自前の見出しの形です。

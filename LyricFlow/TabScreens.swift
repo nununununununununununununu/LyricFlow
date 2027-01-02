@@ -6429,6 +6429,14 @@ struct SearchView: View {
 
     @State private var categoryArtwork: [String: URL] = [:]
     @State private var categoryColors: [String: Color] = [:]
+    /// The genre cards' artwork as loaded images:
+    /// the cards sit in a lazy grid, where an
+    /// AsyncImage whose load is cancelled by
+    /// scrolling away can come back as a blank
+    /// placeholder and stay that way, leaving a
+    /// colour-only card. Holding the image here
+    /// keeps it on the card once it has loaded.
+    @State private var categoryImages: [String: UIImage] = [:]
     @State private var seasonalPlaylists: [ReleaseItem] = []
 
     private let categoryColumns: [GridItem] = [
@@ -6675,22 +6683,31 @@ struct SearchView: View {
             }
         }
         for category in categories {
-            guard let url = await InnertubeClient.shared.genreArtworkURL(query: category.query, tokens: category.tokens) else { continue }
-            if url == categoryArtwork[category.id], categoryColors[category.id] != nil {
-                continue
+            let fetched = await InnertubeClient.shared.genreArtworkURL(query: category.query, tokens: category.tokens)
+            if let fetched, fetched != categoryArtwork[category.id] {
+                categoryArtwork[category.id] = fetched
+                GenreCardCache.storeArtworkURL(fetched, for: category.id)
+                categoryImages[category.id] = nil
+                if let color = GenreCardCache.color(for: fetched) {
+                    withAnimation(.easeInOut(duration: 0.35)) { categoryColors[category.id] = color }
+                } else {
+                    categoryColors[category.id] = nil
+                }
             }
-            categoryArtwork[category.id] = url
-            GenreCardCache.storeArtworkURL(url, for: category.id)
-            if let color = GenreCardCache.color(for: url) {
-                withAnimation(.easeInOut(duration: 0.35)) { categoryColors[category.id] = color }
+            guard let url = categoryArtwork[category.id] else { continue }
+            if categoryImages[category.id] != nil,
+               categoryColors[category.id] != nil {
                 continue
             }
             guard let (data, _) = try? await URLSession.shared.data(from: url),
-                  let image = UIImage(data: data),
-                  let rgb = GenreCardCache.averageRGB(of: image) else { continue }
-            GenreCardCache.storeColor(rgb, for: url)
-            withAnimation(.easeInOut(duration: 0.35)) {
-                categoryColors[category.id] = Color(red: rgb[0], green: rgb[1], blue: rgb[2])
+                  let image = UIImage(data: data) else { continue }
+            categoryImages[category.id] = image
+            if categoryColors[category.id] == nil,
+               let rgb = GenreCardCache.averageRGB(of: image) {
+                GenreCardCache.storeColor(rgb, for: url)
+                withAnimation(.easeInOut(duration: 0.35)) {
+                    categoryColors[category.id] = Color(red: rgb[0], green: rgb[1], blue: rgb[2])
+                }
             }
         }
     }
@@ -7097,9 +7114,18 @@ struct SearchView: View {
                         // by the card's edge.
                         ZStack(alignment: .topLeading) {
                             categoryColors[category.id] ?? category.color
-                            if let url = categoryArtwork[category.id] {
-                                ArtworkImage(url: url) {
-                                        Color.clear
+                            if categoryImages[category.id] != nil
+                                || categoryArtwork[category.id] != nil {
+                                Group {
+                                    if let image = categoryImages[category.id] {
+                                        Image(uiImage: image).resizable()
+                                            .allowedDynamicRange(.standard)
+                                            .aspectRatio(contentMode: .fill)
+                                    } else if let url = categoryArtwork[category.id] {
+                                        ArtworkImage(url: url) {
+                                                Color.clear
+                                        }
+                                    }
                                 }
                                 .frame(width: 92, height: 92)
                                 .clipShape(RoundedRectangle(cornerRadius: 6))
