@@ -3410,9 +3410,9 @@ final class InnertubeClient {
             // track, and the MV edit played.
             let typeRank = candidate.musicVideoType
                 == "MUSIC_VIDEO_TYPE_ATV" ? 0 : 1
-            return (albumRank, titleRank, typeRank,
+            return [albumRank, titleRank, typeRank,
                     playableRank, artRank, lengthRank,
-                    entry.order)
+                    entry.order]
         }
         return matches.min { rank($0) < rank($1) }?.candidate
     }
