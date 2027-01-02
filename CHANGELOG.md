@@ -1,5 +1,13 @@
 # Changelog
 
+## v17.33.155
+
+- クレジットの歌詞シートで、コピーボタンと共有ボタンのアイコンを閉じるボタンと同じ濃さにしました。歌詞が読み込めていない間は、コピーボタンだけ薄く表示されます。
+
+### English
+
+- In the credits lyrics sheet, the copy and share button icons are now as dark as the close button. While lyrics are not loaded, only the copy button stays dimmed.
+
 ## v17.33.154
 
 - クレジットの歌詞シートで、歌詞を長押しして部分選択してコピーできる形にしました。段落をまたいだ選択もできます。見た目と全コピー・共有ボタンは今までどおりです。

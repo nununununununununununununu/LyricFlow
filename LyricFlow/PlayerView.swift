@@ -4644,7 +4644,7 @@ private struct CreditsLyricsView: View {
                 Image(systemName: copied
                       ? "checkmark" : "doc.on.doc")
                     .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.primary)
                     .frame(width: 44, height: 44)
                     .background(Circle().fill(
                         Color(uiColor: .secondarySystemBackground)))
@@ -4658,7 +4658,7 @@ private struct CreditsLyricsView: View {
             ShareLink(item: shareText) {
                 Image(systemName: "square.and.arrow.up")
                     .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.primary)
                     .frame(width: 44, height: 44)
                     .background(Circle().fill(
                         Color(uiColor: .secondarySystemBackground)))
