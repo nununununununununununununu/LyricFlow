@@ -3882,7 +3882,7 @@ struct ReplayStoryView: View {
                     close()
                 } label: {
                     Image(systemName: "xmark")
-                        .font(.system(size: 15, weight: .bold))
+                        .font(.system(size: 17, weight: .bold))
                         .foregroundStyle(chrome)
                         .frame(width: 38, height: 38)
                         .background(chrome.opacity(0.16), in: Circle())
@@ -4792,7 +4792,7 @@ struct NewPlaylistSheet: View {
                     dismiss()
                 } label: {
                     Image(systemName: "xmark")
-                        .font(.system(size: 17, weight: .semibold))
+                        .font(.system(size: 19, weight: .semibold))
                         .foregroundStyle(.primary)
                         .frame(width: 44, height: 44)
                         .background(Color(.systemBackground), in: Circle())
@@ -6546,7 +6546,7 @@ struct SearchView: View {
             closeSearch()
         } label: {
             Image(systemName: "xmark")
-                .font(.system(size: 15, weight: .semibold))
+                .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(.primary)
                 .frame(width: 40, height: 40)
                 .contentShape(Circle())
@@ -10458,7 +10458,7 @@ struct ArtistAboutView: View {
                         dismiss()
                     } label: {
                         Image(systemName: "xmark")
-                            .font(.system(size: 14, weight: .bold))
+                            .font(.system(size: 16, weight: .bold))
                     }
                 }
             }

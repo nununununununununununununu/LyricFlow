@@ -2401,7 +2401,7 @@ struct SyncedLyricsScroller: View, Equatable {
                     Spacer()
                     Button { cancelSelection() } label: {
                         Image(systemName: "xmark")
-                            .font(.system(size: 17, weight: .semibold))
+                            .font(.system(size: 19, weight: .semibold))
                             .foregroundStyle(.primary)
                             .frame(width: 44, height: 44)
                             .background(Color(uiColor: .systemBackground),

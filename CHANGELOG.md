@@ -1,5 +1,13 @@
 # Changelog
 
+## v17.33.159
+
+- アプリ内のバツボタンのバツアイコンを少し大きくしました。ボタンの円の大きさと配置は今までどおりです。
+
+### English
+
+- The × icons on close buttons throughout the app are now a little larger. The button circles and their placement are unchanged.
+
 ## v17.33.158
 
 - クレジットの歌詞シートで、歌詞の文字とヘッダーのアーティスト名を少し小さくしました。曲名・余白・ボタン・配置は今までどおりです。
