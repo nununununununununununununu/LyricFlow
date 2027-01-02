@@ -4576,13 +4576,13 @@ private struct SelectableLyricsTextView: UIViewRepresentable {
 
     private static func styled(_ text: String) -> NSAttributedString {
         let paragraph = NSMutableParagraphStyle()
-        paragraph.lineSpacing = 6
-        paragraph.paragraphSpacing = 22
+        paragraph.lineSpacing = 5
+        paragraph.paragraphSpacing = 20
         return NSAttributedString(
             string: text,
             attributes: [
                 .font: UIFont.systemFont(
-                    ofSize: 18, weight: .bold),
+                    ofSize: 16, weight: .bold),
                 .foregroundColor: UIColor.label,
                 .paragraphStyle: paragraph
             ])
@@ -4704,7 +4704,7 @@ private struct CreditsLyricsView: View {
                     .lineLimit(1)
                 if !track.shownArtist.isEmpty {
                     Text(track.shownArtist)
-                        .font(.system(size: 19))
+                        .font(.system(size: 15))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }

@@ -1,5 +1,13 @@
 # Changelog
 
+## v17.33.158
+
+- クレジットの歌詞シートで、歌詞の文字とヘッダーのアーティスト名を少し小さくしました。曲名・余白・ボタン・配置は今までどおりです。
+
+### English
+
+- In the credits lyrics sheet, the lyric text and the artist name in the header are now a little smaller. The title, margins, buttons, and layout are unchanged.
+
 ## v17.33.157
 
 - アクセントカラーがブルーの時は、クレジット画面の再生ボタンと「歌詞を表示」のアイコンを赤ではなく黒で表示する形にしました。それ以外のアクセントカラーでは今までどおり赤です。
