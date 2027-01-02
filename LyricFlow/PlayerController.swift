@@ -3,6 +3,7 @@ import AVFoundation
 import CoreImage
 import MediaPlayer
 import CoreMotion
+import AudioToolbox
 import UIKit
 
 /// The smoothed playback level (0...1) from an
@@ -158,6 +159,279 @@ enum HeadTrackingShared {
     }
 }
 
+
+/// Binaural stage built on the system spatial
+/// mixer: the left and right channels enter as
+/// two separate mono point sources placed where
+/// a pair of loudspeakers would stand (front
+/// left / front right, 30 degrees each side),
+/// and the mixer renders them to headphones
+/// with its HRTF. The unit is pulled from the
+/// audio tap with the tap's own buffers, so the
+/// playback path around it is unchanged; when
+/// setup or rendering fails the caller falls
+/// back to the crossfeed stage. Head turns are
+/// applied by rotating both source azimuths
+/// against the measured yaw, which needs no
+/// extra entitlement.
+final class SpatialMixerStage {
+    private var unit: AudioUnit?
+    private let maxFrames = 4096
+    private var scratchInL = [Float](repeating: 0, count: 4096)
+    private var scratchInR = [Float](repeating: 0, count: 4096)
+    private var scratchOutL = [Float](repeating: 0, count: 4096)
+    private var scratchOutR = [Float](repeating: 0, count: 4096)
+    private var outputList: UnsafeMutablePointer<AudioBufferList>?
+    /// Input pointers for the render callback,
+    /// set only for the duration of one render.
+    var inputL: UnsafePointer<Float>?
+    var inputR: UnsafePointer<Float>?
+    var inputFrames = 0
+    private var sampleTime = 0.0
+    private var lastYawDegrees = Double.nan
+    private(set) var broken = false
+    private(set) var latencySeconds = 0.0
+
+    init?(sampleRate: Double) {
+        var description = AudioComponentDescription(
+            componentType: kAudioUnitType_Mixer,
+            componentSubType: kAudioUnitSubType_SpatialMixer,
+            componentManufacturer: kAudioUnitManufacturer_Apple,
+            componentFlags: 0, componentFlagsMask: 0)
+        guard let component = AudioComponentFindNext(nil, &description)
+        else { return nil }
+        var created: AudioUnit?
+        guard AudioComponentInstanceNew(component, &created) == noErr,
+              let unit = created else { return nil }
+        self.unit = unit
+
+        func setUInt32(_ property: AudioUnitPropertyID,
+                       _ scope: AudioUnitScope,
+                       _ element: AudioUnitElement,
+                       _ value: UInt32) -> Bool {
+            var v = value
+            return AudioUnitSetProperty(
+                unit, property, scope, element, &v,
+                UInt32(MemoryLayout<UInt32>.size)) == noErr
+        }
+        func setFormat(_ scope: AudioUnitScope,
+                       _ element: AudioUnitElement,
+                       channels: UInt32) -> Bool {
+            var format = AudioStreamBasicDescription(
+                mSampleRate: sampleRate,
+                mFormatID: kAudioFormatLinearPCM,
+                mFormatFlags: kAudioFormatFlagIsFloat
+                    | kAudioFormatFlagIsPacked
+                    | kAudioFormatFlagIsNonInterleaved,
+                mBytesPerPacket: 4, mFramesPerPacket: 1,
+                mBytesPerFrame: 4,
+                mChannelsPerFrame: channels,
+                mBitsPerChannel: 32, mReserved: 0)
+            return AudioUnitSetProperty(
+                unit, kAudioUnitProperty_StreamFormat, scope, element,
+                &format,
+                UInt32(MemoryLayout<AudioStreamBasicDescription>.size))
+                == noErr
+        }
+        func setParam(_ param: AudioUnitParameterID,
+                      _ element: AudioUnitElement,
+                      _ value: Float) -> Bool {
+            AudioUnitSetParameter(unit, param, kAudioUnitScope_Input,
+                                  element, value, 0) == noErr
+        }
+
+        guard setUInt32(kAudioUnitProperty_BusCount,
+                        kAudioUnitScope_Input, 0, 2),
+              setUInt32(kAudioUnitProperty_MaximumFramesPerSlice,
+                        kAudioUnitScope_Global, 0, UInt32(maxFrames)),
+              setFormat(kAudioUnitScope_Output, 0, channels: 2)
+        else { dispose(); return nil }
+        // Render for headphones even when the route
+        // is not recognised as one; failure is fine.
+        _ = setUInt32(kAudioUnitProperty_SpatialMixerOutputType,
+                      kAudioUnitScope_Global, 0, 1)
+        for bus: AudioUnitElement in [0, 1] {
+            guard setFormat(kAudioUnitScope_Input, bus, channels: 1),
+                  // Point source: the whole mono bus is
+                  // one virtual loudspeaker.
+                  setUInt32(kAudioUnitProperty_SpatialMixerSourceMode,
+                            kAudioUnitScope_Input, bus, 2)
+            else { dispose(); return nil }
+            // Highest-quality rendering for the output
+            // type, with the plain HRTF as a fallback.
+            if !setUInt32(kAudioUnitProperty_SpatializationAlgorithm,
+                          kAudioUnitScope_Input, bus, 7),
+               !setUInt32(kAudioUnitProperty_SpatializationAlgorithm,
+                          kAudioUnitScope_Input, bus, 6) {
+                dispose(); return nil
+            }
+            var callback = AURenderCallbackStruct(
+                inputProc: { refCon, _, _, busNumber, frames, ioData in
+                    guard let refCon, let ioData else { return noErr }
+                    let stage = Unmanaged<SpatialMixerStage>
+                        .fromOpaque(refCon).takeUnretainedValue()
+                    let source = busNumber == 0
+                        ? stage.inputL : stage.inputR
+                    let count = max(0, Int(ioData.pointee.mNumberBuffers))
+                    let buffers = UnsafeMutableRawPointer(ioData)
+                        .advanced(by: MemoryLayout<AudioBufferList>
+                            .offset(of: \.mBuffers) ?? 8)
+                        .assumingMemoryBound(to: AudioBuffer.self)
+                    for index in 0..<count {
+                        guard let data = buffers[index].mData else {
+                            continue
+                        }
+                        let destination = data
+                            .assumingMemoryBound(to: Float.self)
+                        let wanted = Int(frames)
+                        let available = min(wanted, stage.inputFrames)
+                        if let source, available > 0 {
+                            destination.update(from: source,
+                                               count: available)
+                        }
+                        if available < wanted {
+                            (destination + available).update(
+                                repeating: 0, count: wanted - available)
+                        }
+                        buffers[index].mNumberChannels = 1
+                        buffers[index].mDataByteSize =
+                            UInt32(wanted * MemoryLayout<Float>.size)
+                    }
+                    return noErr
+                },
+                inputProcRefCon: Unmanaged.passUnretained(self).toOpaque())
+            guard AudioUnitSetProperty(
+                unit, kAudioUnitProperty_SetRenderCallback,
+                kAudioUnitScope_Input, bus, &callback,
+                UInt32(MemoryLayout<AURenderCallbackStruct>.size))
+                == noErr
+            else { dispose(); return nil }
+            let azimuth: Float = bus == 0 ? -30 : 30
+            guard setParam(kSpatialMixerParam_Azimuth, bus, azimuth)
+            else { dispose(); return nil }
+            _ = setParam(kSpatialMixerParam_Elevation, bus, 0)
+            _ = setParam(kSpatialMixerParam_Distance, bus, 1.5)
+            _ = setParam(kSpatialMixerParam_Gain, bus, 3)
+            // The panorama room is added outside, so
+            // the mixer's own reverb stays out.
+            _ = setParam(kSpatialMixerParam_ReverbBlend, bus, 0)
+        }
+        guard AudioUnitInitialize(unit) == noErr else {
+            dispose(); return nil
+        }
+        var latency = 0.0
+        var latencySize = UInt32(MemoryLayout<Double>.size)
+        if AudioUnitGetProperty(
+            unit, kAudioUnitProperty_Latency, kAudioUnitScope_Global, 0,
+            &latency, &latencySize) == noErr {
+            latencySeconds = latency
+        }
+        // One buffer list with room for two buffers,
+        // reused for every render.
+        let listBytes = MemoryLayout<AudioBufferList>.size
+            + MemoryLayout<AudioBuffer>.size
+        let raw = UnsafeMutableRawPointer.allocate(
+            byteCount: listBytes,
+            alignment: MemoryLayout<AudioBufferList>.alignment)
+        raw.initializeMemory(as: UInt8.self, repeating: 0,
+                             count: listBytes)
+        outputList = raw.assumingMemoryBound(to: AudioBufferList.self)
+        outputList?.pointee.mNumberBuffers = 2
+    }
+
+    private func dispose() {
+        if let unit {
+            AudioUnitUninitialize(unit)
+            AudioComponentInstanceDispose(unit)
+            self.unit = nil
+        }
+    }
+
+    deinit {
+        dispose()
+        outputList?.deallocate()
+    }
+
+    /// Renders `frames` of split stereo into the
+    /// two output arrays. Returns false without
+    /// touching the caller's dry signal when the
+    /// unit cannot render, so the caller can use
+    /// its fallback stage for the whole buffer.
+    func render(left: UnsafePointer<Float>, leftStride: Int,
+                right: UnsafePointer<Float>, rightStride: Int,
+                frames: Int, yawDegrees: Double,
+                outL: UnsafeMutablePointer<Float>,
+                outR: UnsafeMutablePointer<Float>) -> Bool {
+        guard let unit, let outputList, !broken, frames > 0
+        else { return false }
+        let yaw = max(-60, min(60, yawDegrees))
+        if !(abs(yaw - lastYawDegrees) < 0.25) {
+            lastYawDegrees = yaw
+            _ = AudioUnitSetParameter(
+                unit, kSpatialMixerParam_Azimuth, kAudioUnitScope_Input,
+                0, Float(-30 + yaw), 0)
+            _ = AudioUnitSetParameter(
+                unit, kSpatialMixerParam_Azimuth, kAudioUnitScope_Input,
+                1, Float(30 + yaw), 0)
+        }
+        var done = 0
+        while done < frames {
+            let chunk = min(maxFrames, frames - done)
+            for i in 0..<chunk {
+                scratchInL[i] = left[(done + i) * leftStride]
+                scratchInR[i] = right[(done + i) * rightStride]
+            }
+            let status: OSStatus = scratchInL.withUnsafeBufferPointer { inL in
+                scratchInR.withUnsafeBufferPointer { inR in
+                    scratchOutL.withUnsafeMutableBufferPointer { outScratchL in
+                        scratchOutR.withUnsafeMutableBufferPointer { outScratchR in
+                            inputL = inL.baseAddress
+                            inputR = inR.baseAddress
+                            inputFrames = chunk
+                            let buffers = UnsafeMutableRawPointer(outputList)
+                                .advanced(by: MemoryLayout<AudioBufferList>
+                                    .offset(of: \.mBuffers) ?? 8)
+                                .assumingMemoryBound(to: AudioBuffer.self)
+                            buffers[0].mNumberChannels = 1
+                            buffers[0].mDataByteSize = UInt32(
+                                chunk * MemoryLayout<Float>.size)
+                            buffers[0].mData = UnsafeMutableRawPointer(
+                                outScratchL.baseAddress)
+                            buffers[1].mNumberChannels = 1
+                            buffers[1].mDataByteSize = UInt32(
+                                chunk * MemoryLayout<Float>.size)
+                            buffers[1].mData = UnsafeMutableRawPointer(
+                                outScratchR.baseAddress)
+                            var flags = AudioUnitRenderActionFlags(rawValue: 0)
+                            var stamp = AudioTimeStamp()
+                            stamp.mSampleTime = sampleTime
+                            stamp.mFlags = .sampleTimeValid
+                            let result = AudioUnitRender(
+                                unit, &flags, &stamp, 0,
+                                UInt32(chunk), outputList)
+                            inputL = nil
+                            inputR = nil
+                            inputFrames = 0
+                            return result
+                        }
+                    }
+                }
+            }
+            guard status == noErr else {
+                broken = true
+                return false
+            }
+            sampleTime += Double(chunk)
+            for i in 0..<chunk {
+                outL[done + i] = scratchOutL[i]
+                outR[done + i] = scratchOutR[i]
+            }
+            done += chunk
+        }
+        return true
+    }
+}
+
 /// Shared cell the audio tap writes RMS into and the
 /// periodic observer reads.
 final class AudioLevelBox {
@@ -287,6 +561,14 @@ final class AudioLevelBox {
     var roomDelay: [Double] = [Double](repeating: 0, count: 16384)
     var roomIndex = 0
     var roomLowpass: [Double] = [0, 0]
+    /// Spatial-mixer binaural stage for the 360
+    /// surround, built in the tap's prepare so the
+    /// realtime callback never creates it. Nil
+    /// when the unit could not be set up; the
+    /// crossfeed stage then carries the effect.
+    var spatialStage: SpatialMixerStage?
+    var surroundWetL: [Float] = [Float](repeating: 0, count: 8192)
+    var surroundWetR: [Float] = [Float](repeating: 0, count: 8192)
     func store(_ rms: Double) {
         // Peak hold with a short decay: the tap
         // stores a kick onset per buffer, but the
@@ -1782,6 +2064,12 @@ final class PlayerController: ObservableObject {
                 box.singPrevStemL = 0
                 box.singPrevStemR = 0
                 box.singAdaptedGain = 0
+                box.spatialStage = box.isFloat32
+                    ? SpatialMixerStage(sampleRate: box.sampleRate)
+                    : nil
+                if let stage = box.spatialStage {
+                    AppLog.log("SpatialMixer準備完了 遅延\(Int(stage.latencySeconds * 1000))ms")
+                }
             },
             unprepare: nil,
             process: { tap, numberFrames, _, bufferListInOut, numberFramesOut, flagsOut in
@@ -2461,12 +2749,71 @@ final class PlayerController: ObservableObject {
                         let back = min(roomSize - 1, max(1, Int(ms / 1000 * sr)))
                         return box.roomDelay[(box.roomIndex - back + roomSize) % roomSize]
                     }
+                    // Preferred wet signal: the two
+                    // channels as separate point
+                    // sources in the system spatial
+                    // mixer. When it cannot render,
+                    // the crossfeed stage below
+                    // produces the wet signal instead,
+                    // so the effect never drops out.
+                    if box.surroundWetL.count < n {
+                        box.surroundWetL = [Float](repeating: 0, count: n)
+                        box.surroundWetR = [Float](repeating: 0, count: n)
+                    }
+                    box.surroundYaw += (1.0 - exp(-1.0 / (0.08 * sr)))
+                        * Double(n)
+                        * (HeadTrackingShared.yaw - box.surroundYaw)
+                    var usedSpatialMixer = false
+                    if let stage = box.spatialStage {
+                        usedSpatialMixer = box.surroundWetL
+                            .withUnsafeMutableBufferPointer { wetL in
+                            box.surroundWetR
+                                .withUnsafeMutableBufferPointer { wetR in
+                                guard let wetLBase = wetL.baseAddress,
+                                      let wetRBase = wetR.baseAddress
+                                else { return false }
+                                return stage.render(
+                                    left: UnsafePointer(l.ptr),
+                                    leftStride: l.stride,
+                                    right: UnsafePointer(r.ptr),
+                                    rightStride: r.stride,
+                                    frames: n,
+                                    yawDegrees: box.surroundYaw
+                                        * 180 / Double.pi,
+                                    outL: wetLBase, outR: wetRBase)
+                            }
+                        }
+                    }
                     for i in 0..<n {
                         let li = i * l.stride, ri = i * r.stride
                         let dryL = Double(l.ptr[li])
                         let dryR = Double(r.ptr[ri])
                         box.surroundMix += mixStep * (surroundTarget - box.surroundMix)
                         let mix = box.surroundMix
+                        if usedSpatialMixer {
+                            var wetL = Double(box.surroundWetL[i])
+                            var wetR = Double(box.surroundWetR[i])
+                            if box.cachedPanorama360 {
+                                let reflL = 0.10 * roomTap(11) + 0.06 * roomTap(29)
+                                let reflR = 0.08 * roomTap(19) + 0.045 * roomTap(43)
+                                let tailL = roomTap(67)
+                                let tailR = roomTap(89)
+                                box.roomLowpass[0] += roomAlpha * (tailL - box.roomLowpass[0])
+                                box.roomLowpass[1] += roomAlpha * (tailR - box.roomLowpass[1])
+                                box.roomDelay[box.roomIndex] =
+                                    (wetL + wetR) / 2
+                                    + 0.24 * (box.roomLowpass[0] + box.roomLowpass[1]) / 2
+                                box.roomIndex = (box.roomIndex + 1) % roomSize
+                                wetL += reflL + 0.12 * box.roomLowpass[0]
+                                wetR += reflR + 0.12 * box.roomLowpass[1]
+                            }
+                            let gain = box.cachedPanorama360 ? 0.78 : 0.82
+                            let outL = dryL + mix * (wetL * gain - dryL)
+                            let outR = dryR + mix * (wetR * gain - dryR)
+                            l.ptr[li] = Float(max(-1, min(1, outL)))
+                            r.ptr[ri] = Float(max(-1, min(1, outR)))
+                            continue
+                        }
                         // Crossfeed: a delayed, lowpassed
                         // copy of each ear into the other,
                         // the way sound wraps around the

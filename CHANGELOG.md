@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.123
+
+- 360°サラウンドの作り方が変わった。今まではクロスフィードと音場拡張で疑似的に広げていたが、これからはステレオ音源の左右を別々の入力としてシステムの空間ミキサー（SpatialMixer）に接続し、前方左右30度に置いた仮想スピーカーとしてヘッドホン向けにレンダリングする。頭の向きを検知できるヘッドホンでは、頭を回しても仮想スピーカーが部屋の中に留まる形に追従する。パノラマはその音場に初期反射と軽いルームリバーブを加える形のまま。空間ミキサーが使えない環境では今までの方式に自動で切り替わり、音が途切れることはない。どちらも初期設定はオフで、オフの間は今までどおりの音のまま。切り替えは再生中でもその場で効く。
+
+- The 360 surround is now built a different way. Instead of widening the field with crossfeed, the left and right channels enter the system spatial mixer (SpatialMixer) as separate inputs and are rendered for headphones as virtual loudspeakers standing 30 degrees to the front left and front right. With headphones that report head orientation, the virtual loudspeakers stay fixed in the room as the head turns. Panorama still adds early reflections and a light room reverb on top of that field. Where the spatial mixer cannot be used, the previous method takes over automatically and the sound never drops out. Both settings still start off, and while they are off the sound is exactly as before. Switching takes effect during playback.
+
 ## v17.33.122
 
 - 設定の「再生」に「360°サラウンドを有効にする」と「360°パノラマを有効にする」が加わった。どちらも初期設定はオフで、オフの間は今までどおりの音のまま。サラウンドを有効にすると、ステレオ音源が頭の周りに広がる音場に変換されて出力される。頭の向きを検知できるヘッドホンを接続している場合は、頭を回しても音場が部屋の中に留まる形に追従する。パノラマはサラウンドに初期反射と軽いルームリバーブを加えたもので、部屋の広がりも感じられる音になる。パノラマだけを有効にした場合もサラウンドの処理を含めて再生される。切り替えは再生中でもその場で効き、音量が跳ねないよう短く滑らかに移る。ヘッドホンでの使用がおすすめ。イコライザ、Sing、クロスフェードは今までどおり併用できる。
