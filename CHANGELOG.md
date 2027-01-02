@@ -1,5 +1,13 @@
 # Changelog
 
+## v17.33.151
+
+- 設定のアプリアイコン選択に、前の赤いアイコンを「クラシック」として残しました。「クリア」の選択肢は出さないようにしました。デフォルトアイコンのダーク用素材を背景透過に、色付き・クリア表示の元になる素材を黒地に明るいマークのグレースケールに作り直し、ホーム画面のクリア表示に反映される形にしました。
+
+### English
+
+- Kept the previous red icon in the app icon picker in Settings as "Classic", and removed the "Clear" choice. Rebuilt the default icon's dark artwork with a transparent background and its tinted/clear source artwork as a bright mark on black in grayscale, so the Home Screen clear appearance reflects it.
+
 ## v17.33.150
 
 - アプリアイコンを新しいデザインにしました。デフォルトは白地に黒の再生マーク、ダーク表示では黒地に白のマークになります。設定のアプリアイコン選択に「クリア」を追加しました（ライトでは明るいグレー、ダークでは濃いグレーのガラス風です）。

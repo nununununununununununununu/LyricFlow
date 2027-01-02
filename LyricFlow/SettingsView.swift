@@ -1762,7 +1762,7 @@ struct AppIconChoice: Identifiable {
 
     static let all: [AppIconChoice] = [
         .init(alternateName: nil, previewName: "Default", label: "デフォルト"),
-        .init(alternateName: "AppIcon-Clear", previewName: "Clear", label: "クリア"),
+        .init(alternateName: "AppIcon-Classic", previewName: "Classic", label: "クラシック"),
         .init(alternateName: "AppIcon-Pink", previewName: "Pink", label: "ピンク"),
         .init(alternateName: "AppIcon-Orange", previewName: "Orange", label: "オレンジ"),
         .init(alternateName: "AppIcon-Yellow", previewName: "Yellow", label: "イエロー"),
