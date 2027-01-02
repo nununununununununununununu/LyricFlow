@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.134
+
+- 検索画面のセレクター（LyricFlow／ライブラリ）を検索バーの下に固定した。結果をスクロールしても消えず、検索確定後に切り替わるフィルターチップも同じ位置に固定される。出し分けの条件と大きさは今までどおり。
+
+- The LyricFlow / Library selector on the search screen is now pinned under the search bar, so it stays put while results scroll beneath it. The filter chips that replace it once a search is confirmed are pinned in the same place. When each appears, and their sizes, are unchanged.
+
 ## v17.33.133
 
 - 検索画面の入力欄をシステム標準の検索バーにした。自作の入力欄と隣のバツボタン、欄内のクリアボタンは外し、タイトル「検索」とアカウントアイコンはナビゲーションバーに置いた。検索バーはナビゲーションバーの下に常時表示され、入力中のデバウンス検索、検索キーでの確定、セグメント（LyricFlow／ライブラリ）とフィルターチップ、最近検索された項目は今までどおり。閉じるときは標準のキャンセルボタンを使う。

@@ -6379,27 +6379,59 @@ struct SearchView: View {
         }
     }
 
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                if searching, confirmedQuery.isEmpty
-                    || confirmedQuery != query.trimmingCharacters(in: .whitespaces) {
+    /// The segment shows while searching before the
+    /// query is confirmed; the kind filter chips take
+    /// its place once it is.
+    private var showsSegment: Bool {
+        searching && (confirmedQuery.isEmpty
+            || confirmedQuery != query.trimmingCharacters(in: .whitespaces))
+    }
+
+    private var showsFilterChips: Bool {
+        searching && segment == 0 && !confirmedQuery.isEmpty
+            && confirmedQuery == query.trimmingCharacters(in: .whitespaces)
+    }
+
+    /// The segment and the filter chips, pinned under
+    /// the search bar so they stay put while the
+    /// results scroll beneath them. Both rows share
+    /// one fixed height, so swapping between them
+    /// does not move the content.
+    @ViewBuilder
+    private var pinnedControls: some View {
+        if showsSegment || showsFilterChips {
+            Group {
+                if showsSegment {
                     Picker("", selection: $segment) {
                         Text("LyricFlow").tag(0)
                         Text("ライブラリ").tag(1)
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
-                }
-                if searching, segment == 0, !confirmedQuery.isEmpty,
-                   confirmedQuery == query.trimmingCharacters(in: .whitespaces) {
+                } else {
                     filterChips
                 }
+            }
+            .frame(height: 34)
+            .padding(.horizontal, 16)
+            .padding(.top, 2)
+            .padding(.bottom, 16)
+            .frame(maxWidth: .infinity)
+            .background(.bar)
+        }
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
                 content
             }
             .padding(.horizontal, 16)
             .padding(.top, 2)
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            pinnedControls
         }
         .navigationTitle("検索")
         .navigationBarTitleDisplayMode(.large)
