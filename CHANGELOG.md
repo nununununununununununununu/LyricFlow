@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.129
+
+- 360°サラウンドや360°パノラマを有効にしたときにアプリが落ちる問題を直した。頭の向きの取得に必要な使用目的の記載がアプリ側に無く、対応ヘッドホン接続時にモーションの取得を始めた時点でシステムに終了させられていた。記載を追加したので、初回はモーションとフィットネスの許可ダイアログが表示される。許可しなくてもサラウンド自体は使え、頭の向きへの追従だけが行われない。
+
+- Fixed the app closing when 360 surround or 360 panorama was turned on. The usage description required for head-orientation data was missing, so the system terminated the app as soon as motion updates started with a capable headphone connected. The description is now included; the motion permission prompt appears on first use. Declining it still allows the surround itself, only head tracking stays off.
+
 ## v17.33.128
 
 - 360°サラウンドまたは360°パノラマが有効な間、プレイヤーのシークバー中央に「360°」のバッジが表示されるようになった。Dolby Atmos表示と同じ場所・同じ濃さで、両方出るときは横に並ぶ。設定を切り替えると再生中でもその場で表示が変わる。

@@ -54,6 +54,8 @@
     </array>
     <key>NSPhotoLibraryAddUsageDescription</key>
     <string>Replayの共有カードや歌詞カードを写真に保存するために使います。</string>
+    <key>NSMotionUsageDescription</key>
+    <string>対応するヘッドホンの頭の向きに合わせて、360°サラウンドの音場を追従させるために使います。</string>
     <key>LSRequiresIPhoneOS</key>
     <true/>
     <key>UIBackgroundModes</key>
