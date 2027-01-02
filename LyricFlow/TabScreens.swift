@@ -6621,7 +6621,13 @@ struct SearchView: View {
                 .frame(maxWidth: .infinity)
             }
         }
-        .background(.bar)
+        // The header background matches the
+        // screen background exactly, so no
+        // material band shows behind the
+        // capsule or along the header's
+        // bottom edge, while staying opaque
+        // over the scrolling content.
+        .background(Color(.systemBackground))
     }
 
     private var searchBottomContentMargin: CGFloat {

@@ -1,5 +1,13 @@
 # Changelog
 
+## v17.33.148
+
+- 検索画面の固定ヘッダーの背景を画面背景と同色にし、検索バーの裏とヘッダーの下端に灰色の帯が見えていたのを消しました。
+
+### English
+
+- Matched the search screen's pinned header background to the screen background, removing the grey band behind the search bar and along the header's bottom edge.
+
 ## v17.33.147
 
 - 検索バーのカプセルの高さを44ptから38ptに細くしました。
