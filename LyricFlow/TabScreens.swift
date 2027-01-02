@@ -6303,55 +6303,82 @@ private enum GenreCardCache {
     }
 }
 
-/// Reads the search activation state that the
-/// system search bar publishes to its content and
-/// mirrors it into a binding, handing the content
-/// the action that dismisses search.
-private struct SearchActivationScope<Content: View>: View {
-    @Environment(\.isSearching) private var isSearching
-    @Environment(\.dismissSearch) private var dismissSearch
-    @Binding var active: Bool
-    @ViewBuilder let content: (DismissSearchAction) -> Content
+/// The system search text field, with its
+/// magnifying glass and clear button, hosted
+/// in a capsule the caller draws. The field
+/// itself stays transparent so the capsule
+/// material shows through, and its height is
+/// fixed by the caller, so the clear button
+/// appearing on the first character cannot
+/// stretch the row.
+private struct SearchTextField: UIViewRepresentable {
+    @Binding var text: String
+    @Binding var isFocused: Bool
+    let placeholder: String
+    let onSubmit: () -> Void
 
-    var body: some View {
-        content(dismissSearch)
-            .onAppear { active = isSearching }
-            .onChange(of: isSearching) { _, newValue in
-                active = newValue
-            }
+    func makeUIView(context: Context) -> UISearchTextField {
+        let field = UISearchTextField()
+        field.placeholder = placeholder
+        field.returnKeyType = .search
+        field.autocapitalizationType = .none
+        field.autocorrectionType = .no
+        field.clearButtonMode = .whileEditing
+        field.font = .preferredFont(forTextStyle: .body)
+        field.backgroundColor = .clear
+        field.borderStyle = .none
+        field.delegate = context.coordinator
+        field.addTarget(context.coordinator,
+                        action: #selector(Coordinator.editingChanged(_:)),
+                        for: .editingChanged)
+        field.setContentHuggingPriority(.required, for: .vertical)
+        field.setContentCompressionResistancePriority(.required, for: .vertical)
+        return field
     }
-}
 
-/// Places the system search field. On iOS 26 the
-/// toolbar placement hosts the field as its own
-/// glass capsule in the bottom toolbar, with the
-/// round close button the system pairs with it
-/// while searching. Claiming a bottom bar slot
-/// with a default toolbar item instead puts a
-/// navigation bottom toolbar in the same strip
-/// the tab bar and its bottom accessory occupy:
-/// the field ends up hidden behind them and the
-/// scroll content loses the bottom inset the tab
-/// chrome normally supplies, running underneath
-/// both. The navigation bar drawer placement used
-/// on older systems keeps the field flat under
-/// the title with a text cancel button, so it
-/// stays only there.
-private struct SearchFieldPlacementModifier: ViewModifier {
-    @Binding var query: String
+    func updateUIView(_ field: UISearchTextField, context: Context) {
+        context.coordinator.parent = self
+        if field.text != text {
+            field.text = text
+        }
+        if isFocused, !field.isFirstResponder {
+            DispatchQueue.main.async { field.becomeFirstResponder() }
+        } else if !isFocused, field.isFirstResponder {
+            DispatchQueue.main.async { field.resignFirstResponder() }
+        }
+    }
 
-    @ViewBuilder
-    func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
-            content
-                .searchable(text: $query,
-                            placement: .toolbar,
-                            prompt: "アーティスト、曲、歌詞、その他")
-        } else {
-            content
-                .searchable(text: $query,
-                            placement: .navigationBarDrawer(displayMode: .always),
-                            prompt: "アーティスト、曲、歌詞、その他")
+    func makeCoordinator() -> Coordinator {
+        Coordinator(parent: self)
+    }
+
+    final class Coordinator: NSObject, UITextFieldDelegate {
+        var parent: SearchTextField
+
+        init(parent: SearchTextField) {
+            self.parent = parent
+        }
+
+        @objc func editingChanged(_ field: UISearchTextField) {
+            parent.text = field.text ?? ""
+        }
+
+        func textFieldDidBeginEditing(_ textField: UITextField) {
+            DispatchQueue.main.async { self.parent.isFocused = true }
+        }
+
+        func textFieldDidEndEditing(_ textField: UITextField) {
+            DispatchQueue.main.async { self.parent.isFocused = false }
+        }
+
+        func textFieldShouldReturn(_ textField: UITextField) -> Bool {
+            parent.onSubmit()
+            return true
+        }
+
+        func textFieldShouldClear(_ textField: UITextField) -> Bool {
+            parent.text = ""
+            return true
         }
     }
 }
@@ -6387,7 +6414,7 @@ struct SearchView: View {
     @State private var showSettings: Bool = false
     @State private var segment: Int = 0
     @State private var searchTask: Task<Void, Never>?
-    @State private var searchActive: Bool = false
+    @State private var fieldFocused: Bool = false
 
     private let categories: [SearchCategory] = [
         SearchCategory(label: "J-Pop", color: Color(red: 0.20, green: 0.48, blue: 0.83), query: "J-Pop", tokens: ["J-Pop"]),
@@ -6409,9 +6436,9 @@ struct SearchView: View {
         GridItem(.flexible(), spacing: 12)
     ]
 
-    /// The search UI is in its active state while the system
+    /// The search UI is in its active state while the
     /// search field is focused or a query is present.
-    private var searching: Bool { searchActive || !query.isEmpty }
+    private var searching: Bool { fieldFocused || !query.isEmpty }
 
     /// The search tab's account icon in a Liquid
     /// Glass circle 2pt wider than the icon
@@ -6454,44 +6481,107 @@ struct SearchView: View {
             && confirmedQuery == query.trimmingCharacters(in: .whitespaces)
     }
 
-    /// The segment and the filter chips, pinned under
-    /// the search bar so they stay put while the
-    /// results scroll beneath them. Both rows share
-    /// one fixed height, so swapping between them
-    /// does not move the content.
+    /// The search field as its own glass capsule:
+    /// Liquid Glass on iOS 26, the flat capsule
+    /// fill with a hairline border on older
+    /// systems. The height is fixed, so the clear
+    /// button appearing while typing does not
+    /// stretch the row.
     @ViewBuilder
-    private var pinnedControls: some View {
-        if showsSegment || showsFilterChips {
-            Group {
-                if showsSegment {
-                    Picker("", selection: $segment) {
-                        Text("LyricFlow").tag(0)
-                        Text("ライブラリ").tag(1)
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                } else {
-                    filterChips
-                }
-            }
-            .frame(height: 34)
-            .padding(.horizontal, 16)
-            .padding(.top, 2)
-            .padding(.bottom, 16)
-            .frame(maxWidth: .infinity)
-            .background(.bar)
+    private var searchCapsule: some View {
+        let field = SearchTextField(text: $query,
+                                    isFocused: $fieldFocused,
+                                    placeholder: "アーティスト、曲、歌詞、その他") {
+            runSearchNow()
+        }
+        .padding(.horizontal, 8)
+        .frame(height: 44)
+        .frame(maxWidth: .infinity)
+        if #available(iOS 26.0, *) {
+            field.glassEffect(.regular, in: Capsule())
+        } else {
+            field
+                .background(Color(.secondarySystemBackground), in: Capsule())
+                .overlay(Capsule().stroke(Color.primary.opacity(0.08), lineWidth: 1))
         }
     }
 
+    /// The round close button beside the capsule,
+    /// shown only while searching. It clears the
+    /// query and drops focus, which resets the
+    /// results and returns to the categories.
+    @ViewBuilder
+    private var searchCloseButton: some View {
+        let button = Button {
+            closeSearch()
+        } label: {
+            Image(systemName: "xmark")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(.primary)
+                .frame(width: 36, height: 36)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        if #available(iOS 26.0, *) {
+            button.glassEffect(.regular, in: Circle())
+        } else {
+            button
+                .background(Color(.secondarySystemBackground), in: Circle())
+                .overlay(Circle().stroke(Color.primary.opacity(0.08), lineWidth: 1))
+        }
+    }
+
+    private func closeSearch() {
+        query = ""
+        fieldFocused = false
+    }
+
+    /// The search row and, under it, the segment
+    /// or the filter chips, pinned at the top so
+    /// they stay put while the results scroll
+    /// beneath them. The segment and the chips
+    /// share one fixed height, so swapping
+    /// between them does not move the content.
+    /// Nothing here claims a bottom bar slot, so
+    /// the tab bar and its bottom accessory keep
+    /// supplying the bottom inset the scroll
+    /// content relies on.
+    private var pinnedHeader: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                searchCapsule
+                if searching {
+                    searchCloseButton
+                        .transition(.scale(scale: 0.6).combined(with: .opacity))
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+            .padding(.bottom, (showsSegment || showsFilterChips) ? 10 : 12)
+            .animation(.easeInOut(duration: 0.25), value: searching)
+            if showsSegment || showsFilterChips {
+                Group {
+                    if showsSegment {
+                        Picker("", selection: $segment) {
+                            Text("LyricFlow").tag(0)
+                            Text("ライブラリ").tag(1)
+                        }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+                    } else {
+                        filterChips
+                    }
+                }
+                .frame(height: 34)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 12)
+                .frame(maxWidth: .infinity)
+            }
+        }
+        .background(.bar)
+    }
+
     var body: some View {
-        // The search bar itself is attached below,
-        // outside this scope, with no presentation
-        // binding: a binding that starts false keeps
-        // the bar from ever being presented, while
-        // the placements used here show it at all times.
-        // Whether search is active is read back from
-        // the environment inside the scope instead.
-        SearchActivationScope(active: $searchActive) { dismissSearch in
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 content
@@ -6501,7 +6591,7 @@ struct SearchView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .safeAreaInset(edge: .top, spacing: 0) {
-            pinnedControls
+            pinnedHeader
         }
         .navigationTitle("検索")
         .navigationBarTitleDisplayMode(.large)
@@ -6528,7 +6618,7 @@ struct SearchView: View {
             // stay up until the keyboard's own search button was
             // pressed) and files the song under recent searches
             // when it was picked from a search context.
-            dismissSearch()
+            fieldFocused = false
             if let track = player.currentTrack,
                results.contains(where: { $0.videoId == track.videoId
                     || ($0.isAppleCatalogPlaceholder
@@ -6540,9 +6630,6 @@ struct SearchView: View {
                 searchHistory.record(track)
             }
         }
-        }
-        .modifier(SearchFieldPlacementModifier(query: $query))
-        .onSubmit(of: .search) { runSearchNow() }
         .navigationDestination(isPresented: $showSettings) {
             SettingsView()
         }

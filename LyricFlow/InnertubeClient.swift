@@ -808,7 +808,7 @@ final class InnertubeClient {
     /// Cached per id — the answer never changes for a
     /// given video.
     func musicVideoType(videoId: String) async -> String? {
-        let key = "mvType:" + videoId
+        let key = "mvType2:" + videoId
         if let saved = UserDefaults.standard.string(forKey: key) { return saved }
         var body = webRemixContext()
         body["videoId"] = videoId
@@ -895,13 +895,20 @@ final class InnertubeClient {
         // to pass silently; a video-still thumbnail
         // (ytimg) is the tell then, since album audio
         // carries album art.
+        let looksLikeVideo = track.thumbnailURLString.contains("ytimg.com")
         let type: String?
-        if let known = track.musicVideoType {
+        if let known = track.musicVideoType,
+           !(known == "MUSIC_VIDEO_TYPE_ATV" && looksLikeVideo) {
             type = known
         } else {
+            // Album audio carries album art, so a
+            // row labelled album audio over a video
+            // still is not taken at its word: the
+            // label can ride in from a feed row
+            // whose type belonged to another video.
+            // Ask the player metadata instead.
             type = await musicVideoType(videoId: track.videoId)
         }
-        let looksLikeVideo = track.thumbnailURLString.contains("ytimg.com")
         if type == "MUSIC_VIDEO_TYPE_ATV", excludedId == nil {
             if track.unavailable,
                let substitute = await albumAudioVersion(
@@ -1509,7 +1516,7 @@ final class InnertubeClient {
     /// asking the network, for callers deciding
     /// whether a kept copy can be trusted.
     func cachedMusicVideoType(videoId: String) -> String? {
-        UserDefaults.standard.string(forKey: "mvType:" + videoId)
+        UserDefaults.standard.string(forKey: "mvType2:" + videoId)
     }
 
     /// The cached album-audio substitution for a
@@ -2589,11 +2596,25 @@ final class InnertubeClient {
     /// video are told apart here, in the feed,
     /// without a player metadata round trip.
     private func rendererMusicVideoType(
-        _ renderer: [String: Any]) -> String? {
+        _ renderer: [String: Any], videoId: String) -> String? {
+        // Only the config riding on this row's own
+        // watch endpoint counts: a renderer also
+        // carries menu and radio endpoints, and
+        // taking the first type found anywhere in
+        // it could label the row with another
+        // video's type, which then stuck in the
+        // type cache and let an MV pass as album
+        // audio.
         func walk(_ value: Any) -> String? {
             if let dict = value as? [String: Any] {
-                if let config = dict["watchEndpointMusicConfig"]
+                if let endpoint = dict["watchEndpoint"]
                     as? [String: Any],
+                   endpoint["videoId"] as? String == videoId,
+                   let configs = endpoint[
+                       "watchEndpointMusicSupportedConfigs"]
+                       as? [String: Any],
+                   let config = configs["watchEndpointMusicConfig"]
+                       as? [String: Any],
                    let type = config["musicVideoType"] as? String,
                    !type.isEmpty {
                     return type
@@ -2654,7 +2675,7 @@ final class InnertubeClient {
             if parts.count >= 1 { artist = parts[0] }
             if parts.count >= 2 { album = parts[1] }
         }
-        let videoType = rendererMusicVideoType(renderer)
+        let videoType = rendererMusicVideoType(renderer, videoId: videoId)
         if let videoType {
             // Seed the type cache from the feed:
             // the player metadata lookup this
@@ -2662,7 +2683,7 @@ final class InnertubeClient {
             // leave an MV playing as if it were
             // the album audio.
             UserDefaults.standard.set(
-                videoType, forKey: "mvType:" + videoId)
+                videoType, forKey: "mvType2:" + videoId)
         }
         return Track(
             videoId: videoId,
@@ -3366,7 +3387,7 @@ final class InnertubeClient {
             matches.append((candidate, index))
         }
         func rank(_ entry: (candidate: Track, order: Int))
-            -> (Int, Int, Int, Int, Int, Int) {
+            -> (Int, Int, Int, Int, Int, Int, Int) {
             let candidate = entry.candidate
             let candidateAlbum = LyricsClient.normalizedForMatch(
                 Self.releaseBaseTitle(candidate.displayAlbum))
@@ -3382,8 +3403,16 @@ final class InnertubeClient {
                 ? abs(candidate.durationSeconds - song.durationSeconds)
                 : Int.max
             let playableRank = candidate.unavailable ? 1 : 0
-            return (albumRank, titleRank, playableRank,
-                    artRank, lengthRank, entry.order)
+            // Confirmed album audio ahead of
+            // playability: a playable music video on
+            // the same album under the same title
+            // otherwise beat the greyed-out album
+            // track, and the MV edit played.
+            let typeRank = candidate.musicVideoType
+                == "MUSIC_VIDEO_TYPE_ATV" ? 0 : 1
+            return (albumRank, titleRank, typeRank,
+                    playableRank, artRank, lengthRank,
+                    entry.order)
         }
         return matches.min { rank($0) < rank($1) }?.candidate
     }

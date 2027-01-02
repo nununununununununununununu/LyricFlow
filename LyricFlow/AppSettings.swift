@@ -238,7 +238,7 @@ enum AppSettings {
         let defaults = UserDefaults.standard
         let prefixes = [
             "amArtistInfo", "amComposer", "jlComposer", "mbComposer",
-            "mvType:", "atvVersion", "altVersion",
+            "mvType:", "mvType2:", "atvVersion", "altVersion",
             "motion1:", "motion2:", "motion3:", "motion4:", "motion5:",
             "motion6:", "motion7:", "motion8:", "motion9:",
             "tall1:", "genreCardArtwork:", "genreCardColor:"

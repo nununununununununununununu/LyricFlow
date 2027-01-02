@@ -1,5 +1,17 @@
 # Changelog
 
+## v17.33.140
+
+- 検索バーを画面上部に固定した、独立したガラスのカプセルにした。標準検索バーは下部カプセルか上部の平たい欄のどちらかで、上部カプセルと丸いバツボタンは両立しなかったため、システムの検索テキストフィールドをカプセルに入れて上部に置く形にした。検索中は隣に丸いバツボタンが出て、押すとクエリが消えてジャンル表示に戻る。セレクター（LyricFlow／ライブラリ）とフィルターチップは検索バーの下に固定されたまま。入力で欄が膨らむことはなく、タブバーとミニプレイヤーは他のタブと同じ形で表示され、結果がその下に潜り込むこともない。
+
+- The search bar is now its own glass capsule pinned at the top of the screen. The system search bar only offered a bottom capsule or a flat field at the top, neither with the round close button, so the system search text field now sits in a capsule at the top instead. While searching, a round close button appears beside it; tapping it clears the query and returns to the genres. The LyricFlow / Library selector and the filter chips stay pinned under the bar, the field no longer swells while typing, and the tab bar and mini player render as on every other tab with results no longer running underneath them.
+
+## v17.33.139
+
+- アルバム音源がある曲でMV音源が再生されることがある問題を直した。検索の一致候補で、同じアルバム・同じ曲名の再生できるMVが、グレー表示のアルバム音源より優先されることがあったため、確認できたアルバム音源を再生可否より優先するようにした。あわせて、曲の種別（アルバム音源かMVか）はその行自身のものだけを採用し、動画スチルの行がアルバム音源と表示されている場合は再生前に種別を確認し直すようにした。以前の種別キャッシュは使わず、確認し直す。
+
+- Fixed the music video edit sometimes playing for a song that has an album version. In search matching, a playable music video on the same album under the same title could outrank the greyed-out album track; confirmed album audio now ranks ahead of playability. A row's type (album audio or music video) is also taken only from that row's own endpoint, a row labelled album audio over a video still is rechecked before playback, and the old type cache is no longer trusted.
+
 ## v17.33.138
 
 - 検索タブだけタブバー周りが崩れる問題を直した。下部ツールバーの検索スロットを確保する形が、タブバーとミニプレイヤーのアクセサリと同じ場所を取り合い、検索バーが隠れて結果がその下に潜り込んでいた。検索バーの配置指定そのものをツールバー配置に切り替え、独立したガラスのカプセルと丸いバツボタンのまま、タブバーとミニプレイヤーは他のタブと同じ形で表示される。
