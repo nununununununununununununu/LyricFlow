@@ -4278,6 +4278,7 @@ struct TrackCreditsView: View {
     var provider: String?
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var player: PlayerController
+    @AppStorage(AppSettings.accentKey) private var accentName: String = "red"
     @State private var credits: SongCredits?
     @State private var loading = true
     @State private var showLyrics = false
@@ -4407,6 +4408,10 @@ struct TrackCreditsView: View {
         player.currentTrack?.videoId == track.videoId
     }
 
+    private var creditsAccentColor: Color {
+        accentName == "blue" ? .primary : .red
+    }
+
     private var playButton: some View {
         Button {
             if isCurrentTrack {
@@ -4423,7 +4428,7 @@ struct TrackCreditsView: View {
                      ? "一時停止" : "再生")
                     .font(.system(size: 17, weight: .semibold))
             }
-            .foregroundStyle(.red)
+            .foregroundStyle(creditsAccentColor)
             .frame(width: 184, height: 48)
             .background(Capsule().fill(
                 Color(uiColor: .secondarySystemGroupedBackground)))
@@ -4438,7 +4443,7 @@ struct TrackCreditsView: View {
             HStack(spacing: 14) {
                 Image(systemName: "quote.bubble")
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(.red)
+                    .foregroundStyle(creditsAccentColor)
                     .frame(width: 30, height: 30)
                     .overlay(RoundedRectangle(cornerRadius: 10)
                         .stroke(Color(uiColor: .separator), lineWidth: 1))

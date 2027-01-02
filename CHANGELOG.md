@@ -1,5 +1,13 @@
 # Changelog
 
+## v17.33.157
+
+- アクセントカラーがブルーの時は、クレジット画面の再生ボタンと「歌詞を表示」のアイコンを赤ではなく黒で表示する形にしました。それ以外のアクセントカラーでは今までどおり赤です。
+
+### English
+
+- When the accent colour is blue, the play button and the lyrics icon on the credits screen are now black instead of red. With every other accent colour they stay red as before.
+
 ## v17.33.156
 
 - クレジットの歌詞シートで、上の閉じる・コピー・共有の3つのボタンをLiquid Glassにしました。形・大きさ・配置とアイコンの濃さは今までどおりです。
