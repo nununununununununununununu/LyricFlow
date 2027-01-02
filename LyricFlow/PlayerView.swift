@@ -4358,7 +4358,11 @@ struct TrackCreditsView: View {
             loading = false
         }
         .sheet(isPresented: $showLyrics) {
-            CreditsLyricsView(track: track)
+            CreditsLyricsView(
+                track: track,
+                creators: sections
+                    .first { $0.title == "作詞／作曲" }?
+                    .entries.map(\.name) ?? [])
         }
     }
 
@@ -4552,7 +4556,17 @@ struct TrackCreditsView: View {
 /// view, so a long press can select and
 /// copy any part of it, across paragraphs.
 private struct SelectableLyricsTextView: UIViewRepresentable {
-    var text: String
+    /// One run of text with its own alignment:
+    /// a lyric line on its part's side, or a
+    /// whole paragraph on the left when the
+    /// song carries no part data.
+    struct Block: Equatable {
+        var text: String
+        var trailing: Bool = false
+        var spacingAfter: CGFloat = 20
+    }
+
+    var blocks: [Block]
 
     func makeUIView(context: Context) -> UITextView {
         let view = UITextView()
@@ -4568,24 +4582,33 @@ private struct SelectableLyricsTextView: UIViewRepresentable {
     }
 
     func updateUIView(_ view: UITextView, context: Context) {
-        let styled = Self.styled(text)
+        let styled = Self.styled(blocks)
         if view.attributedText != styled {
             view.attributedText = styled
         }
     }
 
-    private static func styled(_ text: String) -> NSAttributedString {
-        let paragraph = NSMutableParagraphStyle()
-        paragraph.lineSpacing = 5
-        paragraph.paragraphSpacing = 20
-        return NSAttributedString(
-            string: text,
-            attributes: [
-                .font: UIFont.systemFont(
-                    ofSize: 16, weight: .bold),
-                .foregroundColor: UIColor.label,
-                .paragraphStyle: paragraph
-            ])
+    private static func styled(_ blocks: [Block]) -> NSAttributedString {
+        let result = NSMutableAttributedString()
+        for (offset, block) in blocks.enumerated() {
+            let paragraph = NSMutableParagraphStyle()
+            paragraph.lineSpacing = 5
+            paragraph.paragraphSpacing = block.spacingAfter
+            paragraph.alignment = block.trailing ? .right : .left
+            let piece = NSAttributedString(
+                string: block.text,
+                attributes: [
+                    .font: UIFont.systemFont(
+                        ofSize: 16, weight: .bold),
+                    .foregroundColor: UIColor.label,
+                    .paragraphStyle: paragraph
+                ])
+            result.append(piece)
+            if offset < blocks.count - 1 {
+                result.append(NSAttributedString(string: "\n"))
+            }
+        }
+        return result
     }
 }
 
@@ -4605,6 +4628,10 @@ private struct CreditsTopBarButtonGlass: ViewModifier {
 
 private struct CreditsLyricsView: View {
     var track: Track
+    /// The song's creators as the credits
+    /// screen names them, shown under the
+    /// lyric; empty when none are known.
+    var creators: [String] = []
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var customLyrics = CustomLyricsStore.shared
     @State private var state: LyricsLoadState = .loading
@@ -4627,6 +4654,17 @@ private struct CreditsLyricsView: View {
                 let result = try await LyricsClient.shared
                     .fetchLyrics(for: track)
                 state = .loaded(result)
+                // Part data (who sings which line)
+                // attaches after the lyric is on
+                // screen, the same way the lyrics
+                // screen takes it, so the sheet
+                // never waits on it.
+                if let merged = await LyricsClient.shared
+                    .applyLrcRedParts(to: result, track: track) {
+                    LyricsClient.shared.storeInCache(
+                        merged, for: track)
+                    state = .loaded(merged)
+                }
             } catch {
                 state = .failed("歌詞が見つかりませんでした。")
             }
@@ -4742,8 +4780,7 @@ private struct CreditsLyricsView: View {
                     .padding(32)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                SelectableLyricsTextView(
-                    text: paragraphs.joined(separator: "\n\n"))
+                SelectableLyricsTextView(blocks: blocks)
             }
         }
     }
@@ -4766,6 +4803,66 @@ private struct CreditsLyricsView: View {
             return Self.paragraphs(fromPlain: plain)
         }
         return []
+    }
+
+    /// The lyric as aligned blocks for the
+    /// selectable text view. Synced lyrics
+    /// keep one block per line so a part
+    /// line can sit on its side; the break
+    /// between paragraphs widens the space
+    /// after the line before it. Plain
+    /// lyrics stay whole paragraphs on the
+    /// left. The creators follow under the
+    /// lyric when they are known.
+    private var blocks: [SelectableLyricsTextView.Block] {
+        guard case .loaded(let result) = state else { return [] }
+        var blocks: [SelectableLyricsTextView.Block] = []
+        if let synced = result.syncedLines, !synced.isEmpty {
+            let applied = customLyrics.applied(
+                lines: synced, videoId: track.videoId).lines
+            let sides = applied.partSides
+            for (position, line) in applied.enumerated() {
+                let text = line.text.trimmingCharacters(
+                    in: .whitespacesAndNewlines)
+                if text.isEmpty { continue }
+                var spacing: CGFloat = 5
+                if position + 1 < applied.count,
+                   Self.breaksBefore(applied[position + 1],
+                                     after: line) {
+                    spacing = 20
+                }
+                blocks.append(.init(
+                    text: text,
+                    trailing: sides.indices.contains(position)
+                        && sides[position] == .trailing,
+                    spacingAfter: spacing))
+            }
+        } else {
+            blocks = paragraphs.map { .init(text: $0) }
+        }
+        let names = creatorNames(result: result)
+        if !blocks.isEmpty, !names.isEmpty {
+            blocks[blocks.count - 1].spacingAfter = 20
+            blocks.append(.init(
+                text: "作成: " + names.joined(separator: "、")))
+        }
+        return blocks
+    }
+
+    /// The creators to name under the lyric:
+    /// the credits screen's list first, then
+    /// the name the lyric's own credit block
+    /// carries.
+    private func creatorNames(result: LyricsResult) -> [String] {
+        let known = creators
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+        if !known.isEmpty { return known }
+        guard let composer = result.composer else { return [] }
+        return composer
+            .components(separatedBy: "、")
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
     }
 
     private var shareText: String {

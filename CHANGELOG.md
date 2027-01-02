@@ -1,5 +1,13 @@
 # Changelog
 
+## v17.33.160
+
+- クレジットの歌詞シートで、パート分けのある歌詞は主旋律を左、コーラスを右に分けて表示する形にしました。歌詞の下には作成者も出ます。分けのない歌詞は今までどおり左寄せです。
+
+### English
+
+- In the credits lyrics sheet, lyrics with part data now sit split left and right, the main line on the left and the chorus on the right, with the creators named under the lyric. Lyrics without part data stay left-aligned as before.
+
 ## v17.33.159
 
 - アプリ内のバツボタンのバツアイコンを少し大きくしました。ボタンの円の大きさと配置は今までどおりです。
