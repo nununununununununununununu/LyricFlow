@@ -6548,6 +6548,25 @@ struct SearchView: View {
     /// content relies on.
     private var pinnedHeader: some View {
         VStack(spacing: 0) {
+            // The heading lives in the pinned
+            // header itself, in the same form as
+            // the other tabs' headings. A large
+            // navigation title combined with the
+            // top safe-area inset left the title
+            // undrawn with only its reserved space
+            // showing as a blank band.
+            HStack(alignment: .center) {
+                Text("検索")
+                    .font(.largeTitle.weight(.bold))
+                    .foregroundStyle(.primary)
+                Spacer()
+                if !searching {
+                    accountButton
+                }
+            }
+            .frame(height: 44)
+            .padding(.horizontal, 16)
+            .padding(.top, 2)
             HStack(spacing: 10) {
                 searchCapsule
                 if searching {
@@ -6581,6 +6600,13 @@ struct SearchView: View {
         .background(.bar)
     }
 
+    private var searchBottomContentMargin: CGFloat {
+        if #available(iOS 26.0, *) {
+            return 148
+        }
+        return 0
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
@@ -6590,29 +6616,22 @@ struct SearchView: View {
             .padding(.top, 2)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        // The tab chrome does not inset this
+        // scroll view's bottom, so the last rows
+        // slide under the mini player and the tab
+        // bar. Reserve their combined height as
+        // a content margin (indicators included)
+        // so the end of the list rests above
+        // both. Older systems already get the
+        // manual floating-chrome inset below.
+        .contentMargins(.bottom, searchBottomContentMargin,
+                        for: .scrollContent)
+        .contentMargins(.bottom, searchBottomContentMargin,
+                        for: .scrollIndicators)
         .safeAreaInset(edge: .top, spacing: 0) {
             pinnedHeader
         }
-        .navigationTitle("検索")
-        .navigationBarTitleDisplayMode(.large)
-        .toolbar {
-            if !searching {
-                if #available(iOS 26.0, *) {
-                    // The icon carries its own glass
-                    // circle, so the toolbar item's
-                    // shared glass background stays
-                    // hidden and only one circle shows.
-                    ToolbarItem(placement: .topBarTrailing) {
-                        accountButton
-                    }
-                    .sharedBackgroundVisibility(.hidden)
-                } else {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        accountButton
-                    }
-                }
-            }
-        }
+        .toolbar(.hidden, for: .navigationBar)
         .onChange(of: player.currentTrack?.videoId) { _, _ in
             // Playing a song dismisses the keyboard (it used to
             // stay up until the keyboard's own search button was

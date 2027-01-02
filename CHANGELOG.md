@@ -1,5 +1,15 @@
 # Changelog
 
+## v17.33.144
+
+- 検索画面の上部の空白をなくし、「検索」の見出しとアカウントアイコンがカプセルの直上に表示されるようにしました。他のタブと同じ自前の見出しの形です。
+- 検索結果やジャンル一覧の最後の行がミニプレイヤーとタブバーの下に潜り込まないよう、下端の余白を確保しました。
+
+### English
+
+- Removed the blank band at the top of the search screen; the Search heading and account icon now sit directly above the capsule, in the same heading form as the other tabs.
+- Reserved bottom space on the search screen so the last rows no longer slide under the mini player and tab bar.
+
 ## v17.33.143
 
 - v17.33.142のビルドエラーを修正しました。
