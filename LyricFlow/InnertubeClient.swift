@@ -3414,7 +3414,7 @@ final class InnertubeClient {
                     playableRank, artRank, lengthRank,
                     entry.order]
         }
-        return matches.min { rank($0) < rank($1) }?.candidate
+        return matches.min { rank($0).lexicographicallyPrecedes(rank($1)) }?.candidate
     }
 
     /// Playlists for a raw search query, for the search
