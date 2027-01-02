@@ -6303,6 +6303,25 @@ private enum GenreCardCache {
     }
 }
 
+/// Reads the search activation state that the
+/// system search bar publishes to its content and
+/// mirrors it into a binding, handing the content
+/// the action that dismisses search.
+private struct SearchActivationScope<Content: View>: View {
+    @Environment(\.isSearching) private var isSearching
+    @Environment(\.dismissSearch) private var dismissSearch
+    @Binding var active: Bool
+    @ViewBuilder let content: (DismissSearchAction) -> Content
+
+    var body: some View {
+        content(dismissSearch)
+            .onAppear { active = isSearching }
+            .onChange(of: isSearching) { _, newValue in
+                active = newValue
+            }
+    }
+}
+
 struct SearchView: View {
     @EnvironmentObject private var player: PlayerController
     @EnvironmentObject private var library: LibraryStore
@@ -6334,7 +6353,7 @@ struct SearchView: View {
     @State private var showSettings: Bool = false
     @State private var segment: Int = 0
     @State private var searchTask: Task<Void, Never>?
-    @State private var searchPresented: Bool = false
+    @State private var searchActive: Bool = false
 
     private let categories: [SearchCategory] = [
         SearchCategory(label: "J-Pop", color: Color(red: 0.20, green: 0.48, blue: 0.83), query: "J-Pop", tokens: ["J-Pop"]),
@@ -6357,8 +6376,8 @@ struct SearchView: View {
     ]
 
     /// The search UI is in its active state while the system
-    /// search field is presented or a query is present.
-    private var searching: Bool { searchPresented || !query.isEmpty }
+    /// search field is focused or a query is present.
+    private var searching: Bool { searchActive || !query.isEmpty }
 
     /// The search tab's account icon in a Liquid
     /// Glass circle 2pt wider than the icon
@@ -6377,6 +6396,15 @@ struct SearchView: View {
                 .background(Color(.secondarySystemBackground), in: Circle())
                 .overlay(Circle().stroke(Color.primary.opacity(0.08), lineWidth: 1))
         }
+    }
+
+    private var accountButton: some View {
+        Button {
+            showSettings = true
+        } label: {
+            searchAccountIcon
+        }
+        .buttonStyle(.plain)
     }
 
     /// The segment shows while searching before the
@@ -6422,6 +6450,14 @@ struct SearchView: View {
     }
 
     var body: some View {
+        // The search bar itself is attached below,
+        // outside this scope, with no presentation
+        // binding: a binding that starts false keeps
+        // the bar from ever being presented, while
+        // the drawer placement shows it at all times.
+        // Whether search is active is read back from
+        // the environment inside the scope instead.
+        SearchActivationScope(active: $searchActive) { dismissSearch in
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 content
@@ -6437,34 +6473,28 @@ struct SearchView: View {
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
             if !searching {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        showSettings = true
-                    } label: {
-                        searchAccountIcon
+                if #available(iOS 26.0, *) {
+                    // The icon carries its own glass
+                    // circle, so the toolbar item's
+                    // shared glass background stays
+                    // hidden and only one circle shows.
+                    ToolbarItem(placement: .topBarTrailing) {
+                        accountButton
                     }
-                    .buttonStyle(.plain)
+                    .sharedBackgroundVisibility(.hidden)
+                } else {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        accountButton
+                    }
                 }
             }
         }
-        .searchable(text: $query, isPresented: $searchPresented,
-                    placement: .navigationBarDrawer(displayMode: .always),
-                    prompt: "アーティスト、曲、歌詞、その他")
-        .onSubmit(of: .search) { runSearchNow() }
-        .navigationDestination(isPresented: $showSettings) {
-            SettingsView()
-        }
-        .floatingChromeInset(player: player)
-        .task { await loadCategoryArtwork() }
-        .task { seasonalPlaylists = await SeasonalPlaylists.fetch() }
-        .onChange(of: query) { _, _ in scheduleSearch() }
-        .onChange(of: segment) { _, _ in scheduleSearch() }
         .onChange(of: player.currentTrack?.videoId) { _, _ in
             // Playing a song dismisses the keyboard (it used to
             // stay up until the keyboard's own search button was
             // pressed) and files the song under recent searches
             // when it was picked from a search context.
-            if searchPresented { searchPresented = false }
+            dismissSearch()
             if let track = player.currentTrack,
                results.contains(where: { $0.videoId == track.videoId
                     || ($0.isAppleCatalogPlaceholder
@@ -6476,6 +6506,19 @@ struct SearchView: View {
                 searchHistory.record(track)
             }
         }
+        }
+        .searchable(text: $query,
+                    placement: .navigationBarDrawer(displayMode: .always),
+                    prompt: "アーティスト、曲、歌詞、その他")
+        .onSubmit(of: .search) { runSearchNow() }
+        .navigationDestination(isPresented: $showSettings) {
+            SettingsView()
+        }
+        .floatingChromeInset(player: player)
+        .task { await loadCategoryArtwork() }
+        .task { seasonalPlaylists = await SeasonalPlaylists.fetch() }
+        .onChange(of: query) { _, _ in scheduleSearch() }
+        .onChange(of: segment) { _, _ in scheduleSearch() }
     }
 
     /// Seeds the genre cards from the cache first

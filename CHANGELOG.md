@@ -1,5 +1,13 @@
 # Changelog
 
+## v17.33.136
+
+- 検索タブで検索バー自体が表示されなくなっていた問題を直した。標準検索バーの提示状態をバインディングで持っていたため、初期値のままバーが提示されなかった。提示状態のバインディングを外し、ナビゲーションバーの下に常時表示される形にした。検索中かどうかの判定はシステムが公開する状態から読む。
+- 右上のアカウントアイコンで、ガラスの丸が二重に重なって見える問題を直した。ツールバー側のガラス背景を隠し、アイコン自体の丸だけが表示されるようにした。
+
+- Fixed the search bar itself not appearing on the search tab. Its presentation was held in a binding whose initial value kept the bar from ever being presented. The binding is gone and the bar now stays visible under the navigation bar, with the active state read from what the system publishes.
+- Fixed the account icon at the top right showing two overlapping glass circles. The toolbar's own glass background is hidden so only the icon's circle shows.
+
 ## v17.33.135
 
 - 検索結果の通常盤を選んでも、THE FIRST TAKE版のような別バージョンが再生されることがある問題を直した。別バージョンの表記に「FIRST TAKE」と「unplugged」を加え、一致候補の順位は再生できるかどうかより、選んだ曲のアルバムと一致するかどうかを優先するようにした。
