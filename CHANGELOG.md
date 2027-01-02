@@ -1,5 +1,13 @@
 # Changelog
 
+## v17.33.154
+
+- クレジットの歌詞シートで、歌詞を長押しして部分選択してコピーできる形にしました。段落をまたいだ選択もできます。見た目と全コピー・共有ボタンは今までどおりです。
+
+### English
+
+- In the credits lyrics sheet, lyrics can now be long-pressed to select and copy any part, including across paragraphs. The appearance and the copy-all and share buttons are unchanged.
+
 ## v17.33.153
 
 - 検索中の画面で曲を選んで再生しても、ジャンルカードの画面に戻らず、最近検索された項目や検索結果が残る形にしました。ジャンルカードに戻るのはバツボタンで閉じた時だけです。検索バーとLyricFlow／ライブラリのセレクターを少し太くしました。

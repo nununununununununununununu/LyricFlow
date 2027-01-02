@@ -4543,6 +4543,47 @@ struct TrackCreditsView: View {
 /// share button, the jacket and names at
 /// its head, and the whole lyric in bold
 /// paragraphs underneath.
+/// The whole lyric in one selectable text
+/// view, so a long press can select and
+/// copy any part of it, across paragraphs.
+private struct SelectableLyricsTextView: UIViewRepresentable {
+    var text: String
+
+    func makeUIView(context: Context) -> UITextView {
+        let view = UITextView()
+        view.isEditable = false
+        view.isSelectable = true
+        view.isScrollEnabled = true
+        view.backgroundColor = .clear
+        view.textContainerInset = UIEdgeInsets(
+            top: 28, left: 32, bottom: 40, right: 32)
+        view.textContainer.lineFragmentPadding = 0
+        view.alwaysBounceVertical = true
+        return view
+    }
+
+    func updateUIView(_ view: UITextView, context: Context) {
+        let styled = Self.styled(text)
+        if view.attributedText != styled {
+            view.attributedText = styled
+        }
+    }
+
+    private static func styled(_ text: String) -> NSAttributedString {
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.lineSpacing = 6
+        paragraph.paragraphSpacing = 22
+        return NSAttributedString(
+            string: text,
+            attributes: [
+                .font: UIFont.systemFont(
+                    ofSize: 18, weight: .bold),
+                .foregroundColor: UIColor.label,
+                .paragraphStyle: paragraph
+            ])
+    }
+}
+
 private struct CreditsLyricsView: View {
     var track: Track
     @Environment(\.dismiss) private var dismiss
@@ -4688,22 +4729,8 @@ private struct CreditsLyricsView: View {
                     .padding(32)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 22) {
-                        ForEach(Array(paragraphs.enumerated()),
-                                id: \.offset) { _, paragraph in
-                            Text(paragraph)
-                                .font(.system(size: 18, weight: .bold))
-                                .foregroundStyle(.primary)
-                                .lineSpacing(6)
-                                .frame(maxWidth: .infinity,
-                                       alignment: .leading)
-                        }
-                    }
-                    .padding(.horizontal, 32)
-                    .padding(.top, 28)
-                    .padding(.bottom, 40)
-                }
+                SelectableLyricsTextView(
+                    text: paragraphs.joined(separator: "\n\n"))
             }
         }
     }
