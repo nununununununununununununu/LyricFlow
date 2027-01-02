@@ -6323,13 +6323,20 @@ private struct SearchActivationScope<Content: View>: View {
 }
 
 /// Places the system search field. On iOS 26 the
-/// automatic placement lets the toolbar search item
-/// below host the field as its own glass capsule in
-/// the bottom bar, with the round close button the
-/// system pairs with it while searching. The
-/// navigation bar drawer placement used on older
-/// systems keeps the field flat under the title with
-/// a text cancel button, so it stays only there.
+/// toolbar placement hosts the field as its own
+/// glass capsule in the bottom toolbar, with the
+/// round close button the system pairs with it
+/// while searching. Claiming a bottom bar slot
+/// with a default toolbar item instead puts a
+/// navigation bottom toolbar in the same strip
+/// the tab bar and its bottom accessory occupy:
+/// the field ends up hidden behind them and the
+/// scroll content loses the bottom inset the tab
+/// chrome normally supplies, running underneath
+/// both. The navigation bar drawer placement used
+/// on older systems keeps the field flat under
+/// the title with a text cancel button, so it
+/// stays only there.
 private struct SearchFieldPlacementModifier: ViewModifier {
     @Binding var query: String
 
@@ -6338,12 +6345,8 @@ private struct SearchFieldPlacementModifier: ViewModifier {
         if #available(iOS 26.0, *) {
             content
                 .searchable(text: $query,
-                            placement: .automatic,
+                            placement: .toolbar,
                             prompt: "アーティスト、曲、歌詞、その他")
-                .toolbar {
-                    DefaultToolbarItem(kind: .search,
-                                       placement: .bottomBar)
-                }
         } else {
             content
                 .searchable(text: $query,

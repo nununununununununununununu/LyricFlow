@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.138
+
+- 検索タブだけタブバー周りが崩れる問題を直した。下部ツールバーの検索スロットを確保する形が、タブバーとミニプレイヤーのアクセサリと同じ場所を取り合い、検索バーが隠れて結果がその下に潜り込んでいた。検索バーの配置指定そのものをツールバー配置に切り替え、独立したガラスのカプセルと丸いバツボタンのまま、タブバーとミニプレイヤーは他のタブと同じ形で表示される。
+
+- Fixed the tab bar area breaking only on the search tab. Claiming a bottom toolbar search slot competed with the tab bar and the mini player accessory for the same strip, hiding the search bar and letting results run underneath both. The search field now uses the toolbar placement itself, keeping its own glass capsule and round close button while the tab bar and mini player render as on every other tab.
+
 ## v17.33.137
 
 - iOS 26で検索バーを独立したガラスのカプセル状の形にした。ナビゲーションバーの下に平たく張り付く配置をやめ、標準配置と下部ツールバーの検索スロットで表示する。検索を閉じるときは青字のキャンセルではなく、隣の丸いバツボタンを使う。iOS 26未満は今までの表示のまま。
