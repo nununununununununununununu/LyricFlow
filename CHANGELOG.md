@@ -1,5 +1,13 @@
 # Changelog
 
+## v17.33.135
+
+- 検索結果の通常盤を選んでも、THE FIRST TAKE版のような別バージョンが再生されることがある問題を直した。別バージョンの表記に「FIRST TAKE」と「unplugged」を加え、一致候補の順位は再生できるかどうかより、選んだ曲のアルバムと一致するかどうかを優先するようにした。
+- 曲のメニューで「アルバムへ移動」が押せず、アイコンも表示されない問題を直した。EPやシングルのリリース名に含まれるハイフンが検索側で除外指定として読まれ、アルバム検索が空になっていた。アイコンは他のメニューと同じものにした。
+
+- Fixed a different take, such as a THE FIRST TAKE version, sometimes playing when the standard edition was chosen in search results. "FIRST TAKE" and "unplugged" joined the variant wording that disqualifies a candidate, and matching now ranks agreement with the chosen track's album ahead of whether a row is playable.
+- Fixed "アルバムへ移動" (go to album) in the track menu doing nothing and showing no icon. The hyphen in an EP or single release name was read by search as an exclusion, emptying the album search. The icon now matches the other menus.
+
 ## v17.33.134
 
 - 検索画面のセレクター（LyricFlow／ライブラリ）を検索バーの下に固定した。結果をスクロールしても消えず、検索確定後に切り替わるフィルターチップも同じ位置に固定される。出し分けの条件と大きさは今までどおり。

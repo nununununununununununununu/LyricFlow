@@ -984,7 +984,8 @@ final class InnertubeClient {
         "instrumental", "インストゥルメンタル", "インスト",
         "karaoke", "カラオケ", "cover", "カバー",
         "歌ってみた", "弾き語り", "オルゴール",
-        "spedup", "nightcore"
+        "spedup", "nightcore", "firsttake",
+        "unplugged"
     ]
 
     /// Whether `text` announces a variant recording
@@ -1441,11 +1442,11 @@ final class InnertubeClient {
                 && candidate.durationSeconds > 0
                 ? abs(candidate.durationSeconds - track.durationSeconds)
                 : Int.max
-            return (playableRank, albumRank, titleRank,
+            return (albumRank, titleRank, playableRank,
                     lengthRank, entry.order)
         }
         let bestConfirmed = confirmed.min { rank($0) < rank($1) }
-        if let bestConfirmed, rank(bestConfirmed).1 == 0 || album.isEmpty {
+        if let bestConfirmed, rank(bestConfirmed).0 == 0 || album.isEmpty {
             return bestConfirmed.candidate.videoId
         }
         // The song search does not index every album
@@ -3312,8 +3313,11 @@ final class InnertubeClient {
             // track can be Premium-only on this
             // account while still being the same
             // recording, and dropping it left
-            // nothing to match. Playable rows
-            // rank first in catalogMatch.
+            // nothing to match. The track's own
+            // album ranks ahead of playability in
+            // catalogMatch, so a playable take from
+            // another release cannot crowd out the
+            // greyed album track.
             guard let candidates = try? await searchSongs(
                     query: query, includeUnavailable: true),
                   !candidates.isEmpty
@@ -3378,7 +3382,7 @@ final class InnertubeClient {
                 ? abs(candidate.durationSeconds - song.durationSeconds)
                 : Int.max
             let playableRank = candidate.unavailable ? 1 : 0
-            return (playableRank, albumRank, titleRank,
+            return (albumRank, titleRank, playableRank,
                     artRank, lengthRank, entry.order)
         }
         return matches.min { rank($0) < rank($1) }?.candidate
@@ -4054,8 +4058,13 @@ final class InnertubeClient {
         }
         func verifiedCandidate(named name: String, requireMultiTrack: Bool = false) async -> (item: ReleaseItem, holdsVideo: Bool, trackCount: Int)? {
             let nameNorm = LyricsClient.normalizedForMatch(Self.releaseBaseTitle(name))
+            // The edition tail ("- EP", "- Single")
+            // carries a hyphen the search side reads
+            // as an exclusion, which emptied the
+            // answer for EP and single releases.
             guard let candidates = try? await searchAlbums(
-                query: "\(name) \(artist)") else { return nil }
+                query: "\(Self.releaseBaseTitle(name)) \(artist)")
+            else { return nil }
             // The track's own release first: an exact
             // full-title match ("Brand New - Single"
             // for a single-named track) ahead of a

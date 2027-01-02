@@ -373,7 +373,7 @@ struct SongRow: View {
                 }
             } label: {
                 if track.displayAlbum.isEmpty {
-                    Label("アルバムへ移動", systemImage: "music.note.square")
+                    Label("アルバムへ移動", systemImage: "rectangle.stack")
                 } else {
                     Label {
                         VStack(alignment: .leading, spacing: 1) {
@@ -383,7 +383,7 @@ struct SongRow: View {
                                 .foregroundStyle(.secondary)
                         }
                     } icon: {
-                        Image(systemName: "music.note.square")
+                        Image(systemName: "rectangle.stack")
                     }
                 }
             }
