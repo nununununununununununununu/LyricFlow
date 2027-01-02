@@ -2,6 +2,7 @@ import Foundation
 import AVFoundation
 import CoreImage
 import MediaPlayer
+import CoreMotion
 import UIKit
 
 /// The smoothed playback level (0...1) from an
@@ -61,6 +62,8 @@ enum EQShared {
     private static var gains = [Double](repeating: 0, count: 10)
     private static var preampDb = 0.0
     private static var spatial = false
+    private static var surround360 = false
+    private static var panorama360 = false
     private static var version = 0
 
     static func refreshFromDefaults() {
@@ -74,12 +77,19 @@ enum EQShared {
         }
         let newPreamp = defaults.double(forKey: "eqPreamp")
         let newSpatial = defaults.bool(forKey: "spatialAudio")
+        let newSurround = defaults.bool(forKey: AppSettings.surround360Key)
+        let newPanorama = defaults.bool(forKey: AppSettings.panorama360Key)
+        HeadTrackingShared.setEnabled(newSurround || newPanorama)
         lock.lock(); defer { lock.unlock() }
         guard newGains != gains || newPreamp != preampDb
-                || newSpatial != spatial else { return }
+                || newSpatial != spatial
+                || newSurround != surround360
+                || newPanorama != panorama360 else { return }
         gains = newGains
         preampDb = newPreamp
         spatial = newSpatial
+        surround360 = newSurround
+        panorama360 = newPanorama
         version += 1
     }
 
@@ -87,11 +97,64 @@ enum EQShared {
     /// nil (keep cached coefficients) otherwise. Uses
     /// try-lock so the audio thread never waits.
     static func snapshot(after knownVersion: Int)
-        -> (version: Int, gains: [Double], preampDb: Double, spatial: Bool)? {
+        -> (version: Int, gains: [Double], preampDb: Double, spatial: Bool, surround360: Bool, panorama360: Bool)? {
         guard lock.try() else { return nil }
         defer { lock.unlock() }
         guard version != knownVersion else { return nil }
-        return (version, gains, preampDb, spatial)
+        return (version, gains, preampDb, spatial, surround360, panorama360)
+    }
+}
+
+
+/// Head orientation from motion-capable
+/// headphones, for the 360 surround stage.
+/// Yaw is relative to the orientation when
+/// tracking started, so the sound field stays
+/// put in the room while the head turns.
+/// Without a capable device connected the
+/// yaw simply stays at zero.
+enum HeadTrackingShared {
+    private static let lock = NSLock()
+#if os(iOS)
+    private static var manager: CMHeadphoneMotionManager?
+#endif
+    private static var yawValue = 0.0
+    private static var referenceYaw: Double?
+
+    static func setEnabled(_ enabled: Bool) {
+        #if os(iOS)
+        DispatchQueue.main.async {
+            lock.lock(); defer { lock.unlock() }
+            if enabled {
+                guard manager == nil else { return }
+                let motion = CMHeadphoneMotionManager()
+                guard motion.isDeviceMotionAvailable else { return }
+                manager = motion
+                referenceYaw = nil
+                motion.startDeviceMotionUpdates(to: .main) { motion, _ in
+                    guard let motion else { return }
+                    lock.lock(); defer { lock.unlock() }
+                    let yaw = motion.attitude.yaw
+                    if referenceYaw == nil { referenceYaw = yaw }
+                    var delta = yaw - (referenceYaw ?? yaw)
+                    while delta > .pi { delta -= 2 * .pi }
+                    while delta < -.pi { delta += 2 * .pi }
+                    yawValue = delta
+                }
+            } else {
+                manager?.stopDeviceMotionUpdates()
+                manager = nil
+                yawValue = 0
+                referenceYaw = nil
+            }
+        }
+        #endif
+    }
+
+    static var yaw: Double {
+        guard lock.try() else { return 0 }
+        defer { lock.unlock() }
+        return yawValue
     }
 }
 
@@ -210,6 +273,20 @@ final class AudioLevelBox {
         repeating: [1, 0, 0, 0, 0], count: 10)
     var cachedOutputGain = 1.0
     var cachedSpatial = false
+    var cachedSurround360 = false
+    var cachedPanorama360 = false
+    /// 360 surround stage state, audio thread
+    /// only. The mix ramps toward its target so
+    /// toggling never clicks; at zero the stage
+    /// is skipped entirely.
+    var surroundMix = 0.0
+    var surroundYaw = 0.0
+    var crossfeedDelay: [Double] = [Double](repeating: 0, count: 128)
+    var crossfeedIndex = 0
+    var crossfeedLowpass: [Double] = [0, 0]
+    var roomDelay: [Double] = [Double](repeating: 0, count: 16384)
+    var roomIndex = 0
+    var roomLowpass: [Double] = [0, 0]
     func store(_ rms: Double) {
         // Peak hold with a short decay: the tap
         // stores a kick onset per buffer, but the
@@ -2244,6 +2321,8 @@ final class PlayerController: ObservableObject {
                     let headroom = maxBoost * 0.5 + overlap
                     box.cachedOutputGain = pow(10.0, (preampDb - headroom) / 20.0)
                     box.cachedSpatial = eq.spatial
+                    box.cachedSurround360 = eq.surround360
+                    box.cachedPanorama360 = eq.panorama360
                     let freqs = [32.0, 64.0, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0]
                     var coeffs: [[Double]] = []
                     for band in 0..<10 {
@@ -2357,6 +2436,96 @@ final class PlayerController: ObservableObject {
                         let side = (Double(l.ptr[li]) - Double(r.ptr[ri])) / 2 * 1.5
                         l.ptr[li] = Float(max(-1, min(1, mid + side)))
                         r.ptr[ri] = Float(max(-1, min(1, mid - side)))
+                    }
+                }
+                // 360 surround / panorama stage, after
+                // EQ, the limiter and the stereo widen.
+                // Panorama includes the surround stage.
+                // With both off (and the toggle ramp
+                // settled) this is skipped outright, so
+                // the signal path is the plain one.
+                let surroundTarget = (box.cachedSurround360
+                    || box.cachedPanorama360) ? 1.0 : 0.0
+                if channels.count >= 2,
+                   surroundTarget > 0 || box.surroundMix > 0.0001 {
+                    let l = channels[0], r = channels[1]
+                    let n = min(l.frames, r.frames)
+                    let sr = max(box.sampleRate, 8000)
+                    let mixStep = 1.0 - exp(-1.0 / (0.05 * sr))
+                    let yawStep = 1.0 - exp(-1.0 / (0.08 * sr))
+                    let crossfeedSamples = min(120, max(4, Int(0.00032 * sr)))
+                    let crossfeedAlpha = 1.0 - exp(-2.0 * Double.pi * 650.0 / sr)
+                    let roomAlpha = 1.0 - exp(-2.0 * Double.pi * 3800.0 / sr)
+                    let roomSize = box.roomDelay.count
+                    func roomTap(_ ms: Double) -> Double {
+                        let back = min(roomSize - 1, max(1, Int(ms / 1000 * sr)))
+                        return box.roomDelay[(box.roomIndex - back + roomSize) % roomSize]
+                    }
+                    for i in 0..<n {
+                        let li = i * l.stride, ri = i * r.stride
+                        let dryL = Double(l.ptr[li])
+                        let dryR = Double(r.ptr[ri])
+                        box.surroundMix += mixStep * (surroundTarget - box.surroundMix)
+                        let mix = box.surroundMix
+                        // Crossfeed: a delayed, lowpassed
+                        // copy of each ear into the other,
+                        // the way sound wraps around the
+                        // head instead of stopping at it.
+                        let cfSize = box.crossfeedDelay.count
+                        let cfBack = ((box.crossfeedIndex - crossfeedSamples) % (cfSize / 2) + cfSize / 2) % (cfSize / 2)
+                        let delayedL = box.crossfeedDelay[cfBack]
+                        let delayedR = box.crossfeedDelay[cfBack + cfSize / 2]
+                        box.crossfeedDelay[box.crossfeedIndex] = dryL
+                        box.crossfeedDelay[(box.crossfeedIndex + cfSize / 2) % cfSize] = dryR
+                        box.crossfeedIndex = (box.crossfeedIndex + 1) % (cfSize / 2)
+                        box.crossfeedLowpass[0] += crossfeedAlpha * (delayedR - box.crossfeedLowpass[0])
+                        box.crossfeedLowpass[1] += crossfeedAlpha * (delayedL - box.crossfeedLowpass[1])
+                        var wetL = dryL + 0.22 * box.crossfeedLowpass[0]
+                        var wetR = dryR + 0.22 * box.crossfeedLowpass[1]
+                        // Widen the side a little so the
+                        // field sits around the listener
+                        // rather than between the ears.
+                        let mid = (wetL + wetR) / 2
+                        let side = (wetL - wetR) / 2 * 1.22
+                        wetL = mid + side
+                        wetR = mid - side
+                        // Head tracking: rotate the field
+                        // against the head turn so it
+                        // stays fixed in the room.
+                        box.surroundYaw += yawStep
+                            * (HeadTrackingShared.yaw - box.surroundYaw)
+                        let angle = max(-1.0, min(1.0, box.surroundYaw)) * 0.5
+                        let rotL = wetL * cos(angle) - wetR * sin(angle)
+                        let rotR = wetL * sin(angle) + wetR * cos(angle)
+                        wetL = rotL
+                        wetR = rotR
+                        if box.cachedPanorama360 {
+                            // Early reflections off the
+                            // room, then a light feedback
+                            // tail. The room line carries
+                            // the mono sum plus the damped
+                            // feedback of both ears.
+                            let reflL = 0.10 * roomTap(11) + 0.06 * roomTap(29)
+                            let reflR = 0.08 * roomTap(19) + 0.045 * roomTap(43)
+                            let tailL = roomTap(67)
+                            let tailR = roomTap(89)
+                            box.roomLowpass[0] += roomAlpha * (tailL - box.roomLowpass[0])
+                            box.roomLowpass[1] += roomAlpha * (tailR - box.roomLowpass[1])
+                            box.roomDelay[box.roomIndex] =
+                                (wetL + wetR) / 2
+                                + 0.24 * (box.roomLowpass[0] + box.roomLowpass[1]) / 2
+                            box.roomIndex = (box.roomIndex + 1) % roomSize
+                            wetL += reflL + 0.12 * box.roomLowpass[0]
+                            wetR += reflR + 0.12 * box.roomLowpass[1]
+                        }
+                        // Headroom for the added energy,
+                        // then blend with the dry signal
+                        // by the toggle ramp.
+                        let gain = box.cachedPanorama360 ? 0.78 : 0.82
+                        let outL = dryL + mix * (wetL * gain - dryL)
+                        let outR = dryR + mix * (wetR * gain - dryR)
+                        l.ptr[li] = Float(max(-1, min(1, outL)))
+                        r.ptr[ri] = Float(max(-1, min(1, outR)))
                     }
                 }
                 if count > 0 {

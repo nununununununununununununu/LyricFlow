@@ -29,6 +29,8 @@ enum AppSettings {
     static let geminiModelKey = "geminiModel"
     static let geminiDefaultModel = "gemini-3.5-flash-lite"
     static let nicknameKey = "nickname"
+    static let surround360Key = "surround360"
+    static let panorama360Key = "panorama360"
 
     /// The name shown for the listener: the
     /// nickname from Settings when one is set,
@@ -623,6 +625,8 @@ struct SettingsBackup: Codable {
     var showInterludeDots: Bool?
     var airpodsIconChoice: String?
     var nickname: String?
+    var surround360: Bool?
+    var panorama360: Bool?
 }
 
 /// One JSON file carrying everything needed to
@@ -702,7 +706,9 @@ enum BackupManager {
                 crossfadeSeconds: double(AppSettings.crossfadeSecondsKey),
                 showInterludeDots: bool(AppSettings.showDotsKey),
                 airpodsIconChoice: defaults.string(forKey: AppSettings.airpodsIconKey),
-                nickname: defaults.string(forKey: AppSettings.nicknameKey)
+                nickname: defaults.string(forKey: AppSettings.nicknameKey),
+                surround360: bool(AppSettings.surround360Key),
+                panorama360: bool(AppSettings.panorama360Key)
             ),
             lyricsPrefs: LyricsPrefsStore.shared.entries,
             manualTranslations: ManualTranslationStore.shared.entries,
@@ -784,6 +790,8 @@ enum BackupManager {
         if let v = s.showInterludeDots { defaults.set(v, forKey: AppSettings.showDotsKey) }
         if let v = s.airpodsIconChoice { defaults.set(v, forKey: AppSettings.airpodsIconKey) }
         if let v = s.nickname { defaults.set(v, forKey: AppSettings.nicknameKey) }
+        if let v = s.surround360 { defaults.set(v, forKey: AppSettings.surround360Key) }
+        if let v = s.panorama360 { defaults.set(v, forKey: AppSettings.panorama360Key) }
         if let prefs = backup.lyricsPrefs {
             LyricsPrefsStore.shared.applyBackup(prefs)
         }

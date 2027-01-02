@@ -56,6 +56,8 @@ struct SettingsView: View {
     @AppStorage(UpdateChecker.notificationsEnabledKey) private var updateNotifications: Bool = true
     @AppStorage(SeasonalGreeting.enabledKey) private var seasonalGreeting: Bool = true
     @AppStorage(AppSettings.nicknameKey) private var nickname: String = ""
+    @AppStorage(AppSettings.surround360Key) private var surround360 = false
+    @AppStorage(AppSettings.panorama360Key) private var panorama360 = false
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var player: PlayerController
     @State private var confirmClearHistory = false
@@ -266,6 +268,8 @@ struct SettingsView: View {
                 SecureField("Last.fm APIキー（おすすめの曲）", text: $lastfmApiKey)
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
+                Toggle("360°サラウンドを有効にする", isOn: $surround360)
+                Toggle("360°パノラマを有効にする", isOn: $panorama360)
                 Toggle("クロスフェード", isOn: $player.crossfadeEnabled)
                 Picker("クロスフェードの長さ", selection: $crossfadeSeconds) {
                     Text("2秒").tag(2.0)
@@ -276,7 +280,7 @@ struct SettingsView: View {
             } header: {
                 Text("再生")
             } footer: {
-                Text("曲ごとの音量のばらつきを揃えます（Apple Musicのサウンドチェックと同じ考え方）。YouTube側のラウドネスデータを使い、音量の大きい曲を少し下げて揃えます。AirPods の名前は、Bluetooth 設定に表示される名前をそのまま入力してください。その名前の機器に接続中は、プレイヤーの出力ボタンが AirPods マークになります（名前を変更している場合用）。デバイス名を表示を切ると、出力ボタンの下の接続先の名前が出なくなります。おすすめの曲と自動再生は、最初から入っているListenBrainzの類似曲で選ばれます（キー不要）。Last.fm APIキーを入れると、Last.fmの類似曲（track.getSimilar）が優先されます。AirPods のアイコンは、出力ボタンに出る絵柄の世代・モデルです。")
+                Text("曲ごとの音量のばらつきを揃えます（Apple Musicのサウンドチェックと同じ考え方）。YouTube側のラウドネスデータを使い、音量の大きい曲を少し下げて揃えます。AirPods の名前は、Bluetooth 設定に表示される名前をそのまま入力してください。その名前の機器に接続中は、プレイヤーの出力ボタンが AirPods マークになります（名前を変更している場合用）。デバイス名を表示を切ると、出力ボタンの下の接続先の名前が出なくなります。おすすめの曲と自動再生は、最初から入っているListenBrainzの類似曲で選ばれます（キー不要）。Last.fm APIキーを入れると、Last.fmの類似曲（track.getSimilar）が優先されます。AirPods のアイコンは、出力ボタンに出る絵柄の世代・モデルです。360°サラウンドは、ステレオ音源を頭の周りに広がる音場に変換して出力します。対応するヘッドホンを接続している場合は、頭の向きに合わせて音場が追従します。360°パノラマは、サラウンドに初期反射と軽いルームリバーブを加えて、部屋の広がりも感じられる音にします。パノラマだけを有効にした場合も、サラウンドの処理を含めて再生されます。どちらもヘッドホンでの使用をおすすめします。")
             }
         }
         .navigationTitle("再生")
@@ -578,7 +582,7 @@ struct SettingsView: View {
                         if matches("見た目 アクセントカラー 外観 アイコン アカウントアイコン プロフィール 写真 ニックネーム 名前 背景 自動 Lyricify ハイブリッド AMLL 鼓動 明るさ 彩度") { settingsRow(icon: "paintpalette", title: "見た目", subtitle: "アクセントカラー・背景・外観・アイコン") { settingsPage1 } }
                         if matches("歌詞 文字サイズ 提供元 翻訳") { settingsRow(icon: "text.quote", title: "歌詞", subtitle: "文字サイズ・提供元") { settingsPage2 } }
                         if matches("Sing ボーカル モデル 分離 カラオケ beta ベータ") { settingsRow(icon: "music.microphone", title: "Sing", subtitle: "モデル・分離キャッシュ・ボーカル音量", beta: true) { SingSettingsView() } }
-                        if matches("再生 音質 クロスフェード 自動再生") { settingsRow(icon: "speaker.wave.2", title: "再生", subtitle: "音質・クロスフェード・自動再生") { settingsPage3 } }
+                        if matches("再生 音質 クロスフェード 自動再生 サラウンド パノラマ 空間 360") { settingsRow(icon: "speaker.wave.2", title: "再生", subtitle: "音質・クロスフェード・自動再生") { settingsPage3 } }
                         if matches("イコライザ プリセット 空間 ハイレゾ") { settingsRow(icon: "slider.horizontal.3", title: "イコライザ", subtitle: "10バンド・プリセット") { settingsPage7 } }
                         if matches("YouTube ログイン アカウント") { settingsRow(icon: "person.crop.circle", title: "YouTube", subtitle: "ログイン・アカウント") { settingsPage4 } }
                         if matches("データ 情報 書き出し 読み込み キャッシュ 通知 季節 挨拶 クリスマス 年明け") { settingsRow(icon: "externaldrive", title: "データと情報", subtitle: "書き出し・読み込み・キャッシュ") { settingsPage5 } }

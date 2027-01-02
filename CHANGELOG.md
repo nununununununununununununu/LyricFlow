@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.122
+
+- 設定の「再生」に「360°サラウンドを有効にする」と「360°パノラマを有効にする」が加わった。どちらも初期設定はオフで、オフの間は今までどおりの音のまま。サラウンドを有効にすると、ステレオ音源が頭の周りに広がる音場に変換されて出力される。頭の向きを検知できるヘッドホンを接続している場合は、頭を回しても音場が部屋の中に留まる形に追従する。パノラマはサラウンドに初期反射と軽いルームリバーブを加えたもので、部屋の広がりも感じられる音になる。パノラマだけを有効にした場合もサラウンドの処理を含めて再生される。切り替えは再生中でもその場で効き、音量が跳ねないよう短く滑らかに移る。ヘッドホンでの使用がおすすめ。イコライザ、Sing、クロスフェードは今までどおり併用できる。
+
+- Settings gained "360°サラウンドを有効にする" (360 surround) and "360°パノラマを有効にする" (360 panorama) under Playback. Both start off, and while they are off the sound is exactly as before. Surround turns a stereo track into a sound field spread around the head; with headphones that report head orientation, the field stays fixed in the room as the head turns. Panorama adds early reflections and a light room reverb on top of the surround stage, so the size of the room comes through as well; turning panorama on by itself includes the surround processing. Switching takes effect during playback, easing over briefly so the level never jumps. Headphones are recommended. The equaliser, Sing, and crossfade keep working alongside.
+
 ## v17.33.121
 
 - 同期歌詞のカスケードで、ハイライト行より下の行が動き始めるまでの間隔が詰まった。今までは下の行ほど動き始めが大きく遅れ、10段下では0.65秒待ってから動いていた。これからは遅れが全体で3〜4割短くなり、10段下でも0.40秒で動き始めるので、カスケード全体がきびきびした動きになる。下の行ほど少しずつ遅れる段差自体は残っていて、一斉に動く形にはなっていない。折り返しを含めた実際の行数で数える形、ハイライトの移り方、行間や行の大きさは今までどおり。
