@@ -5322,8 +5322,20 @@ enum AppleMusicArtistInfo {
     /// biography and were already retried this launch.
     private static var bioRetriedThisLaunch: Set<String> = []
 
-    static func fetch(artistName: String) async -> Info? {
+    /// Name comparison for artist matching:
+    /// case, spacing and character width do
+    /// not count, everything else must match.
+    static func normalizedArtistName(_ name: String) -> String {
+        let half = name.applyingTransform(
+            .fullwidthToHalfwidth, reverse: false) ?? name
+        return half.lowercased()
+            .filter { !$0.isWhitespace }
+    }
+
+    static func fetch(artistName: String,
+                      strictMatch: Bool = false) async -> Info? {
         let key = cacheKey(artistName)
+            + (strictMatch ? ":strict" : "")
         if let data = UserDefaults.standard.data(forKey: key),
            let cached = try? JSONDecoder().decode(Info.self, from: data),
            !(cached.logoURLString.isEmpty && cached.bio.isEmpty && cached.imageURLString.isEmpty) {
@@ -5347,7 +5359,8 @@ enum AppleMusicArtistInfo {
             if (cached.bio.isEmpty || cached.motionURLString.isEmpty),
                !bioRetriedThisLaunch.contains(key) {
                 bioRetriedThisLaunch.insert(key)
-                if let fresh = await fetchUncached(artistName: artistName),
+                if let fresh = await fetchUncached(artistName: artistName,
+                                            strictMatch: strictMatch),
                    !fresh.bio.isEmpty || !fresh.motionURLString.isEmpty {
                     var merged = cached
                     if !fresh.logoURLString.isEmpty { merged.logoURLString = fresh.logoURLString }
@@ -5369,7 +5382,8 @@ enum AppleMusicArtistInfo {
         // transient failure used to stick forever and,
         // among other things, the biography button
         // never appeared) — fall through and retry.
-        let info = await fetchUncached(artistName: artistName)
+        let info = await fetchUncached(artistName: artistName,
+                                       strictMatch: strictMatch)
         let toCache = info ?? Info()
         if let data = try? JSONEncoder().encode(toCache) {
             UserDefaults.standard.set(data, forKey: key)
@@ -5411,7 +5425,8 @@ enum AppleMusicArtistInfo {
         return nil
     }
 
-    private static func fetchUncached(artistName: String) async -> Info? {
+    private static func fetchUncached(artistName: String,
+                                      strictMatch: Bool = false) async -> Info? {
         // 1. Name -> Apple Music artist id + genre, via
         // the keyless iTunes Search API.
         var components = URLComponents(string: "https://itunes.apple.com/search")
@@ -5425,8 +5440,16 @@ enum AppleMusicArtistInfo {
               let (searchData, _) = try? await URLSession.shared.data(from: searchURL),
               let searchJSON = try? JSONSerialization.jsonObject(with: searchData) as? [String: Any],
               let results = searchJSON["results"] as? [[String: Any]], !results.isEmpty else { return nil }
-        let wanted = artistName.lowercased().replacingOccurrences(of: " ", with: "")
-        let match = results.first { (($0["artistName"] as? String) ?? "").lowercased().replacingOccurrences(of: " ", with: "") == wanted } ?? results[0]
+        let wanted = normalizedArtistName(artistName)
+        let exact = results.first {
+            normalizedArtistName(($0["artistName"] as? String) ?? "")
+                == wanted
+        }
+        // A strict lookup serves names that may not
+        // be artists at all, so a near miss must
+        // not stand in for the named person.
+        guard let match = exact ?? (strictMatch ? nil : results[0])
+        else { return nil }
         guard let artistId = match["artistId"] as? Int else { return nil }
         var info = Info()
         info.genre = (match["primaryGenreName"] as? String) ?? ""

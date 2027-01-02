@@ -1,5 +1,13 @@
 # Changelog
 
+## v17.33.161
+
+- クレジット画面で、アーティストとして登録されている名前のアイコンはイニシャルではなくアー写で表示する形にしました。名前が完全に一致するアーティストが見つからない場合は今までどおりイニシャルです。
+
+### English
+
+- On the credits screen, names that belong to a registered artist now show the artist photo as their icon instead of initials. Names with no exact artist match keep the initials as before.
+
 ## v17.33.160
 
 - クレジットの歌詞シートで、パート分けのある歌詞は主旋律を左、コーラスを右に分けて表示する形にしました。歌詞の下には作成者も出ます。分けのない歌詞は今までどおり左寄せです。

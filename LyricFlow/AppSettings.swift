@@ -241,7 +241,8 @@ enum AppSettings {
             "mvType:", "mvType2:", "atvVersion", "altVersion",
             "motion1:", "motion2:", "motion3:", "motion4:", "motion5:",
             "motion6:", "motion7:", "motion8:", "motion9:",
-            "tall1:", "genreCardArtwork:", "genreCardColor:"
+            "tall1:", "genreCardArtwork:", "genreCardColor:",
+            "creditArtistThumb"
         ]
         for key in defaults.dictionaryRepresentation().keys
         where prefixes.contains(where: { key.hasPrefix($0) }) {

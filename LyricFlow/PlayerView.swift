@@ -4508,7 +4508,7 @@ struct TrackCreditsView: View {
 
     private func entryRow(_ entry: SongCredits.Entry) -> some View {
         HStack(spacing: 14) {
-            avatar(name: entry.name)
+            CreditsEntryAvatar(name: entry.name)
             VStack(alignment: .leading, spacing: 2) {
                 Text(entry.name)
                     .font(.system(size: 15))
@@ -4524,15 +4524,42 @@ struct TrackCreditsView: View {
         }
     }
 
-    private func avatar(name: String) -> some View {
-        Text(initials(name))
-            .font(.system(size: 11, weight: .semibold))
-            .foregroundStyle(.white)
-            .frame(width: 30, height: 30)
-            .background(Circle().fill(Color(uiColor: .systemGray2)))
+}
+
+/// One credits row's round icon: the artist
+/// photo when the name belongs to a registered
+/// artist, the initials on grey otherwise. The
+/// lookup runs beside the list, so rows show
+/// their initials first and swap the photo in
+/// when it arrives.
+private struct CreditsEntryAvatar: View {
+    var name: String
+    @State private var photoURL: URL?
+
+    var body: some View {
+        ZStack {
+            Text(initials)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 30, height: 30)
+                .background(Circle().fill(
+                    Color(uiColor: .systemGray2)))
+            if let photoURL {
+                ArtworkImage(url: photoURL) {
+                    Color.clear
+                }
+                .frame(width: 30, height: 30)
+                .clipShape(Circle())
+            }
+        }
+        .frame(width: 30, height: 30)
+        .task(id: name) {
+            photoURL = await CreditsArtistPhoto
+                .lookup(name: name)
+        }
     }
 
-    private func initials(_ name: String) -> String {
+    private var initials: String {
         let trimmed = name.trimmingCharacters(in: .whitespaces)
         let words = trimmed.split(separator: " ")
         if words.count > 1,
@@ -4543,6 +4570,134 @@ struct TrackCreditsView: View {
                 .joined()
         }
         return String(trimmed.prefix(2))
+    }
+}
+
+/// Finds the photo for a credits name, but only
+/// when the name matches a registered artist
+/// exactly: the Apple Music artist photo first,
+/// the YouTube Music artist thumbnail behind
+/// it. Results, including a miss, are kept so
+/// reopening the credits does not search every
+/// name again; a miss is retried after a week
+/// in case the artist registers meanwhile.
+private enum CreditsArtistPhoto {
+    private static let gate = LookupGate(limit: 3)
+
+    static func lookup(name: String) async -> URL? {
+        let key = "creditArtistThumb1:"
+            + AppleMusicArtistInfo.normalizedArtistName(name)
+        if let cached = cachedURL(forKey: key) {
+            return cached
+        }
+        await gate.acquire()
+        defer { Task { await gate.release() } }
+        if let cached = cachedURL(forKey: key) {
+            return cached
+        }
+        var found: URL?
+        if let info = await AppleMusicArtistInfo.fetch(
+            artistName: name, strictMatch: true),
+           let image = info.imageURL {
+            found = lowResVariant(of: image)
+        }
+        var searchFailed = false
+        if found == nil {
+            do {
+                let candidates = try await InnertubeClient
+                    .shared.searchArtists(query: name)
+                let wanted = AppleMusicArtistInfo
+                    .normalizedArtistName(name)
+                found = candidates.first {
+                    AppleMusicArtistInfo
+                        .normalizedArtistName($0.name) == wanted
+                }?.thumbnailURL
+            } catch {
+                searchFailed = true
+            }
+        }
+        if let found {
+            UserDefaults.standard.set(
+                found.absoluteString, forKey: key)
+        } else if !searchFailed {
+            UserDefaults.standard.set(
+                "none:\(Int(Date().timeIntervalSince1970))",
+                forKey: key)
+        }
+        return found
+    }
+
+    /// The stored answer for a name, as a double
+    /// optional: the outer nil means no answer
+    /// is stored yet, the inner nil a stored
+    /// miss that is still fresh.
+    private static func cachedURL(
+        forKey key: String) -> URL?? {
+        guard let stored = UserDefaults.standard
+            .string(forKey: key) else { return nil }
+        if stored.hasPrefix("none:") {
+            let stamp = TimeInterval(
+                stored.dropFirst(5)) ?? 0
+            let age = Date().timeIntervalSince1970 - stamp
+            return age < 7 * 24 * 3600 ? .some(nil) : nil
+        }
+        return .some(URL(string: stored))
+    }
+
+    /// The hero photo at icon size: mzstatic
+    /// URLs carry their pixel size in the last
+    /// path segment, so the same image can be
+    /// requested small instead of downloading
+    /// the full hero for a 30pt circle.
+    private static func lowResVariant(of url: URL) -> URL {
+        let string = url.absoluteString
+        guard let regex = try? NSRegularExpression(
+                pattern: #"/(\d+)x(\d+)bb\.(jpg|png)"#),
+              let match = regex.firstMatch(
+                in: string,
+                range: NSRange(string.startIndex...,
+                               in: string)),
+              let wRange = Range(match.range(at: 1),
+                                 in: string),
+              let hRange = Range(match.range(at: 2),
+                                 in: string),
+              let w = Int(string[wRange]),
+              let h = Int(string[hRange]), w > 180
+        else { return url }
+        guard let whole = Range(match.range, in: string)
+        else { return url }
+        let scaledH = max(1, h * 180 / w)
+        let replaced = string.replacingCharacters(
+            in: whole,
+            with: "/180x\(scaledH)bb."
+                + (string.hasSuffix(".png") ? "png" : "jpg"))
+        return URL(string: replaced) ?? url
+    }
+
+    /// Keeps a credits screen full of names from
+    /// searching for all of them at once.
+    private actor LookupGate {
+        private let limit: Int
+        private var running = 0
+        private var waiters: [CheckedContinuation<Void, Never>] = []
+
+        init(limit: Int) { self.limit = limit }
+
+        func acquire() async {
+            if running < limit {
+                running += 1
+                return
+            }
+            await withCheckedContinuation { waiters.append($0) }
+        }
+
+        func release() {
+            if waiters.isEmpty {
+                running = max(0, running - 1)
+            } else {
+                waiters.removeFirst().resume()
+            }
+        }
     }
 }
 
