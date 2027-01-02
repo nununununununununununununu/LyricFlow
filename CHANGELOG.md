@@ -1,5 +1,13 @@
 # Changelog
 
+## v17.33.162
+
+- クレジットの歌詞シートで、歌詞の文字の大きさと行間・段落間隔を元の形に戻しました。ヘッダーのアーティスト名は小さいままです。
+
+### English
+
+- In the credits lyrics sheet, the lyric text size, line spacing, and paragraph spacing are back to how they were. The artist name in the header stays smaller.
+
 ## v17.33.161
 
 - クレジット画面で、アーティストとして登録されている名前のアイコンはイニシャルではなくアー写で表示する形にしました。名前が完全に一致するアーティストが見つからない場合は今までどおりイニシャルです。

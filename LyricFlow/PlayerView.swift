@@ -4718,7 +4718,7 @@ private struct SelectableLyricsTextView: UIViewRepresentable {
     struct Block: Equatable {
         var text: String
         var trailing: Bool = false
-        var spacingAfter: CGFloat = 20
+        var spacingAfter: CGFloat = 22
     }
 
     var blocks: [Block]
@@ -4747,14 +4747,14 @@ private struct SelectableLyricsTextView: UIViewRepresentable {
         let result = NSMutableAttributedString()
         for (offset, block) in blocks.enumerated() {
             let paragraph = NSMutableParagraphStyle()
-            paragraph.lineSpacing = 5
+            paragraph.lineSpacing = 6
             paragraph.paragraphSpacing = block.spacingAfter
             paragraph.alignment = block.trailing ? .right : .left
             let piece = NSAttributedString(
                 string: block.text,
                 attributes: [
                     .font: UIFont.systemFont(
-                        ofSize: 16, weight: .bold),
+                        ofSize: 18, weight: .bold),
                     .foregroundColor: UIColor.label,
                     .paragraphStyle: paragraph
                 ])
@@ -4980,11 +4980,11 @@ private struct CreditsLyricsView: View {
                 let text = line.text.trimmingCharacters(
                     in: .whitespacesAndNewlines)
                 if text.isEmpty { continue }
-                var spacing: CGFloat = 5
+                var spacing: CGFloat = 6
                 if position + 1 < applied.count,
                    Self.breaksBefore(applied[position + 1],
                                      after: line) {
-                    spacing = 20
+                    spacing = 22
                 }
                 blocks.append(.init(
                     text: text,
@@ -4997,7 +4997,7 @@ private struct CreditsLyricsView: View {
         }
         let names = creatorNames(result: result)
         if !blocks.isEmpty, !names.isEmpty {
-            blocks[blocks.count - 1].spacingAfter = 20
+            blocks[blocks.count - 1].spacingAfter = 22
             blocks.append(.init(
                 text: "作成: " + names.joined(separator: "、")))
         }
