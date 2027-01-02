@@ -10,6 +10,9 @@ jobs:
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
+      - name: Decode icon assets
+        run: |
+          find LyricFlow/Assets.xcassets -name '*.png.b64' -print0 | while IFS= read -r -d '' f; do base64 -D -i "$f" -o "${f%.b64}"; done
       - name: Build (unsigned)
         run: |
           xcodebuild -project LyricFlow.xcodeproj \
