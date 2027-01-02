@@ -80,6 +80,7 @@ enum EQShared {
         let newSpatial = defaults.bool(forKey: "spatialAudio")
         let newSurround = defaults.bool(forKey: AppSettings.surround360Key)
         let newPanorama = defaults.bool(forKey: AppSettings.panorama360Key)
+        SurroundCrashGuard.noteEnabledState(newSurround || newPanorama)
         HeadTrackingShared.setEnabled(newSurround || newPanorama)
         lock.lock(); defer { lock.unlock() }
         guard newGains != gains || newPreamp != preampDb
@@ -125,13 +126,17 @@ enum HeadTrackingShared {
     static func setEnabled(_ enabled: Bool) {
         #if os(iOS)
         DispatchQueue.main.async {
-            lock.lock(); defer { lock.unlock() }
             if enabled {
-                guard manager == nil else { return }
+                lock.lock()
+                let alreadyRunning = manager != nil
+                lock.unlock()
+                guard !alreadyRunning else { return }
                 let motion = CMHeadphoneMotionManager()
                 guard motion.isDeviceMotionAvailable else { return }
+                lock.lock()
                 manager = motion
                 referenceYaw = nil
+                lock.unlock()
                 motion.startDeviceMotionUpdates(to: .main) { motion, _ in
                     guard let motion else { return }
                     lock.lock(); defer { lock.unlock() }
@@ -143,10 +148,13 @@ enum HeadTrackingShared {
                     yawValue = delta
                 }
             } else {
-                manager?.stopDeviceMotionUpdates()
+                lock.lock()
+                let stopping = manager
                 manager = nil
                 yawValue = 0
                 referenceYaw = nil
+                lock.unlock()
+                stopping?.stopDeviceMotionUpdates()
             }
         }
         #endif
@@ -215,6 +223,8 @@ final class SpatialMixerStage {
     private var sampleTime = 0.0
     private var lastYawDegrees = Double.nan
     private(set) var broken = false
+    private var initialized = false
+    private var silence = [Float](repeating: 0, count: 4096)
     private(set) var latencySeconds = 0.0
 
     init?(sampleRate: Double) {
@@ -313,25 +323,41 @@ final class SpatialMixerStage {
                         .advanced(by: MemoryLayout<AudioBufferList>
                             .offset(of: \.mBuffers) ?? 8)
                         .assumingMemoryBound(to: AudioBuffer.self)
+                    // The scratch inputs hold at most
+                    // maxFrames; never claim more
+                    // than that, whatever is asked.
+                    let wanted = max(0, min(Int(frames), stage.maxFrames))
                     for index in 0..<count {
-                        guard let data = buffers[index].mData else {
-                            continue
-                        }
-                        let destination = data
-                            .assumingMemoryBound(to: Float.self)
-                        let wanted = Int(frames)
-                        let available = min(wanted, stage.inputFrames)
-                        if let source, available > 0 {
-                            destination.update(from: source,
-                                               count: available)
-                        }
-                        if available < wanted {
-                            (destination + available).update(
-                                repeating: 0, count: wanted - available)
-                        }
                         buffers[index].mNumberChannels = 1
                         buffers[index].mDataByteSize =
                             UInt32(wanted * MemoryLayout<Float>.size)
+                        if let data = buffers[index].mData {
+                            let destination = data
+                                .assumingMemoryBound(to: Float.self)
+                            let available = min(wanted, stage.inputFrames)
+                            if let source, available > 0 {
+                                destination.update(from: source,
+                                                   count: available)
+                            }
+                            if available < wanted {
+                                (destination + available).update(
+                                    repeating: 0, count: wanted - available)
+                            }
+                        } else if let source {
+                            // The unit may hand over a
+                            // buffer list with no storage
+                            // and expect the callback to
+                            // point it at the input.
+                            // Leaving it nil hands the
+                            // mixer a null buffer.
+                            buffers[index].mData =
+                                UnsafeMutableRawPointer(mutating: source)
+                        } else {
+                            buffers[index].mData = stage.silence
+                                .withUnsafeMutableBufferPointer {
+                                    UnsafeMutableRawPointer($0.baseAddress)
+                                }
+                        }
                     }
                     return noErr
                 },
@@ -360,6 +386,7 @@ final class SpatialMixerStage {
         guard AudioUnitInitialize(unit) == noErr else {
             dispose(); return nil
         }
+        initialized = true
         var latency = 0.0
         var latencySize = UInt32(MemoryLayout<Double>.size)
         if AudioUnitGetProperty(
@@ -382,7 +409,14 @@ final class SpatialMixerStage {
 
     private func dispose() {
         if let unit {
-            AudioUnitUninitialize(unit)
+            // Uninitializing a unit that never
+            // finished initializing is outside the
+            // documented contract; only undo what
+            // was actually done.
+            if initialized {
+                AudioUnitUninitialize(unit)
+                initialized = false
+            }
             AudioComponentInstanceDispose(unit)
             self.unit = nil
         }
@@ -443,6 +477,14 @@ final class SpatialMixerStage {
                 scratchRearL[i] = Float(rearLowpassL * rearGain)
                 scratchRearR[i] = Float(-rearLowpassR * rearGain)
                 rearIndex = (rearIndex + 1) % ringSize
+            }
+            if chunk < maxFrames {
+                for i in chunk..<maxFrames {
+                    scratchInL[i] = 0
+                    scratchInR[i] = 0
+                    scratchRearL[i] = 0
+                    scratchRearR[i] = 0
+                }
             }
             let status: OSStatus = scratchInL.withUnsafeBufferPointer { inL in
                 scratchInR.withUnsafeBufferPointer { inR in
@@ -936,6 +978,7 @@ final class PlayerController: ObservableObject {
     private var lastTickSeconds: Double?
 
     init() {
+        SurroundCrashGuard.recoverAtLaunchIfNeeded()
         EQShared.refreshFromDefaults()
         NotificationCenter.default.addObserver(
             forName: UserDefaults.didChangeNotification,
@@ -2142,7 +2185,12 @@ final class PlayerController: ObservableObject {
                     AppLog.log("SpatialMixer準備完了 遅延\(Int(stage.latencySeconds * 1000))ms")
                 }
             },
-            unprepare: nil,
+            unprepare: { tap in
+                let box = Unmanaged<AudioLevelBox>
+                    .fromOpaque(MTAudioProcessingTapGetStorage(tap))
+                    .takeUnretainedValue()
+                box.spatialStage = nil
+            },
             process: { tap, numberFrames, _, bufferListInOut, numberFramesOut, flagsOut in
                 var timeRange = CMTimeRange()
                 let status = MTAudioProcessingTapGetSourceAudio(
@@ -2833,8 +2881,8 @@ final class PlayerController: ObservableObject {
                         box.surroundWetL = [Float](repeating: 0, count: n)
                         box.surroundWetR = [Float](repeating: 0, count: n)
                     }
-                    box.surroundYaw += (1.0 - exp(-1.0 / (0.08 * sr)))
-                        * Double(n)
+                    box.surroundYaw += min(1.0, (1.0 - exp(-1.0 / (0.08 * sr)))
+                        * Double(n))
                         * (HeadTrackingShared.yaw - box.surroundYaw)
                     var usedSpatialMixer = false
                     if let stage = box.spatialStage {

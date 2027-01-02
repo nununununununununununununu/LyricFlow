@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.125
+
+- 360°サラウンドを有効にしたときにアプリが落ちる問題を直した。空間ミキサーへ音声を渡す部分で、ミキサー側が用意していないバッファをそのまま返してしまう場合があったため、入力バッファを必ず渡す形に改めた。あわせて、サラウンドやパノラマを有効にした直後にアプリが異常終了した場合は、次回起動時に両方の設定を自動でオフに戻して通常どおり起動できるようにした。この版への更新直後の初回起動でも、オンのままになっていた設定は一度オフに戻るので、必要な場合は設定から改めて有効にしてください。
+
+- Fixed a crash when turning on the 360 surround. The hand-off of audio into the spatial mixer could return a buffer the mixer had not allocated; the input buffer is now always supplied. If the app ends abnormally shortly after surround or panorama is turned on, both settings now switch themselves back off on the next launch so the app starts normally. On the first launch after updating to this version, a setting left on is also switched off once; turn it back on in Settings if you want it.
+
 ## v17.33.124
 
 - 360°サラウンドの仮想スピーカーが2台から4台になった。前方左右30度の仮想スピーカーは今までどおりステレオ音源の左右をそのまま鳴らすので、定位と中央のボーカルはそのまま。加えて後方左右120度にも仮想スピーカーが置かれ、音の広がりの成分だけが短く遅れて後ろへ回るので、包まれ感が増す。中央の音が後ろに回ることはない。パノラマでは後方の仮想スピーカーが強くなり、初期反射と軽いルームリバーブも今までどおり加わる。頭の向きへの追従、空間ミキサーが使えない環境での自動切り替え、初期設定オフでオフの間は今までどおりの音、切り替えが再生中でも効く点は変わらない。

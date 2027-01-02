@@ -4,6 +4,94 @@ import Combine
 import Network
 import WebKit
 
+/// Keeps a surround-related crash from becoming
+/// a launch loop. Turning the stage on arms a
+/// flag in defaults; half a minute of stable
+/// running clears it. A launch that still finds
+/// the flag armed means the previous run ended
+/// abnormally while the stage was freshly on,
+/// so both toggles go back off before anything
+/// reads them. The first launch after the guard
+/// itself arrives treats an already-on toggle
+/// the same way, once, so a device already stuck
+/// in the loop recovers on update.
+enum SurroundCrashGuard {
+    private static let armedKey = "surround360GuardArmed"
+    private static let migratedKey = "surround360GuardMigrated"
+    private static let lock = NSLock()
+    private static var armedInMemory = false
+    private static var stableThisSession = false
+    private static var clearWork: DispatchWorkItem?
+
+    static func recoverAtLaunchIfNeeded() {
+        let defaults = UserDefaults.standard
+        if !defaults.bool(forKey: migratedKey) {
+            defaults.set(true, forKey: migratedKey)
+            if defaults.bool(forKey: AppSettings.surround360Key)
+                || defaults.bool(forKey: AppSettings.panorama360Key) {
+                defaults.set(false, forKey: AppSettings.surround360Key)
+                defaults.set(false, forKey: AppSettings.panorama360Key)
+            }
+            defaults.set(false, forKey: armedKey)
+            defaults.synchronize()
+            return
+        }
+        if defaults.bool(forKey: armedKey) {
+            defaults.set(false, forKey: AppSettings.surround360Key)
+            defaults.set(false, forKey: AppSettings.panorama360Key)
+            defaults.set(false, forKey: armedKey)
+            defaults.synchronize()
+        }
+    }
+
+    /// Called whenever the toggles are re-read.
+    /// Arming writes defaults, which re-enters
+    /// this through the defaults-change
+    /// notification; the in-memory flags keep
+    /// that from re-arming or resetting the
+    /// stability timer.
+    static func noteEnabledState(_ enabled: Bool) {
+        // Defaults writes are kept outside the
+        // lock: writing posts the defaults-change
+        // notification, which re-enters here.
+        var writeArmed: Bool?
+        lock.lock()
+        if enabled {
+            if !armedInMemory, !stableThisSession {
+                armedInMemory = true
+                writeArmed = true
+                clearWork?.cancel()
+                let work = DispatchWorkItem {
+                    Self.lock.lock()
+                    Self.stableThisSession = true
+                    Self.armedInMemory = false
+                    Self.lock.unlock()
+                    UserDefaults.standard.set(
+                        false, forKey: Self.armedKey)
+                }
+                clearWork = work
+                DispatchQueue.main.asyncAfter(
+                    deadline: .now() + 30, execute: work)
+            }
+        } else {
+            clearWork?.cancel()
+            clearWork = nil
+            armedInMemory = false
+            stableThisSession = false
+            if UserDefaults.standard.bool(forKey: armedKey) {
+                writeArmed = false
+            }
+        }
+        lock.unlock()
+        if let writeArmed {
+            UserDefaults.standard.set(writeArmed, forKey: armedKey)
+            if writeArmed {
+                UserDefaults.standard.synchronize()
+            }
+        }
+    }
+}
+
 enum AppSettings {
     static let fontSizeKey = "lyricsFontSize"
     static let fontWeightKey = "lyricsFontWeight"
@@ -31,6 +119,7 @@ enum AppSettings {
     static let nicknameKey = "nickname"
     static let surround360Key = "surround360"
     static let panorama360Key = "panorama360"
+
 
     /// The name shown for the listener: the
     /// nickname from Settings when one is set,
