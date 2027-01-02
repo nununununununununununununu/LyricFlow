@@ -6322,6 +6322,37 @@ private struct SearchActivationScope<Content: View>: View {
     }
 }
 
+/// Places the system search field. On iOS 26 the
+/// automatic placement lets the toolbar search item
+/// below host the field as its own glass capsule in
+/// the bottom bar, with the round close button the
+/// system pairs with it while searching. The
+/// navigation bar drawer placement used on older
+/// systems keeps the field flat under the title with
+/// a text cancel button, so it stays only there.
+private struct SearchFieldPlacementModifier: ViewModifier {
+    @Binding var query: String
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content
+                .searchable(text: $query,
+                            placement: .automatic,
+                            prompt: "アーティスト、曲、歌詞、その他")
+                .toolbar {
+                    DefaultToolbarItem(kind: .search,
+                                       placement: .bottomBar)
+                }
+        } else {
+            content
+                .searchable(text: $query,
+                            placement: .navigationBarDrawer(displayMode: .always),
+                            prompt: "アーティスト、曲、歌詞、その他")
+        }
+    }
+}
+
 struct SearchView: View {
     @EnvironmentObject private var player: PlayerController
     @EnvironmentObject private var library: LibraryStore
@@ -6454,7 +6485,7 @@ struct SearchView: View {
         // outside this scope, with no presentation
         // binding: a binding that starts false keeps
         // the bar from ever being presented, while
-        // the drawer placement shows it at all times.
+        // the placements used here show it at all times.
         // Whether search is active is read back from
         // the environment inside the scope instead.
         SearchActivationScope(active: $searchActive) { dismissSearch in
@@ -6507,9 +6538,7 @@ struct SearchView: View {
             }
         }
         }
-        .searchable(text: $query,
-                    placement: .navigationBarDrawer(displayMode: .always),
-                    prompt: "アーティスト、曲、歌詞、その他")
+        .modifier(SearchFieldPlacementModifier(query: $query))
         .onSubmit(of: .search) { runSearchNow() }
         .navigationDestination(isPresented: $showSettings) {
             SettingsView()

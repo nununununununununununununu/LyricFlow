@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.137
+
+- iOS 26で検索バーを独立したガラスのカプセル状の形にした。ナビゲーションバーの下に平たく張り付く配置をやめ、標準配置と下部ツールバーの検索スロットで表示する。検索を閉じるときは青字のキャンセルではなく、隣の丸いバツボタンを使う。iOS 26未満は今までの表示のまま。
+
+- On iOS 26 the search bar now appears as its own glass capsule. It no longer sits flat under the navigation bar; the standard placement with the bottom toolbar search slot hosts it instead. Dismissing search uses the round close button beside it rather than a blue text cancel button. Older systems keep the previous appearance.
+
 ## v17.33.136
 
 - 検索タブで検索バー自体が表示されなくなっていた問題を直した。標準検索バーの提示状態をバインディングで持っていたため、初期値のままバーが提示されなかった。提示状態のバインディングを外し、ナビゲーションバーの下に常時表示される形にした。検索中かどうかの判定はシステムが公開する状態から読む。
