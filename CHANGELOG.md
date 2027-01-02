@@ -1,5 +1,13 @@
 # Changelog
 
+## v17.33.146
+
+- 検索バーのガラスカプセルの裏に、検索フィールド自体の灰色の背景がずれて見えていたのを消しました。
+
+### English
+
+- Removed the search field's own grey background showing offset behind the glass capsule.
+
 ## v17.33.145
 
 - 検索画面のジャンルカードが色だけになってアートワークが出ないことがある問題を修正しました。読み込んだ画像を保持して表示する形にしたため、スクロールで戻ってきても画像が消えません。

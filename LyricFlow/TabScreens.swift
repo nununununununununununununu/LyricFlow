@@ -6325,7 +6325,16 @@ private struct SearchTextField: UIViewRepresentable {
         field.autocorrectionType = .no
         field.clearButtonMode = .whileEditing
         field.font = .preferredFont(forTextStyle: .body)
+        // The field's own rounded background
+        // would show through as a grey card
+        // offset inside the glass capsule, so
+        // every background it can draw from is
+        // cleared, not just the view colour.
         field.backgroundColor = .clear
+        field.layer.backgroundColor = UIColor.clear.cgColor
+        field.background = nil
+        field.disabledBackground = nil
+        field.tokenBackgroundColor = .clear
         field.borderStyle = .none
         field.delegate = context.coordinator
         field.addTarget(context.coordinator,
@@ -6338,6 +6347,13 @@ private struct SearchTextField: UIViewRepresentable {
 
     func updateUIView(_ field: UISearchTextField, context: Context) {
         context.coordinator.parent = self
+        if field.backgroundColor != .clear {
+            field.backgroundColor = .clear
+            field.layer.backgroundColor = UIColor.clear.cgColor
+            field.background = nil
+            field.disabledBackground = nil
+            field.tokenBackgroundColor = .clear
+        }
         if field.text != text {
             field.text = text
         }
