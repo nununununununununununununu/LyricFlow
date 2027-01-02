@@ -6519,7 +6519,7 @@ struct SearchView: View {
             runSearchNow()
         }
         .padding(.horizontal, 8)
-        .frame(height: 44)
+        .frame(height: 38)
         .frame(maxWidth: .infinity)
         if #available(iOS 26.0, *) {
             field.glassEffect(.regular, in: Capsule())

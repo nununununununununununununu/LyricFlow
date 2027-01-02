@@ -1,5 +1,13 @@
 # Changelog
 
+## v17.33.147
+
+- 検索バーのカプセルの高さを44ptから38ptに細くしました。
+
+### English
+
+- Slimmed the search bar capsule from 44pt to 38pt tall.
+
 ## v17.33.146
 
 - 検索バーのガラスカプセルの裏に、検索フィールド自体の灰色の背景がずれて見えていたのを消しました。
