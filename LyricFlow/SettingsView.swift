@@ -199,6 +199,7 @@ struct SettingsView: View {
                 }
                 Picker("歌詞の提供元", selection: $lyricsProvider) {
                     Text("自動").tag("auto")
+                    Text("Apple Music").tag("applemusic")
                     Text("QQ Music").tag("qq")
                     Text("LyricsPlus").tag("lyricsplus")
                     Text("Musixmatch").tag("musixmatch")
@@ -235,7 +236,7 @@ struct SettingsView: View {
             } header: {
                 Text("歌詞")
             } footer: {
-                Text("提供元は、選んだものを最初に試して、見つからなければ他の提供元にフォールバックします。「自動」は QQ Music → LyricsPlus → LRCLIB → YouTube Music の順です。提供元の変更は次に読み込む曲から反映されます。タイミング調整の標準は+0.5秒で、プラスにするとハイライトが早くなります。Gemini APIキーを入れると、長い日本語の歌詞行の改行位置をAIが決めます（曲ごとに1回だけ取得してキャッシュします。無料枠を使い切った場合やキーが無い場合は通常の改行ルールになります）。")
+                Text("提供元は、選んだものを最初に試して、見つからなければ他の提供元にフォールバックします。「自動」は Apple Music → QQ Music → LyricsPlus → LRCLIB → YouTube Music の順です。提供元の変更は次に読み込む曲から反映されます。タイミング調整の標準は+0.5秒で、プラスにするとハイライトが早くなります。Gemini APIキーを入れると、長い日本語の歌詞行の改行位置をAIが決めます（曲ごとに1回だけ取得してキャッシュします。無料枠を使い切った場合やキーが無い場合は通常の改行ルールになります）。")
             }
         }
         .navigationTitle("歌詞")

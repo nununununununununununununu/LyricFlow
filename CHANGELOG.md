@@ -1,5 +1,11 @@
 # Changelog
 
+## v17.33.126
+
+- Apple Musicの同期歌詞が歌詞取得の優先ソースに加わった。「自動」では最初にApple Musicを試し、カタログにある曲では1単語ごとの同期が付いた歌詞が表示される。曲の特定はタイトル・アーティスト・長さの厳密な照合で行い、確信が持てない場合や取得に失敗した場合は、今までどおり他の提供元にフォールバックする。ライブ・テレビ映像では使わず、手動編集と管理画面の歌詞の優先順位も今までどおり。設定「歌詞」の提供元と、曲ごとの取得元でも選べる。
+
+- Apple Music's own synced lyrics joined the lyrics sources, first in line under "Automatic". Where the catalogue has them, lyrics arrive timed word by word. The song is identified by a strict title, artist and duration match; when the match is not certain or the fetch fails, the other providers run exactly as before. Live and television performances do not use it, and hand-edited and curated lyrics keep their priority. It can also be chosen in the lyrics provider setting and per track.
+
 ## v17.33.125
 
 - 360°サラウンドを有効にしたときにアプリが落ちる問題を直した。空間ミキサーへ音声を渡す部分で、ミキサー側が用意していないバッファをそのまま返してしまう場合があったため、入力バッファを必ず渡す形に改めた。あわせて、サラウンドやパノラマを有効にした直後にアプリが異常終了した場合は、次回起動時に両方の設定を自動でオフに戻して通常どおり起動できるようにした。この版への更新直後の初回起動でも、オンのままになっていた設定は一度オフに戻るので、必要な場合は設定から改めて有効にしてください。

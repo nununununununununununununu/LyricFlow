@@ -1090,13 +1090,24 @@ final class LyricsClient {
         // global Settings preference.
         let preference = LyricsPrefsStore.shared.provider(for: track.videoId)
             ?? UserDefaults.standard.string(forKey: AppSettings.providerKey) ?? "auto"
-        var order = ["qq", "lyricsplus", "musixmatch", "petitlyrics", "lrclib", "ytmusic"]
+        var order = ["applemusic", "qq", "lyricsplus", "musixmatch", "petitlyrics", "lrclib", "ytmusic"]
         if preference != "auto", let index = order.firstIndex(of: preference) {
             order.remove(at: index)
             order.insert(preference, at: 0)
         }
         for provider in order {
             switch provider {
+            case "applemusic":
+                // Apple Music's own synced lyrics,
+                // word-timed where the catalogue has
+                // them. A miss, a mismatch or a slow
+                // answer falls through to the other
+                // providers exactly as before.
+                if let apple = await AppleMusicLyrics.fetchLyrics(track: track) {
+                    AppLog.log("歌詞: Apple Music を選択 (\(apple.syncedLines?.count ?? 0)行)")
+                    return await fillComposer(apple, track: track, tried: ["applemusic"])
+                }
+                AppLog.log("歌詞: Apple Music で見つからず次へ")
             case "qq":
                 // QQ Music directly: the same QRC data
                 // Lyricify displays, fetched and decrypted
@@ -3003,6 +3014,242 @@ private enum AppleMusicComposer {
               let http = response as? HTTPURLResponse, http.statusCode == 200
         else { return nil }
         return String(data: data, encoding: .utf8)
+    }
+}
+
+// MARK: - Apple Music lyrics
+
+/// Apple Music's own time-synced lyrics. The
+/// catalogue song is identified first -- a search
+/// row that already carries its catalogue id uses
+/// it directly, anything else is matched strictly
+/// by title, artist and duration against the
+/// iTunes catalogue -- and the lyrics themselves
+/// come from a lyrics proxy keyed by that id,
+/// which answers with word-timed enhanced LRC
+/// where the catalogue has it. Every failure
+/// (no confident match, no synced lyrics, a slow
+/// or busy answer) returns nil so the other
+/// providers run exactly as before, and a failure
+/// is remembered for a while so reopening the
+/// player does not ask again straight away.
+private enum AppleMusicLyrics {
+    private static let failureLock = NSLock()
+    private static var failures: [String: Date] = [:]
+    private static var resolvedIds: [String: Int] = [:]
+
+    static func fetchLyrics(track: Track) async -> LyricsResult? {
+        // A live or television performance keeps
+        // its own timing: the catalogue recording's
+        // lyrics would drift against it, so those
+        // tracks stay with the other providers
+        // (and with a hand-chosen lyrics source,
+        // which replaces the track before here).
+        guard !track.isPerformance else { return nil }
+        failureLock.lock()
+        let failedAt = failures[track.videoId]
+        failureLock.unlock()
+        if let failedAt, Date().timeIntervalSince(failedAt) < 600 {
+            return nil
+        }
+        guard let appleId = await resolveId(track: track),
+              let result = await fetchById(appleId, track: track)
+        else {
+            failureLock.lock()
+            if failures.count >= 60 { failures.removeAll() }
+            failures[track.videoId] = Date()
+            failureLock.unlock()
+            return nil
+        }
+        return result
+    }
+
+    /// The catalogue id for this track, or nil
+    /// when no candidate matches confidently
+    /// enough that its lyrics can be trusted to
+    /// be this song's.
+    private static func resolveId(track: Track) async -> Int? {
+        if let appleId = track.appleMusicId { return appleId }
+        failureLock.lock()
+        let resolved = resolvedIds[track.videoId]
+        failureLock.unlock()
+        if let resolved { return resolved }
+        guard let primaryArtist = creatorArtistVariants(track).first
+        else { return nil }
+        let term = creatorCoreTitle(track.title) + " " + primaryArtist
+        // Both storefronts at once: a song can be
+        // catalogued in one and not the other, and
+        // asking in turn would double the wait
+        // before the fallback providers run.
+        let candidates = await withTaskGroup(
+            of: [[String: Any]].self) { group in
+            for country in ["JP", "US"] {
+                group.addTask {
+                    var components = URLComponents(
+                        string: "https://itunes.apple.com/search")
+                    components?.queryItems = [
+                        URLQueryItem(name: "term", value: term),
+                        URLQueryItem(name: "entity", value: "song"),
+                        URLQueryItem(name: "country", value: country),
+                        URLQueryItem(name: "limit", value: "25"),
+                    ]
+                    guard let url = components?.url,
+                          let json = await getJSON(url, timeout: 5),
+                          let results = json["results"]
+                            as? [[String: Any]]
+                    else { return [] }
+                    return results
+                }
+            }
+            var all: [[String: Any]] = []
+            for await results in group { all += results }
+            return all
+        }
+        var best: (id: Int, score: Int)? = nil
+        for result in candidates {
+            guard let name = result["trackName"] as? String,
+                  let artist = result["artistName"] as? String,
+                  let id = (result["trackId"] as? NSNumber)?.intValue,
+                  creatorTitleMatches(name, track: track),
+                  creatorArtistMatches(artist, track: track),
+                  versionMarkersAgree(name, track.title)
+            else { continue }
+            var score = LyricsClient.normalizedForMatch(name)
+                == LyricsClient.normalizedForMatch(track.title) ? 40 : 30
+            if LyricsClient.normalizedForMatch(artist)
+                == LyricsClient.normalizedForMatch(primaryArtist) {
+                score += 10
+            }
+            var albumExact = false
+            if let collection = result["collectionName"] as? String,
+               !track.displayAlbum.isEmpty {
+                let collectionKey = LyricsClient.normalizedForMatch(collection)
+                let albumKey = LyricsClient.normalizedForMatch(
+                    track.displayAlbum)
+                let collectionCore = LyricsClient.normalizedForMatch(
+                    creatorCoreTitle(collection))
+                let albumCore = LyricsClient.normalizedForMatch(
+                    creatorCoreTitle(track.displayAlbum))
+                if collectionKey == albumKey
+                    || collectionCore == albumCore {
+                    score += 25
+                    albumExact = true
+                }
+            }
+            if track.durationSeconds > 0 {
+                // The length has to agree closely:
+                // it is what keeps a different take,
+                // a live recording or a same-title
+                // song from lending its lyrics.
+                guard let millis = (result["trackTimeMillis"]
+                    as? NSNumber)?.doubleValue, millis > 0
+                else { continue }
+                let delta = abs(millis / 1000
+                    - Double(track.durationSeconds))
+                guard delta <= 8 else { continue }
+                score += delta <= 3 ? 25 : 15
+            } else {
+                // With no length to check, only an
+                // exact album match is evidence
+                // enough.
+                guard albumExact else { continue }
+            }
+            if best == nil || score > best!.score {
+                best = (id, score)
+            }
+        }
+        guard let best else { return nil }
+        failureLock.lock()
+        if resolvedIds.count >= 60 { resolvedIds.removeAll() }
+        resolvedIds[track.videoId] = best.id
+        failureLock.unlock()
+        return best.id
+    }
+
+    /// A live, acoustic or instrumental marking
+    /// on one side only means a different
+    /// recording, however well the core titles
+    /// match.
+    private static func versionMarkersAgree(
+        _ candidate: String, _ title: String) -> Bool {
+        let markers = ["live", "acoustic", "instrumental",
+                       "カラオケ", "オフボーカル", "インスト",
+                       "ライブ", "アコースティック"]
+        let a = candidate.lowercased()
+        let b = title.lowercased()
+        for marker in markers
+        where a.contains(marker) != b.contains(marker) {
+            return false
+        }
+        return true
+    }
+
+    private static func fetchById(
+        _ appleId: Int, track: Track) async -> LyricsResult? {
+        var components = URLComponents(
+            string: "https://lyrics.paxsenix.org/apple-music/lyrics")
+        components?.queryItems = [
+            URLQueryItem(name: "id", value: String(appleId)),
+        ]
+        guard let url = components?.url,
+              let json = await getJSON(url, timeout: 6)
+        else { return nil }
+        // The answer carries the catalogue
+        // recording's length; when it disagrees
+        // with the playing track by more than a
+        // few seconds, the timing would not sit
+        // on this audio.
+        if track.durationSeconds > 0,
+           let metadata = json["metadata"] as? [String: Any],
+           let millis = (metadata["duration"]
+               as? NSNumber)?.doubleValue, millis > 0,
+           abs(millis / 1000 - Double(track.durationSeconds)) > 15 {
+            return nil
+        }
+        // Word-timed first, then line-timed. A
+        // plain-only answer is left alone: the
+        // other providers may still have synced
+        // lyrics for this song, and synced beats
+        // plain.
+        for key in ["elrc", "lrc"] {
+            guard let raw = json[key] as? String,
+                  !raw.trimmingCharacters(
+                      in: .whitespacesAndNewlines).isEmpty
+            else { continue }
+            let lines = LRCParser.parse(raw)
+            guard lines.count >= 2 else { continue }
+            var composer: String? = nil
+            if let metadata = json["metadata"] as? [String: Any],
+               let writers = metadata["songwriters"] as? [String] {
+                let names = writers
+                    .map { $0.trimmingCharacters(in: .whitespaces) }
+                    .filter { !$0.isEmpty }
+                if !names.isEmpty {
+                    composer = names.joined(separator: "、")
+                }
+            }
+            return LyricsResult(
+                provider: "Apple Music",
+                syncedLines: lines, plainLines: nil,
+                composer: composer)
+        }
+        return nil
+    }
+
+    private static func getJSON(
+        _ url: URL, timeout: TimeInterval) async -> [String: Any]? {
+        var request = URLRequest(url: url)
+        request.timeoutInterval = timeout
+        request.setValue("LyricFlow/1.0",
+                         forHTTPHeaderField: "User-Agent")
+        guard let (data, response) = try? await URLSession.shared
+                .data(for: request),
+              let http = response as? HTTPURLResponse,
+              http.statusCode == 200,
+              let json = try? JSONSerialization.jsonObject(
+                  with: data) as? [String: Any]
+        else { return nil }
+        return json
     }
 }
 

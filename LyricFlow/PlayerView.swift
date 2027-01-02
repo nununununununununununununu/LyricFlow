@@ -5429,6 +5429,7 @@ struct TrackLyricsSettingsView: View {
                 Section("取得元") {
                     Picker("取得元", selection: providerBinding) {
                         Text("自動（既定）").tag(String?.none)
+                        Text("Apple Music").tag(Optional("applemusic"))
                         Text("QQ Music").tag(Optional("qq"))
                         Text("LyricsPlus").tag(Optional("lyricsplus"))
                         Text("Musixmatch").tag(Optional("musixmatch"))
